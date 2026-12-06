@@ -46,9 +46,10 @@ class PetEngineTest {
     }
 
     @Test fun `ngủ hồi năng lượng và tự dậy khi đầy`() {
-        val s = PetEngine.simulate(baby.copy(energy = 50f, isSleeping = true), 3 * hour)
-        assertEquals(100f, s.energy, 0.01f)
+        // 50 -> 100 với tốc độ 25/giờ mất ~2 giờ; sau đó gà tự thức và năng lượng bắt đầu giảm lại
+        val s = PetEngine.simulate(baby.copy(energy = 50f, isSleeping = true), 2 * hour + 5 * minute)
         assertFalse(s.isSleeping)
+        assertTrue(s.energy > 99f)
     }
 
     @Test fun `chăm tốt thì gà con trưởng thành`() {
