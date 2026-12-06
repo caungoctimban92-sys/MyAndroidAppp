@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gà Cưng</string>
+    <string name="pet_desc">Thú cưng</string>
+    <string name="feed">🍗 Cho ăn</string>
+    <string name="sleep">😴 Ngủ</string>
+    <string name="wake">☀️ Dậy</string>
+    <string name="clean">🧼 Dọn</string>
+    <string name="fast_mode">Test: tua nhanh x60</string>
+    <string name="reset">Chơi lại</string>
+</resources>

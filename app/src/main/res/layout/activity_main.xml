@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màn hình test Giai đoạn 1: nền bg_farm, gà ở giữa, chỉ số phía trên, nút thao tác phía dưới -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Nền sân vườn nông trại -->
+    <ImageView
+        android:id="@+id/imgBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/bg_farm" />
+
+    <LinearLayout
+        android:id="@+id/rootContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- ===== Bảng chỉ số ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/panel_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txtStage"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/text_dark"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    tools:text="Gà con" />
+
+                <TextView
+                    android:id="@+id/txtStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/chip_bg"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="3dp"
+                    android:textColor="@android:color/white"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    tools:text="Khỏe mạnh" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtAge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/text_soft"
+                android:textSize="13sp"
+                tools:text="Tuổi: 1 giờ 5 phút • Tăng trưởng 40%" />
+
+            <!-- Đói -->
+            <TextView
+                android:id="@+id/lblHunger"
+                style="@style/StatLabel"
+                tools:text="🍗 Đói: 80" />
+            <ProgressBar
+                android:id="@+id/barHunger"
+                style="@style/StatBar"
+                android:progressTint="@color/stat_hunger" />
+
+            <!-- Năng lượng -->
+            <TextView
+                android:id="@+id/lblEnergy"
+                style="@style/StatLabel"
+                tools:text="⚡ Năng lượng: 80" />
+            <ProgressBar
+                android:id="@+id/barEnergy"
+                style="@style/StatBar"
+                android:progressTint="@color/stat_energy" />
+
+            <!-- Vệ sinh -->
+            <TextView
+                android:id="@+id/lblHygiene"
+                style="@style/StatLabel"
+                tools:text="🧼 Vệ sinh: 80" />
+            <ProgressBar
+                android:id="@+id/barHygiene"
+                style="@style/StatBar"
+                android:progressTint="@color/stat_hygiene" />
+
+            <!-- Tăng trưởng -->
+            <TextView
+                android:id="@+id/lblGrowth"
+                style="@style/StatLabel"
+                tools:text="🌱 Tăng trưởng" />
+            <ProgressBar
+                android:id="@+id/barGrowth"
+                style="@style/StatBar"
+                android:progressTint="@color/stat_growth" />
+        </LinearLayout>
+
+        <!-- ===== Khu vực thú cưng ===== -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/imgPet"
+                android:layout_width="230dp"
+                android:layout_height="230dp"
+                android:layout_gravity="center_horizontal|bottom"
+                android:layout_marginBottom="24dp"
+                android:contentDescription="@string/pet_desc"
+                android:scaleType="fitCenter"
+                android:src="@drawable/chicken_egg" />
+
+            <TextView
+                android:id="@+id/txtZzz"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal|bottom"
+                android:layout_marginStart="110dp"
+                android:layout_marginBottom="230dp"
+                android:text="Zzz"
+                android:textColor="@android:color/white"
+                android:textSize="28sp"
+                android:textStyle="bold"
+                android:shadowColor="#99000000"
+                android:shadowRadius="6"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- ===== Tiện ích test ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/panel_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:layout_marginBottom="10dp">
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchFast"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/fast_mode"
+                android:textColor="@color/text_dark" />
+
+            <Button
+                android:id="@+id/btnReset"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reset" />
+        </LinearLayout>
+
+        <!-- ===== 3 nút thao tác ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnFeed"
+                style="@style/ActionButton"
+                android:backgroundTint="@color/stat_hunger"
+                android:text="@string/feed" />
+
+            <Button
+                android:id="@+id/btnSleep"
+                style="@style/ActionButton"
+                android:layout_marginHorizontal="8dp"
+                android:backgroundTint="@color/stat_energy"
+                android:text="@string/sleep" />
+
+            <Button
+                android:id="@+id/btnClean"
+                style="@style/ActionButton"
+                android:backgroundTint="@color/stat_hygiene"
+                android:text="@string/clean" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="text_dark">#3B2A1A</color>
+    <color name="text_soft">#6E5A45</color>
+    <color name="panel">#E6FFF8EC</color>
+    <color name="bar_track">#33000000</color>
+    <color name="stat_hunger">#E8833A</color>
+    <color name="stat_energy">#E9B524</color>
+    <color name="stat_hygiene">#3A9AD9</color>
+    <color name="stat_growth">#5BAA3C</color>
+    <color name="status_ok">#5BAA3C</color>
+    <color name="status_sleep">#6B6FC9</color>
+    <color name="status_sick">#C9443A</color>
+    <color name="status_egg">#A8875F</color>
+    <color name="status_warn">#E08A1E</color>
+</resources>
