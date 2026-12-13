@@ -1,96 +1,1006 @@
 package com.vietkey.keyboard
 
+import android.app.Dialog
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.vietkey.keyboard.ime.Key
+import com.vietkey.keyboard.ime.KeyCodes
+import com.vietkey.keyboard.ime.KeyFeedback
+import com.vietkey.keyboard.ime.KeyType
+import com.vietkey.keyboard.ime.KeyboardLayouts
+import com.vietkey.keyboard.ime.KeyboardMode
+import com.vietkey.keyboard.ime.KeyboardRootView
+import com.vietkey.keyboard.ime.KeyboardView
+import com.vietkey.keyboard.ime.ShiftState
 import com.vietkey.keyboard.ime.VietKeyIME
-import com.vietkey.keyboard.util.applySystemBarsPadding
+import com.vietkey.keyboard.prefs.KeyboardPrefs
+import com.vietkey.keyboard.prefs.KeyboardSettings
+import com.vietkey.keyboard.prefs.LayoutMode
+import com.vietkey.keyboard.theme.ThemePresets
+import com.vietkey.keyboard.ui.GlassDrawable
+import com.vietkey.keyboard.ui.GlassSlider
+import com.vietkey.keyboard.ui.GlassStyle
+import com.vietkey.keyboard.ui.GlassSwitch
+import com.vietkey.keyboard.ui.LiquidBackgroundDrawable
+import com.vietkey.keyboard.ui.ThemePreviewView
+import com.vietkey.keyboard.update.UpdateChecker
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
 
 /**
- * Màn hình chính: hướng dẫn 2 bước bật bàn phím + ô gõ thử.
+ * App cài đặt VietKey – giao diện Liquid Glass.
+ * 2 tab (Chủ đề / Cài đặt) + các trang con (Bố cục, Phím, Âm thanh, Kiểu gõ),
+ * kiểm tra & cài bản cập nhật ngay trong app.
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var step1Status: TextView
-    private lateinit var step2Status: TextView
-    private lateinit var btnEnable: MaterialButton
-    private lateinit var btnSelect: MaterialButton
+    private lateinit var prefs: KeyboardPrefs
+    private lateinit var feedback: KeyFeedback
+    private lateinit var rootFrame: FrameLayout
+    private lateinit var pageHost: FrameLayout
+    private lateinit var nav: LinearLayout
+    private val navItems = ArrayList<Pair<ImageView, TextView>>()
 
-    private val imm by lazy { getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager }
+    private class Page(
+        val root: View,
+        val scroll: ScrollView,
+        val body: LinearLayout,
+        val sub: Boolean,
+        val rebuild: () -> Page,
+        var preview: KeyboardRootView? = null,
+    )
+
+    private val stack = ArrayList<Page>()
+    private var currentTab = 1
+    private var insetTop = 0
+    private var insetBottom = 0
+    private var insetIme = 0
+
+    // cập nhật
+    private var latestRelease: UpdateChecker.Release? = null
+    private var checkingUpdate = false
+    private var pendingInstall: File? = null
+
+    // setup
+    private var setupRefresh: (() -> Unit)? = null
+
+    private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) importBackground(uri)
+    }
+
+    private fun dp(v: Float) = v * resources.displayMetrics.density
+    private fun dpi(v: Float) = dp(v).toInt()
+    private val s: KeyboardSettings get() = prefs.load()
+
+    // ================================================================= lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // nền luôn tối → chữ thanh trạng thái / điều hướng màu sáng
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        findViewById<android.view.View>(R.id.main_root).applySystemBarsPadding()
+        prefs = KeyboardPrefs(this)
+        feedback = KeyFeedback(this)
+        GlassStyle.clarity = s.glassPercent / 100f
+        window.setBackgroundDrawable(ColorDrawable(0xFF080D1C.toInt()))
 
-        step1Status = findViewById(R.id.step1_status)
-        step2Status = findViewById(R.id.step2_status)
-        btnEnable = findViewById(R.id.btn_enable)
-        btnSelect = findViewById(R.id.btn_select)
+        rootFrame = FrameLayout(this).apply { background = LiquidBackgroundDrawable() }
+        pageHost = FrameLayout(this)
+        rootFrame.addView(pageHost, FrameLayout.LayoutParams(-1, -1))
+        nav = buildBottomNav()
+        rootFrame.addView(nav, FrameLayout.LayoutParams(dpi(300f), dpi(64f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        setContentView(rootFrame)
 
-        val versionName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
-        findViewById<TextView>(R.id.version_label).text = "Phiên bản ${versionName ?: "?"}"
-
-        // Bước 1: mở cài đặt hệ thống để bật bàn phím
-        btnEnable.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            insetTop = bars.top
+            insetBottom = bars.bottom
+            insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            (nav.layoutParams as FrameLayout.LayoutParams).bottomMargin = insetBottom + dpi(14f)
+            nav.visibility = if (insetIme > 0 || stack.lastOrNull()?.sub == true) View.GONE else View.VISIBLE
+            nav.requestLayout()
+            stack.lastOrNull()?.let { padPage(it) }
+            WindowInsetsCompat.CONSUMED
         }
 
-        // Bước 2: hiện hộp chọn bàn phím mặc định
-        btnSelect.setOnClickListener {
-            if (!isKeyboardEnabled()) {
-                Toast.makeText(this, R.string.step2_need_step1, Toast.LENGTH_SHORT).show()
-            } else {
-                imm.showInputMethodPicker()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (stack.size > 1) popPage() else finish()
             }
-        }
+        })
 
-        findViewById<MaterialButton>(R.id.btn_customize).setOnClickListener {
-            startActivity(Intent(this, ThemeCustomizerActivity::class.java))
-        }
+        showTab(1)
+        autoCheckUpdate()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
+        setupRefresh?.invoke()
+        pendingInstall?.let { f ->
+            if (UpdateChecker.canInstall(this)) {
+                pendingInstall = null
+                UpdateChecker.install(this, f)
+            }
+        }
     }
 
-    /** Hộp chọn bàn phím đóng lại → cửa sổ lấy lại focus → cập nhật trạng thái. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) refreshStatus()
+        if (hasFocus) setupRefresh?.invoke()
+    }
+
+    override fun onDestroy() {
+        feedback.release()
+        super.onDestroy()
+    }
+
+    // ================================================================= navigation
+
+    private fun showTab(tab: Int) {
+        currentTab = tab
+        stack.clear()
+        pageHost.removeAllViews()
+        val page = if (tab == 0) buildThemesPage() else buildSettingsPage()
+        stack += page
+        pageHost.addView(page.root, FrameLayout.LayoutParams(-1, -1))
+        padPage(page)
+        navItems.forEachIndexed { i, (icon, label) ->
+            val active = i == tab
+            val c = if (active) GlassStyle.CYAN else GlassStyle.TEXT_DIM
+            icon.imageTintList = android.content.res.ColorStateList.valueOf(c)
+            label.setTextColor(c)
+            label.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            (icon.parent as View).background = if (active)
+                GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f) else null
+        }
+        nav.visibility = if (insetIme > 0) View.GONE else View.VISIBLE
+    }
+
+    private fun pushPage(page: Page) {
+        stack.lastOrNull()?.root?.visibility = View.GONE
+        stack += page
+        pageHost.addView(page.root, FrameLayout.LayoutParams(-1, -1))
+        padPage(page)
+        nav.visibility = View.GONE
+        page.root.alpha = 0f
+        page.root.translationX = dp(40f)
+        page.root.animate().alpha(1f).translationX(0f).setDuration(180).start()
+    }
+
+    private fun popPage() {
+        val top = stack.removeAt(stack.lastIndex)
+        pageHost.removeView(top.root)
+        val prev = stack.last()
+        prev.root.visibility = View.VISIBLE
+        // trang trước có thể cần làm mới (vd. phụ đề "Telex · kiểu mới")
+        replaceTop(prev.rebuild())
+        nav.visibility = if (stack.size == 1 && insetIme == 0) View.VISIBLE else View.GONE
+    }
+
+    /** Dựng lại trang trên cùng (giữ vị trí cuộn). */
+    private fun replaceTop(newPage: Page) {
+        val old = stack.removeAt(stack.lastIndex)
+        val scrollY = old.scroll.scrollY
+        val idx = pageHost.indexOfChild(old.root)
+        pageHost.removeView(old.root)
+        stack += newPage
+        pageHost.addView(newPage.root, if (idx >= 0) idx else pageHost.childCount, FrameLayout.LayoutParams(-1, -1))
+        padPage(newPage)
+        newPage.scroll.post { newPage.scroll.scrollTo(0, scrollY) }
+    }
+
+    private fun refreshCurrent() = replaceTop(stack.last().rebuild())
+
+    private fun padPage(p: Page) {
+        val bottom = if (p.sub || p.preview != null) dpi(24f) else insetBottom + dpi(100f)
+        p.body.setPadding(dpi(16f), insetTop + dpi(14f), dpi(16f), max(bottom, insetIme + dpi(16f)))
+        p.preview?.setPadding(0, 0, 0, insetBottom)
+    }
+
+    // ================================================================= building blocks
+
+    private fun newPage(
+        title: String, subtitle: String?, sub: Boolean, withPreview: Boolean, rebuild: () -> Page,
+    ): Page {
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
+            addView(body, FrameLayout.LayoutParams(-1, -2))
+        }
+        val root: View
+        var preview: KeyboardRootView? = null
+        if (withPreview) {
+            root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            preview = buildPreviewKeyboard()
+            root.addView(preview, LinearLayout.LayoutParams(-1, -2))
+        } else root = scroll
+
+        // tiêu đề
+        if (sub) {
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            val back = ImageView(this).apply {
+                setImageResource(R.drawable.ic_arrow_back)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                background = GlassDrawable(this@MainActivity, 21f, 0, 1.2f)
+                setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(10f))
+                setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            }
+            row.addView(back, LinearLayout.LayoutParams(dpi(42f), dpi(42f)))
+            row.addView(label(title, 24f, bold = true).apply { setPadding(dpi(14f), 0, 0, 0) })
+            body.addView(row, lp(bottom = 10f))
+        } else {
+            body.addView(label(title, 32f, bold = true), lp(top = 8f))
+            subtitle?.let { body.addView(label(it, 13f, GlassStyle.TEXT_DIM), lp(bottom = 12f)) }
+        }
+        return Page(root, scroll, body, sub, rebuild, preview)
+    }
+
+    private fun lp(top: Float = 0f, bottom: Float = 0f, w: Int = -1, h: Int = -2) =
+        LinearLayout.LayoutParams(w, h).apply { topMargin = dpi(top); bottomMargin = dpi(bottom) }
+
+    private fun label(text: String, sizeSp: Float, color: Int = GlassStyle.TEXT, bold: Boolean = false) =
+        TextView(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun section(body: LinearLayout, title: String): LinearLayout {
+        body.addView(label(title.uppercase(), 11.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 230), true).apply {
+            letterSpacing = 0.08f
+            setPadding(dpi(14f), 0, 0, 0)
+        }, lp(top = 18f, bottom = 8f))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GlassDrawable(this@MainActivity)
+            setPadding(0, dpi(4f), 0, dpi(4f))
+        }
+        body.addView(card, lp())
+        return card
+    }
+
+    private fun divider(card: LinearLayout) {
+        if (card.childCount == 0) return
+        card.addView(View(this).apply { setBackgroundColor(Color.argb(22, 255, 255, 255)) },
+            LinearLayout.LayoutParams(-1, dpi(0.8f)).apply { marginStart = dpi(62f); marginEnd = dpi(16f) })
+    }
+
+    private fun iconChip(res: Int): ImageView = ImageView(this).apply {
+        setImageResource(res)
+        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+        background = LayerDrawable(arrayOf(
+            GradientDrawable().apply {
+                cornerRadius = dp(11f)
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dp(30f)
+                colors = intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.CYAN, 90), ColorUtils.setAlphaComponent(GlassStyle.CYAN, 14))
+            },
+            GlassDrawable(this@MainActivity, 11f, 0, 0.9f),
+        ))
+        setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
+    }
+
+    /** Một dòng: [biểu tượng] tiêu đề / phụ đề ......... [trailing]. */
+    private fun row(card: LinearLayout, icon: Int?, title: String, sub: String?, trailing: View?, onClick: (() -> Unit)?) {
+        divider(card)
+        val r = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dpi(if (sub != null) 62f else 56f)
+            setPadding(dpi(14f), dpi(6f), dpi(14f), dpi(6f))
+            if (onClick != null) {
+                val tv = TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId)
+                setOnClickListener { onClick() }
+            }
+        }
+        if (icon != null) r.addView(iconChip(icon), LinearLayout.LayoutParams(dpi(34f), dpi(34f)).apply { marginEnd = dpi(14f) })
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(label(title, 15.5f))
+        sub?.let { texts.addView(label(it, 12f, GlassStyle.TEXT_DIM), lp(top = 2f)) }
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        trailing?.let { r.addView(it) }
+        card.addView(r, lp())
+    }
+
+    private fun chevron() = ImageView(this).apply {
+        setImageResource(R.drawable.ic_chevron_right)
+        imageTintList = android.content.res.ColorStateList.valueOf(Color.argb(110, 255, 255, 255))
+        layoutParams = LinearLayout.LayoutParams(dpi(22f), dpi(22f))
+    }
+
+    private fun navRow(card: LinearLayout, icon: Int, title: String, sub: String?, trailingText: String? = null, onClick: () -> Unit) {
+        val trailing = if (trailingText != null) LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label(trailingText, 12.5f, GlassStyle.CYAN).apply { setPadding(0, 0, dpi(4f), 0) })
+            addView(chevron())
+        } else chevron()
+        row(card, icon, title, sub, trailing, onClick)
+    }
+
+    private fun switchRow(card: LinearLayout, icon: Int?, title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val sw = GlassSwitch(this).apply { setChecked(checked); this.onChange = onChange }
+        row(card, icon, title, sub, sw) { sw.setChecked(!sw.isChecked, animate = true, notify = true) }
+    }
+
+    private fun sliderRow(
+        card: LinearLayout, title: String, min: Int, max: Int, step: Int, value: Int, unit: String,
+        onRelease: ((Int) -> Unit)? = null, onChange: (Int) -> Unit,
+    ) {
+        divider(card)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(4f)) }
+        val head = LinearLayout(this)
+        head.addView(label(title, 15f), LinearLayout.LayoutParams(0, -2, 1f))
+        val valueLabel = label("$value$unit", 13.5f, GlassStyle.CYAN)
+        head.addView(valueLabel)
+        box.addView(head)
+        val slider = GlassSlider(this, min, max, step).apply {
+            this.value = value
+            this.onChange = { v -> valueLabel.text = "$v$unit"; onChange(v) }
+            this.onRelease = onRelease
+        }
+        box.addView(slider, lp())
+        card.addView(box, lp())
+    }
+
+    private fun segmented(card: LinearLayout, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+        divider(card)
+        val r = LinearLayout(this).apply { setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f)) }
+        options.forEachIndexed { i, text ->
+            val active = i == selected
+            val tv = label(text, 14f, if (active) GlassStyle.TEXT else GlassStyle.TEXT_DIM, active).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dpi(12f), 0, dpi(12f))
+                if (active) background = GlassDrawable(this@MainActivity, 16f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 46), 1.2f)
+                setOnClickListener { if (!active) onSelect(i) }
+            }
+            r.addView(tv, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(3f); marginEnd = dpi(3f) })
+        }
+        card.addView(r, lp())
+    }
+
+    private fun glassButton(text: String, primary: Boolean, onClick: () -> Unit) = label(text, 15f, bold = primary).apply {
+        gravity = Gravity.CENTER
+        setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(12f))
+        background = if (primary) LayerDrawable(arrayOf(
+            GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.VIOLET, 200), ColorUtils.setAlphaComponent(GlassStyle.CYAN, 190)))
+                .apply { cornerRadius = dp(26f) },
+            GlassDrawable(this@MainActivity, 26f, 0, 1.2f),
+        )) else GlassDrawable(this@MainActivity, 26f, 0, 1f)
+        setOnClickListener { onClick() }
+    }
+
+    private fun glassField(hint: String, value: String, multiLine: Boolean, onChange: ((String) -> Unit)?) = EditText(this).apply {
+        setText(value)
+        this.hint = hint
+        setHintTextColor(GlassStyle.TEXT_DIM)
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+        background = GlassDrawable(this@MainActivity, 18f)
+        setPadding(dpi(16f), dpi(14f), dpi(16f), dpi(14f))
+        if (multiLine) {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            gravity = Gravity.TOP or Gravity.START
+        } else {
+            inputType = InputType.TYPE_CLASS_TEXT
+            maxLines = 1
+        }
+        if (onChange != null) addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(e: Editable?) = onChange(e?.toString().orEmpty())
+        })
+    }
+
+    // ================================================================= bottom nav
+
+    private fun buildBottomNav(): LinearLayout {
+        val bar = LinearLayout(this).apply {
+            background = LayerDrawable(arrayOf(
+                GradientDrawable().apply { cornerRadius = dp(32f); setColor(Color.argb(110, 10, 14, 30)) },
+                GlassDrawable(this@MainActivity, 32f, 0, 1.3f),
+            ))
+            setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f))
+            elevation = 0f
+        }
+        listOf(R.drawable.ic_palette to "Chủ đề", R.drawable.ic_settings to "Cài đặt").forEachIndexed { i, (icon, text) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setOnClickListener { if (currentTab != i || stack.size > 1) showTab(i) }
+            }
+            val iv = ImageView(this).apply { setImageResource(icon) }
+            val tv = label(text, 11.5f)
+            item.addView(iv, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
+            item.addView(tv, lp(top = 2f, w = -2))
+            navItems += iv to tv
+            bar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        return bar
+    }
+
+    // ================================================================= tab: Cài đặt
+
+    private fun buildSettingsPage(): Page {
+        val p = newPage("Cài đặt", "VietKey · phiên bản ${UpdateChecker.currentVersionName(this)}", false, false) { buildSettingsPage() }
+        val body = p.body
+        val st = s
+
+        // Banner cập nhật
+        latestRelease?.takeIf { it.versionCode > UpdateChecker.currentVersionCode(this) }?.let { rel ->
+            val banner = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = GlassDrawable(this@MainActivity, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 36), 1.2f)
+                setPadding(dpi(12f), dpi(12f), dpi(12f), dpi(12f))
+            }
+            banner.addView(iconChip(R.drawable.ic_refresh), LinearLayout.LayoutParams(dpi(34f), dpi(34f)).apply { marginEnd = dpi(12f) })
+            val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            t.addView(label("Có bản cập nhật ${rel.versionName}", 15f, bold = true))
+            t.addView(label("Bấm để xem có gì mới", 12f, GlassStyle.TEXT_DIM))
+            banner.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+            banner.addView(glassButton("Cập nhật", true) { showUpdateSheet(rel) })
+            body.addView(banner, lp(top = 4f, bottom = 4f))
+        }
+
+        // Thẻ thiết lập (ẩn khi đã bật & chọn mặc định)
+        val setup = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GlassDrawable(this@MainActivity, 22f, ColorUtils.setAlphaComponent(GlassStyle.VIOLET, 40), 1.2f)
+            setPadding(dpi(18f), dpi(16f), dpi(18f), dpi(16f))
+        }
+        setup.addView(label("Bật bàn phím VietKey", 16f, bold = true))
+        setup.addView(label("Làm 2 bước sau để bắt đầu gõ.", 12.5f, GlassStyle.TEXT_DIM), lp(top = 2f, bottom = 10f))
+        val b1 = glassButton("1 · Bật trong cài đặt", false) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        val b2 = glassButton("2 · Chọn làm mặc định", true) {
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+        }
+        setup.addView(b1, lp(bottom = 8f))
+        setup.addView(b2, lp())
+        body.addView(setup, lp(top = 6f))
+        setupRefresh = {
+            val enabled = isKeyboardEnabled()
+            val def = enabled && isKeyboardDefault()
+            setup.visibility = if (def) View.GONE else View.VISIBLE
+            b1.text = if (enabled) "1 · Đã bật ✓" else "1 · Bật trong cài đặt"
+            b2.alpha = if (enabled) 1f else 0.45f
+            b2.isEnabled = enabled
+        }
+        setupRefresh?.invoke()
+
+        // Ô gõ thử
+        body.addView(glassField("Gõ thử tại đây…", "", true, null), lp(top = 12f))
+
+        var card = section(body, "Bàn phím")
+        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chiều cao, một tay, thả nổi") { pushPage(buildLayoutPage()) }
+        navRow(card, R.drawable.ic_text_format, "Phím", "Hàng số, bong bóng phím, phím Space") { pushPage(buildKeysPage()) }
+        navRow(card, R.drawable.ic_music, "Âm thanh và hiệu ứng", "Âm thanh, rung") { pushPage(buildSoundPage()) }
+
+        card = section(body, "Kiểu gõ")
+        navRow(card, R.drawable.ic_edit, "Kiểu gõ",
+            (if (st.telex) "Telex" else "Tắt gõ tiếng Việt") + " · " + (if (st.modernTone) "dấu kiểu mới (oà, uý)" else "dấu kiểu cũ (òa, úy)")
+        ) { pushPage(buildTypingPage()) }
+
+        card = section(body, "Bàn phím thông minh")
+        switchRow(card, R.drawable.ic_sparkle, "Gợi ý từ", null, st.suggestions) { prefs.putBool(KeyboardPrefs.KEY_SUGGESTIONS, it) }
+        switchRow(card, R.drawable.ic_spellcheck, "Tự động sửa lỗi", "Sửa khi bấm Space, bấm Xóa để hoàn tác", st.autoCorrect) {
+            prefs.putBool(KeyboardPrefs.KEY_AUTOCORRECT, it)
+        }
+        switchRow(card, R.drawable.ic_translate, "Khôi phục từ tiếng Anh", "facebook, test, email…", st.restoreEnglish) {
+            prefs.putBool(KeyboardPrefs.KEY_RESTORE_EN, it)
+        }
+
+        card = section(body, "Ứng dụng")
+        val updText = when {
+            checkingUpdate -> "Đang kiểm tra…"
+            latestRelease == null -> null
+            latestRelease!!.versionCode > UpdateChecker.currentVersionCode(this) -> "${latestRelease!!.versionName} mới"
+            else -> "Mới nhất"
+        }
+        navRow(card, R.drawable.ic_refresh, "Kiểm tra cập nhật", "Hiện tại ${UpdateChecker.currentVersionName(this)}", updText) {
+            checkUpdate(manual = true)
+        }
+        navRow(card, R.drawable.ic_palette, "Khôi phục giao diện mặc định", null) {
+            s.bgImagePath?.let { File(it).delete() }
+            prefs.resetAppearance()
+            GlassStyle.clarity = s.glassPercent / 100f
+            GlassStyle.invalidateTree(rootFrame)
+            Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
+        }
+        return p
     }
 
     private fun isKeyboardEnabled(): Boolean =
-        imm.enabledInputMethodList.any { it.packageName == packageName }
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.any { it.packageName == packageName }
 
     private fun isKeyboardDefault(): Boolean {
-        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-            ?: return false
-        val mine = ComponentName(this, VietKeyIME::class.java)
-        return ComponentName.unflattenFromString(current) == mine
+        val cur = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: return false
+        return ComponentName.unflattenFromString(cur) == ComponentName(this, VietKeyIME::class.java)
     }
 
-    private fun refreshStatus() {
-        val enabled = isKeyboardEnabled()
-        val isDefault = enabled && isKeyboardDefault()
-        setStatus(step1Status, enabled)
-        setStatus(step2Status, isDefault)
-        btnSelect.isEnabled = enabled
+    // ================================================================= tab: Chủ đề
+
+    private fun buildThemesPage(): Page {
+        val p = newPage("Chủ đề", "Chọn giao diện cho bàn phím", false, false) { buildThemesPage() }
+        val body = p.body
+        val st = s
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val cards = ThemePresets.ALL.map { theme ->
+            themeCard(theme.name, theme.id == st.themeId && st.bgImagePath == null, ThemePreviewView(this, theme)) {
+                prefs.setTheme(theme.id)
+                refreshCurrent()
+            }
+        } + themeCard(if (st.bgImagePath != null) "Ảnh của bạn ✓" else "Ảnh của bạn", st.bgImagePath != null, photoTile(st)) {
+            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        cards.chunked(2).forEach { pair ->
+            val r = LinearLayout(this)
+            pair.forEachIndexed { i, v ->
+                r.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i == 0) marginEnd = dpi(7f) else marginStart = dpi(7f) })
+            }
+            grid.addView(r, lp(bottom = 14f))
+        }
+        body.addView(grid, lp(top = 4f))
+        if (st.bgImagePath != null) {
+            body.addView(glassButton("Bỏ ảnh nền", false) {
+                st.bgImagePath?.let { File(it).delete() }
+                prefs.setBackgroundImage(null)
+                refreshCurrent()
+            }, lp(bottom = 4f))
+        }
+
+        val card = section(body, "Tùy chỉnh kính & nền")
+        sliderRow(card, "Độ trong suốt kính", 50, 100, 5, st.glassPercent, "%",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GLASS, it) }) {
+            GlassStyle.clarity = it / 100f
+            GlassStyle.invalidateTree(rootFrame)
+        }
+        sliderRow(card, "Độ tối lớp phủ ảnh", 0, 90, 5, st.dimPercent, "%",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_DIM, it) }) {}
+        sliderRow(card, "Độ đục mặt phím", 10, 100, 5, st.keyOpacityPercent, "%",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_OPACITY, it) }) {}
+        return p
     }
 
-    private fun setStatus(view: TextView, done: Boolean) {
-        view.setText(if (done) R.string.status_done else R.string.status_pending)
-        view.setTextColor(
-            if (done) 0xFF2E9E5B.toInt() else 0xFFE0883A.toInt()
-        )
+    private fun themeCard(name: String, selected: Boolean, preview: View, onClick: () -> Unit): View {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GlassDrawable(this@MainActivity, 22f,
+                if (selected) ColorUtils.setAlphaComponent(GlassStyle.CYAN, 30) else 0, if (selected) 1.3f else 1f)
+            setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(12f))
+            setOnClickListener { onClick() }
+        }
+        c.addView(preview, lp())
+        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(4f), dpi(10f), dpi(2f), 0) }
+        r.addView(label(name, 14.5f, bold = selected), LinearLayout.LayoutParams(0, -2, 1f))
+        if (selected) r.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_done)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.BLACK)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.CYAN) }
+            setPadding(dpi(3f), dpi(3f), dpi(3f), dpi(3f))
+        }, LinearLayout.LayoutParams(dpi(20f), dpi(20f)))
+        c.addView(r)
+        return c
+    }
+
+    private fun photoTile(st: KeyboardSettings): View {
+        val frame = object : FrameLayout(this) {
+            override fun onMeasure(w: Int, h: Int) {
+                val width = MeasureSpec.getSize(w)
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec((width * 0.62f).toInt(), MeasureSpec.EXACTLY))
+            }
+        }
+        val path = st.bgImagePath
+        val thumb = path?.let { runCatching { BitmapFactory.decodeFile(it, BitmapFactory.Options().apply { inSampleSize = 8 }) }.getOrNull() }
+        if (thumb != null) {
+            frame.addView(ImageView(this).apply {
+                setImageBitmap(thumb)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) =
+                        outline.setRoundRect(0, 0, view.width, view.height, dp(12f))
+                }
+            }, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            frame.background = object : android.graphics.drawable.Drawable() {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; strokeWidth = dp(1f)
+                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(dp(4f), dp(4f)), 0f)
+                    color = Color.argb(90, 255, 255, 255)
+                }
+                override fun draw(canvas: Canvas) {
+                    val r = RectF(bounds); r.inset(dp(1f), dp(1f))
+                    canvas.drawRoundRect(r, dp(12f), dp(12f), paint)
+                }
+                override fun setAlpha(alpha: Int) = Unit
+                override fun setColorFilter(cf: android.graphics.ColorFilter?) = Unit
+                @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+            }
+            frame.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_add)
+                imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.CYAN)
+            }, FrameLayout.LayoutParams(dpi(36f), dpi(36f), Gravity.CENTER))
+        }
+        return frame
+    }
+
+    // ================================================================= trang con
+
+    private fun buildLayoutPage(): Page {
+        val p = newPage("Bố cục bàn phím", null, true, true) { buildLayoutPage() }
+        val st = s
+        var card = section(p.body, "Chế độ")
+        segmented(card, listOf("Thường", "Một tay", "Thả nổi"), st.layoutMode.ordinal) {
+            prefs.setLayoutMode(LayoutMode.entries[it]); refreshCurrent()
+        }
+        when (st.layoutMode) {
+            LayoutMode.ONE_HAND -> {
+                card = section(p.body, "Một tay")
+                segmented(card, listOf("Tay trái", "Tay phải"), if (st.oneHandRight) 1 else 0) {
+                    prefs.setOneHandRight(it == 1); refreshCurrent()
+                }
+                sliderRow(card, "Độ rộng bàn phím", 60, 90, 5, st.oneHandWidthPercent, "%",
+                    onRelease = { prefs.putInt(KeyboardPrefs.KEY_ONE_HAND_WIDTH, it); updatePreview() }) {}
+            }
+            LayoutMode.FLOATING -> {
+                card = section(p.body, "Thả nổi")
+                card.addView(label("Kéo thanh phía trên bàn phím để di chuyển. Bấm nút ⤓ trên thanh để ghim bàn phím lại.",
+                    13.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(10f)) })
+                card.addView(glassButton("Đặt lại vị trí", false) {
+                    prefs.setFloatPosition(0, 120)
+                    Toast.makeText(this, "Đã đưa bàn phím về giữa", Toast.LENGTH_SHORT).show()
+                }, lp(bottom = 10f).apply { marginStart = dpi(14f); marginEnd = dpi(14f) })
+            }
+            LayoutMode.NORMAL -> Unit
+        }
+        card = section(p.body, "Kích cỡ")
+        sliderRow(card, "Chiều cao bàn phím", 70, 150, 5, st.heightPercent, "%",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_HEIGHT, it); updatePreview() }) {}
+        sliderRow(card, "Bo góc phím", 0, 20, 1, st.cornerRadiusDp, " dp",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_CORNER, it); updatePreview() }) {}
+        sliderRow(card, "Khoảng cách phím", 0, 12, 1, st.keyGapDp, " dp",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GAP, it); updatePreview() }) {}
+        return p
+    }
+
+    private fun buildKeysPage(): Page {
+        val p = newPage("Phím", null, true, true) { buildKeysPage() }
+        val st = s
+        val card = section(p.body, "Hiển thị")
+        switchRow(card, null, "Hàng phím số", "Thêm hàng 1–0 trên cùng", st.numberRow) {
+            prefs.putBool(KeyboardPrefs.KEY_NUMBER_ROW, it); updatePreview()
+        }
+        switchRow(card, null, "Bong bóng phóng to ký tự", "Hiện ký tự phía trên ngón tay", st.keyPopup) {
+            prefs.putBool(KeyboardPrefs.KEY_POPUP, it); updatePreview()
+        }
+        section(p.body, "Chữ trên phím Space").let { c ->
+            c.addView(glassField("Tiếng Việt", st.spaceLabel, false) {
+                prefs.putString(KeyboardPrefs.KEY_SPACE_LABEL, it); updatePreview()
+            }, lp(top = 6f, bottom = 6f).apply { marginStart = dpi(10f); marginEnd = dpi(10f) })
+        }
+        return p
+    }
+
+    private fun buildSoundPage(): Page {
+        val p = newPage("Âm thanh và hiệu ứng", null, true, false) { buildSoundPage() }
+        val st = s
+        val card = section(p.body, "Phản hồi khi nhấn phím")
+        switchRow(card, null, "Rung khi nhấn phím", null, st.haptic) { prefs.putBool(KeyboardPrefs.KEY_HAPTIC, it) }
+        switchRow(card, null, "Âm thanh khi nhấn phím", null, st.sound) { prefs.putBool(KeyboardPrefs.KEY_SOUND, it) }
+        return p
+    }
+
+    private fun buildTypingPage(): Page {
+        val p = newPage("Kiểu gõ", null, true, false) { buildTypingPage() }
+        val st = s
+        val card = section(p.body, "Tiếng Việt")
+        switchRow(card, null, "Gõ tiếng Việt (Telex)", "Tắt để gõ tiếng Anh. Cũng đổi được bằng nút VI/EN", st.telex) {
+            prefs.setTelex(it)
+        }
+        switchRow(card, null, "Đặt dấu kiểu mới", "oà, uý, khoẻ thay vì òa, úy, khỏe", st.modernTone) {
+            prefs.putBool(KeyboardPrefs.KEY_MODERN_TONE, it)
+        }
+        section(p.body, "Quy tắc Telex").addView(label(
+            "s sắc · f huyền · r hỏi · x ngã · j nặng · z xóa dấu\n" +
+                "aa â · aw ă · ee ê · oo ô · ow ơ · uw ư · w ư · dd đ\n" +
+                "Gõ lặp phím dấu để trả lại chữ gốc (ass → as)\n" +
+                "Nhấn giữ a, e, o, u, i, y, d để chọn nhanh dấu",
+            13.5f, GlassStyle.TEXT_DIM).apply { setLineSpacing(0f, 1.35f); setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(12f)) })
+        return p
+    }
+
+    // ================================================================= bàn phím xem trước
+
+    private var previewMode = KeyboardMode.ALPHA
+    private var previewShift = ShiftState.OFF
+    private var previewEmojiPage = 0
+
+    private fun buildPreviewKeyboard(): KeyboardRootView {
+        val preview = layoutInflater.inflate(R.layout.keyboard_root, null) as KeyboardRootView
+        preview.setPreviewMode(true)
+        preview.keyboardView.listener = object : KeyboardView.Listener {
+            override fun onKeyDown(key: Key) = feedback.onKeyDown(key)
+            override fun onKey(key: Key) {
+                when (key.type) {
+                    KeyType.SHIFT -> {
+                        previewShift = if (previewShift == ShiftState.OFF) ShiftState.SHIFT else ShiftState.OFF
+                        preview.keyboardView.shiftState = previewShift
+                    }
+                    KeyType.MODE -> {
+                        previewMode = when (key.code) {
+                            KeyCodes.MODE_SYMBOLS -> KeyboardMode.SYMBOLS
+                            KeyCodes.MODE_SYMBOLS2 -> KeyboardMode.SYMBOLS2
+                            else -> KeyboardMode.ALPHA
+                        }
+                        renderPreview(preview)
+                    }
+                    KeyType.EMOJI_NAV -> {
+                        val n = KeyboardLayouts.EMOJI_PAGES.size
+                        previewEmojiPage = (previewEmojiPage + if (key.code == KeyCodes.EMOJI_NEXT) 1 else n - 1) % n
+                        renderPreview(preview)
+                    }
+                    else -> Unit
+                }
+            }
+            override fun onLongPressText(text: String) = Unit
+            override fun onSpaceLongPress() = Unit
+            override fun onCursorMove(steps: Int) = Unit
+        }
+        preview.toolbarListener = object : KeyboardRootView.ToolbarListener {
+            override fun onSettingsClicked() = Unit
+            override fun onEmojiClicked() {
+                previewMode = if (previewMode == KeyboardMode.EMOJI) KeyboardMode.ALPHA else KeyboardMode.EMOJI
+                renderPreview(preview)
+            }
+            override fun onTelexClicked() = Unit
+            override fun onSuggestionClicked(text: String) = Unit
+        }
+        applyPreview(preview)
+        return preview
+    }
+
+    private fun applyPreview(preview: KeyboardRootView) {
+        val st = s
+        feedback.hapticEnabled = st.haptic
+        feedback.soundEnabled = st.sound
+        preview.applySettings(ThemePresets.byId(st.themeId), st)
+        preview.setTelexState(st.telex)
+        preview.setSuggestions(listOf("Tiếng", "Việt", "tiếp"))
+        renderPreview(preview)
+    }
+
+    private fun renderPreview(preview: KeyboardRootView) {
+        val st = s
+        val label = st.spaceLabel.ifBlank { "Tiếng Việt" }
+        preview.keyboardView.keyboard = when (previewMode) {
+            KeyboardMode.ALPHA -> KeyboardLayouts.alpha(st.numberRow, label)
+            KeyboardMode.SYMBOLS -> KeyboardLayouts.symbols(label)
+            KeyboardMode.SYMBOLS2 -> KeyboardLayouts.symbols2(label)
+            KeyboardMode.EMOJI -> KeyboardLayouts.emoji(previewEmojiPage)
+        }
+        preview.keyboardView.shiftState = if (previewMode == KeyboardMode.ALPHA) previewShift else ShiftState.OFF
+    }
+
+    private fun updatePreview() {
+        stack.lastOrNull()?.preview?.let { applyPreview(it) }
+    }
+
+    // ================================================================= ảnh nền
+
+    private fun importBackground(uri: Uri) {
+        Toast.makeText(this, "Đang xử lý ảnh…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val path = runCatching {
+                val bmp = decodeScaled(uri, 1440)
+                val file = File(filesDir, "keyboard_background.jpg")
+                FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                file.absolutePath
+            }.getOrNull()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (path == null) Toast.makeText(this, "Không đọc được ảnh này", Toast.LENGTH_SHORT).show()
+                else { prefs.setBackgroundImage(path); if (currentTab == 0 && stack.size == 1) refreshCurrent() }
+            }
+        }.start()
+    }
+
+    private fun decodeScaled(uri: Uri, maxSize: Int): Bitmap {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+                val longest = max(info.size.width, info.size.height)
+                if (longest > maxSize) {
+                    val scale = maxSize.toFloat() / longest
+                    decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+                }
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSize) sample *= 2
+        return contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: error("decode failed")
+    }
+
+    // ================================================================= cập nhật
+
+    private fun autoCheckUpdate() {
+        val last = prefs.sp.getLong("last_update_check", 0L)
+        if (System.currentTimeMillis() - last > 6 * 3600_000L) checkUpdate(manual = false)
+    }
+
+    private fun checkUpdate(manual: Boolean) {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        if (manual && currentTab == 1 && stack.size == 1) refreshCurrent()
+        Thread {
+            val rel = UpdateChecker.fetchLatest()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                checkingUpdate = false
+                prefs.sp.edit().putLong("last_update_check", System.currentTimeMillis()).apply()
+                if (rel != null) latestRelease = rel
+                val newer = rel != null && rel.versionCode > UpdateChecker.currentVersionCode(this)
+                if (currentTab == 1 && stack.size == 1) refreshCurrent()
+                when {
+                    newer && manual -> showUpdateSheet(rel!!)
+                    manual && rel == null -> Toast.makeText(this, "Không kiểm tra được, hãy thử lại khi có mạng", Toast.LENGTH_SHORT).show()
+                    manual -> Toast.makeText(this, "Bạn đang dùng bản mới nhất", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    /** Bảng kính trượt lên: có gì mới, tải xuống, cài đặt. */
+    private fun showUpdateSheet(rel: UpdateChecker.Release) {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = LayerDrawable(arrayOf(
+                GradientDrawable().apply { cornerRadius = dp(30f); setColor(Color.argb(235, 12, 16, 34)) },
+                GlassDrawable(this@MainActivity, 30f, 0, 1.4f),
+            ))
+            setPadding(dpi(22f), dpi(14f), dpi(22f), dpi(22f) + insetBottom)
+        }
+        panel.addView(View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(3f); setColor(Color.argb(90, 255, 255, 255)) }
+        }, LinearLayout.LayoutParams(dpi(44f), dpi(5f)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dpi(16f) })
+        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(iconChip(R.drawable.ic_refresh), LinearLayout.LayoutParams(dpi(40f), dpi(40f)).apply { marginEnd = dpi(14f) })
+        val ht = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ht.addView(label("Cập nhật VietKey", 20f, bold = true))
+        ht.addView(label("${UpdateChecker.currentVersionName(this)}  →  ${rel.versionName}", 13.5f, GlassStyle.CYAN))
+        head.addView(ht)
+        panel.addView(head)
+        panel.addView(label("CÓ GÌ MỚI", 11.5f, GlassStyle.CYAN, true).apply { letterSpacing = 0.08f }, lp(top = 18f, bottom = 8f))
+        panel.addView(label(rel.notes.ifBlank { "Cải thiện & sửa lỗi." }, 14f).apply {
+            background = GlassDrawable(this@MainActivity, 18f)
+            setPadding(dpi(16f), dpi(12f), dpi(16f), dpi(12f))
+            setLineSpacing(0f, 1.3f)
+            maxLines = 8
+        }, lp())
+        val status = label("Dung lượng ${"%.1f".format(rel.sizeBytes / 1048576f)} MB", 13f, GlassStyle.TEXT_DIM)
+        panel.addView(status, lp(top = 16f, bottom = 6f))
+        val bar = ProgressBarView()
+        panel.addView(bar, LinearLayout.LayoutParams(-1, dpi(8f)))
+        val buttons = LinearLayout(this)
+        val later = glassButton("Để sau", false) { dialog.dismiss() }
+        val go = glassButton("Cập nhật ngay", true) {}
+        buttons.addView(later, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dpi(7f) })
+        buttons.addView(go, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(7f) })
+        panel.addView(buttons, lp(top = 18f))
+
+        go.setOnClickListener {
+            go.isEnabled = false; go.alpha = 0.6f
+            status.text = "Đang tải…"
+            Thread {
+                val file = runCatching {
+                    UpdateChecker.download(this, rel) { done, total ->
+                        runOnUiThread {
+                            bar.progress = if (total > 0) done.toFloat() / total else 0f
+                            status.text = "Đang tải… ${"%.1f".format(done / 1048576f)} / ${"%.1f".format(total / 1048576f)} MB"
+                        }
+                    }
+                }.getOrNull()
+                runOnUiThread {
+                    if (file == null) {
+                        status.text = "Tải thất bại, hãy thử lại"
+                        go.isEnabled = true; go.alpha = 1f
+                        return@runOnUiThread
+                    }
+                    status.text = "Đã tải xong"
+                    dialog.dismiss()
+                    if (UpdateChecker.canInstall(this)) {
+                        UpdateChecker.install(this, file)
+                    } else {
+                        pendingInstall = file
+                        Toast.makeText(this, "Cho phép VietKey cài ứng dụng, rồi quay lại", Toast.LENGTH_LONG).show()
+                        UpdateChecker.requestInstallPermission(this)
+                    }
+                }
+            }.start()
+        }
+
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(panel)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setDimAmount(0.55f)
+        }
+        dialog.show()
+    }
+
+    /** Thanh tiến độ gradient tím → cyan. */
+    private inner class ProgressBarView : View(this@MainActivity) {
+        var progress = 0f
+            set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val r = RectF()
+        override fun onDraw(canvas: Canvas) {
+            val h = height.toFloat()
+            r.set(0f, 0f, width.toFloat(), h)
+            paint.shader = null
+            paint.color = Color.argb(28, 255, 255, 255)
+            canvas.drawRoundRect(r, h / 2, h / 2, paint)
+            if (progress > 0f) {
+                r.right = width * progress
+                paint.shader = LinearGradient(0f, 0f, r.right, 0f, GlassStyle.VIOLET, GlassStyle.CYAN, Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(r, h / 2, h / 2, paint)
+            }
+        }
     }
 }

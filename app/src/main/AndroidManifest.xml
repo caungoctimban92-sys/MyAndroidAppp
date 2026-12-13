@@ -3,6 +3,10 @@
 
     <!-- Rung phản hồi khi chạm phím -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Kiểm tra & tải bản cập nhật từ GitHub Releases -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Mở trình cài đặt APK cập nhật (Android luôn hỏi xác nhận) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -22,12 +26,16 @@
             </intent-filter>
         </activity>
 
-        <!-- exported=true để mục "Cài đặt" của bàn phím trong Settings hệ thống mở được -->
-        <activity
-            android:name=".ThemeCustomizerActivity"
-            android:exported="true"
-            android:label="@string/customizer_title"
-            android:windowSoftInputMode="adjustResize" />
+        <!-- Chia sẻ file APK cập nhật cho trình cài đặt hệ thống -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <service
             android:name=".ime.VietKeyIME"

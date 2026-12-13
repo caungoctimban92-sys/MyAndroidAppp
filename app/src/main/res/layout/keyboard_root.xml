@@ -1,12 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Gốc giao diện bàn phím.
-  - Vùng trong suốt phía trên (keyboard_top_space) dành cho bong bóng Key Popup của hàng phím trên cùng.
-  - KeyboardRootView vẽ nền (màu / ảnh + lớp phủ tối) từ dưới vùng trong suốt trở xuống.
+  Gốc giao diện bàn phím (dùng cho cả 3 chế độ: Thường / Một tay / Thả nổi).
+  - KeyboardRootView tự đo & đặt vị trí các phần tử theo chế độ.
+  - Vùng trong suốt phía trên dành cho bong bóng Key Popup.
 -->
 <com.vietkey.keyboard.ime.KeyboardRootView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
+
+    <!-- Thanh kéo của chế độ thả nổi -->
+    <FrameLayout
+        android:id="@+id/float_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/float_grip"
+            android:layout_width="44dp"
+            android:layout_height="5dp"
+            android:layout_gravity="center" />
+
+        <ImageButton
+            android:id="@+id/btn_float_dock"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="end|center_vertical"
+            android:background="@null"
+            android:contentDescription="Ghim bàn phím"
+            android:padding="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_dock" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/keyboard_content"
@@ -18,10 +43,45 @@
             android:id="@+id/keyboard_toolbar"
             layout="@layout/keyboard_toolbar" />
 
-        <com.vietkey.keyboard.ime.KeyboardView
-            android:id="@+id/keyboard_view"
+        <FrameLayout
+            android:id="@+id/keyboard_row"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content">
+
+            <com.vietkey.keyboard.ime.KeyboardView
+                android:id="@+id/keyboard_view"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <!-- Dải nút của chế độ một tay -->
+            <LinearLayout
+                android:id="@+id/side_panel"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/btn_side_switch"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:contentDescription="Đổi bên"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_swap" />
+
+                <ImageButton
+                    android:id="@+id/btn_side_full"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="18dp"
+                    android:contentDescription="Toàn bộ bàn phím"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_fullscreen" />
+            </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <com.vietkey.keyboard.ime.KeyPreviewOverlay

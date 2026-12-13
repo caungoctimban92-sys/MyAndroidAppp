@@ -48,7 +48,7 @@ object ThemePresets {
 
     val NEON = KeyboardTheme(
         id = "neon",
-        name = "Liquid Glass Neon",
+        name = "Liquid Glass",
         backgroundTop = Color.parseColor("#0B1020"),
         backgroundBottom = Color.parseColor("#141C38"),
         keyColor = Color.parseColor("#26FFFFFF"),

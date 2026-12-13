@@ -34,6 +34,17 @@ object Dictionary {
         ở đâu khi nào tại sao như thế nào bao nhiêu mấy giờ người nào cái gì
         cảm thấy hy vọng mong muốn quyết định chuẩn bị sẵn sàng hoàn thành
         điện thoại nhắn tin gọi điện mạng internet wifi pin sạc ứng dụng tài khoản mật khẩu
+        bàn phím chính tả lỗi sửa gõ chữ số dấu câu đúng sai thấp cao rộng hẹp thử nghiệm
+        nhỉ nhé nhá đấy chứ mà nên vì nếu thì hoặc hay cùng với tại bởi do nhờ
+        mọi người ai cũng đều tất cả từng mỗi vài chút ít hơi khá rất cực kỳ
+        đang đã sẽ vừa mới sắp từng chưa bao giờ luôn luôn thường hay đôi khi
+        ngành nghề lương thưởng tháng năm tuổi trẻ già lớn bé nhỏ con trai gái
+        anh chị em ơi dạ vâng không có gì xin lỗi cảm ơn nhiều lắm
+        nói chuyện kể nghe thấy biết nhìn ngắm đi chơi về nhà ăn cơm ngủ dậy
+        trời đất nước lửa gió mây mưa nắng biển núi sông hồ cây hoa lá quả
+        phố phường làng xóm quê hương thành phố tỉnh huyện xã nước ngoài
+        những mỗi cũng vẫn lỗi chữ giữ sẽ nỗ lực phải trái thẳng cong mềm cứng
+        thích ghét sợ giận thương nhớ mong chờ đợi tin tưởng hiểu biết quên
     """.trimIndent()
         .split(Regex("\\s+"))
         .filter { it.isNotBlank() }
@@ -52,6 +63,11 @@ object Dictionary {
     /** Kết quả lần tìm gần nhất (truy vấn, kết quả) – gán nguyên khối nên an toàn giữa các luồng. */
     @Volatile
     private var cache: Pair<String, List<String>>? = null
+
+    /** Duyệt toàn bộ từ điển: (dạng không dấu, từ gốc, thứ hạng phổ biến). */
+    internal fun forEachEntry(block: (norm: String, word: String, rank: Int) -> Unit) {
+        for (e in index) block(e.norm, e.word, e.rank)
+    }
 
     fun removeDiacritics(s: String): String {
         val nfd = Normalizer.normalize(s, Normalizer.Form.NFD)

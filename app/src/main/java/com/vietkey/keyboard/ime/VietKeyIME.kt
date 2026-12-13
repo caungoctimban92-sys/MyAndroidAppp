@@ -12,9 +12,10 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import com.vietkey.keyboard.R
-import com.vietkey.keyboard.ThemeCustomizerActivity
+import com.vietkey.keyboard.MainActivity
 import com.vietkey.keyboard.prefs.KeyboardPrefs
 import com.vietkey.keyboard.prefs.KeyboardSettings
+import com.vietkey.keyboard.prefs.LayoutMode
 import com.vietkey.keyboard.theme.ThemePresets
 
 /**
@@ -42,7 +43,12 @@ class VietKeyIME : InputMethodService(),
     private var lastShiftTapTime = 0L
 
     private val composing = StringBuilder()
+    /** Chuỗi phím gốc người dùng đã gõ cho từ hiện tại (để khôi phục từ tiếng Anh). */
+    private val rawKeys = StringBuilder()
     private var telex = true
+
+    /** Lần tự sửa gần nhất (từ gốc, từ đã sửa) – bấm Xóa ngay sau đó để hoàn tác. */
+    private var lastAutocorrect: Pair<String, String>? = null
 
     /** Vị trí con trỏ theo dõi từ onUpdateSelection (dùng cho vuốt Space). */
     private var selStart = 0
@@ -72,8 +78,10 @@ class VietKeyIME : InputMethodService(),
     }
 
     override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
-        // Telex do chính IME đổi (nút VI/EN) → đã xử lý tại chỗ, không cần nạp lại toàn bộ
-        if (key == KeyboardPrefs.KEY_TELEX) return
+        // Telex (nút VI/EN) và vị trí bàn phím nổi do chính IME đổi → đã xử lý tại chỗ
+        if (key == KeyboardPrefs.KEY_TELEX || key == KeyboardPrefs.KEY_FLOAT_X ||
+            key == KeyboardPrefs.KEY_FLOAT_BOTTOM
+        ) return
         settingsDirty = true
         // Nếu bàn phím đang hiện (vd. đổi theme trong màn xem trước), áp dụng ngay
         if (isInputViewShown) reloadSettings()
@@ -115,13 +123,13 @@ class VietKeyIME : InputMethodService(),
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        composing.clear()
+        resetComposing()
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (settingsDirty) reloadSettings()
-        composing.clear()
+        resetComposing()
         selStart = info.initialSelStart.coerceAtLeast(0)
         selEnd = info.initialSelEnd.coerceAtLeast(0)
         lastSpaceTime = 0L
@@ -155,7 +163,7 @@ class VietKeyIME : InputMethodService(),
         selEnd = newSelEnd
         // Người dùng di chuyển con trỏ ra khỏi từ đang soạn → chốt từ
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
-            composing.clear()
+            resetComposing()
             currentInputConnection?.finishComposingText()
             updateSuggestions()
         }
@@ -169,14 +177,8 @@ class VietKeyIME : InputMethodService(),
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         val r = root ?: return
-        if (!isInputViewShown || !r.isAttachedToWindow || r.height == 0) return
-        val loc = IntArray(2)
-        r.getLocationInWindow(loc)
-        val visibleTop = loc[1] + r.keyboardTop
-        outInsets.contentTopInsets = visibleTop
-        outInsets.visibleTopInsets = visibleTop
-        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-        outInsets.touchableRegion.set(0, visibleTop, r.width, loc[1] + r.height)
+        if (!isInputViewShown) return
+        r.fillInsets(outInsets)
     }
 
     // ================================================================ rendering
@@ -260,6 +262,8 @@ class VietKeyIME : InputMethodService(),
             val ch = if (shiftState != ShiftState.OFF) text[0].uppercaseChar() else text[0]
             if (telex && !isPasswordField()) {
                 val newWord = VietnameseTelexEngine.process(composing.toString(), ch)
+                rawKeys.append(ch)
+                lastAutocorrect = null
                 composing.setLength(0)
                 composing.append(newWord)
                 conn.setComposingText(composing, 1)
@@ -268,14 +272,15 @@ class VietKeyIME : InputMethodService(),
             }
             if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
         } else {
-            commitComposing()
+            commitComposing(correct = true)
+            lastAutocorrect = null
             conn.commitText(text, 1)
         }
         updateSuggestions()
     }
 
     private fun handleSpace() {
-        commitComposing()
+        commitComposing(correct = true)
         val conn = ic ?: return
         val now = SystemClock.uptimeMillis()
         if (now - lastSpaceTime < DOUBLE_SPACE_MS && mode == KeyboardMode.ALPHA) {
@@ -334,8 +339,25 @@ class VietKeyIME : InputMethodService(),
 
     private fun handleDelete() {
         val conn = ic ?: return
+        // Bấm Xóa ngay sau khi tự sửa → trả lại từ gốc
+        lastAutocorrect?.let { (original, corrected) ->
+            lastAutocorrect = null
+            val expect = "$corrected "
+            val before = conn.getTextBeforeCursor(expect.length, 0)?.toString()
+            if (before == expect) {
+                conn.beginBatchEdit()
+                conn.deleteSurroundingText(expect.length, 0)
+                conn.commitText(original, 1)
+                conn.endBatchEdit()
+                updateSuggestions()
+                return
+            }
+        }
         if (composing.isNotEmpty()) {
             composing.setLength(composing.length - 1)
+            // không suy ngược được phím gốc → coi từ hiện tại là phím gốc
+            rawKeys.setLength(0)
+            rawKeys.append(composing)
             if (composing.isEmpty()) {
                 conn.setComposingText("", 1)
                 conn.finishComposingText()
@@ -364,7 +386,7 @@ class VietKeyIME : InputMethodService(),
     }
 
     private fun handleEnter() {
-        commitComposing()
+        commitComposing(correct = true)
         // sendKeyChar('\n') tự thực hiện hành động của ô nhập (Tìm, Gửi...) nếu có,
         // nếu không thì gửi phím Enter (xuống dòng).
         sendKeyChar('\n')
@@ -383,10 +405,30 @@ class VietKeyIME : InputMethodService(),
         setShift(next)
     }
 
-    private fun commitComposing() {
+    private fun resetComposing() {
+        composing.setLength(0)
+        rawKeys.setLength(0)
+    }
+
+    /**
+     * Chốt từ đang soạn. [correct] = true khi chốt bằng Space / dấu câu / Enter:
+     * áp dụng tự sửa lỗi chính tả & khôi phục từ tiếng Anh.
+     */
+    private fun commitComposing(correct: Boolean = false) {
         if (composing.isEmpty()) return
-        ic?.finishComposingText()
-        composing.clear()
+        val conn = ic
+        if (correct && conn != null && !isPasswordField()) {
+            val word = composing.toString()
+            val fixed = SpellChecker.correct(
+                word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish
+            )
+            if (fixed != null && fixed != word) {
+                conn.setComposingText(fixed, 1)
+                lastAutocorrect = word to fixed
+            }
+        }
+        conn?.finishComposingText()
+        resetComposing()
     }
 
     private fun isPasswordField(): Boolean {
@@ -417,15 +459,25 @@ class VietKeyIME : InputMethodService(),
             r.setSuggestions(emptyList())
             return
         }
+        if (!settings.suggestions) {
+            r.setSuggestions(emptyList())
+            return
+        }
         val word = composing.toString()
-        r.setSuggestions(listOf(word) + Dictionary.suggest(word, 4))
+        val fix = if (settings.autoCorrect) SpellChecker.suggestion(word) else null
+        if (fix != null && fix != word) {
+            // Từ đầu (in đậm) là bản sửa sẽ được áp dụng khi bấm Space
+            r.setSuggestions((listOf(fix, word) + Dictionary.suggest(word, 3)).distinct(), correction = true)
+        } else {
+            r.setSuggestions(listOf(word) + Dictionary.suggest(word, 4))
+        }
     }
 
     // ================================================================ ToolbarListener
 
     override fun onSettingsClicked() {
         commitComposing()
-        val intent = Intent(this, ThemeCustomizerActivity::class.java)
+        val intent = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(intent)
         requestHideSelf(0)
@@ -452,8 +504,22 @@ class VietKeyIME : InputMethodService(),
         val conn = ic ?: return
         // commitText thay thế vùng composing hiện tại
         conn.commitText("$text ", 1)
-        composing.clear()
+        resetComposing()
+        lastAutocorrect = null
         updateSuggestions()
+    }
+
+    // ---- một tay / thả nổi
+    override fun onOneHandSwitchSide() {
+        prefs.setOneHandRight(!settings.oneHandRight)
+    }
+
+    override fun onExitSpecialMode() {
+        prefs.setLayoutMode(LayoutMode.NORMAL)
+    }
+
+    override fun onFloatMoved(xDp: Int, bottomDp: Int) {
+        prefs.setFloatPosition(xDp, bottomDp)
     }
 
     companion object {

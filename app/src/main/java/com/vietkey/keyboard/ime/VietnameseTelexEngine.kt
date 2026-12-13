@@ -294,11 +294,70 @@ object VietnameseTelexEngine {
         for (i in s[0] until s[1] - 1) {
             val u = chars[i]
             val o = chars[i + 1]
-            if (u.base == 'u' && u.mark == MARK_NONE && o.base == 'o' && o.mark == MARK_HORN &&
-                i + 1 < chars.size - 1
-            ) u.mark = MARK_HORN
+            val hasAfter = i + 1 < chars.size - 1
+            if (u.base != 'u' || o.base != 'o' || !hasAfter) continue
+            // "uơ" + ký tự sau → "ươ"; "ưo" + ký tự sau → "ươ" (lỗi gõ thường gặp: ngừoi → người)
+            if (u.mark == MARK_NONE && o.mark == MARK_HORN) u.mark = MARK_HORN
+            else if (u.mark == MARK_HORN && o.mark == MARK_NONE) o.mark = MARK_HORN
         }
     }
+
+    // ================================================================ kiểm tra chính tả âm tiết
+
+    private val INITIALS = setOf(
+        "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh",
+        "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+    )
+
+    /** Cụm nguyên âm hợp lệ (không dấu thanh). */
+    private val VOWEL_CLUSTERS = setOf(
+        "a", "ă", "â", "e", "ê", "i", "o", "ô", "ơ", "u", "ư", "y",
+        "ai", "ao", "au", "ay", "âu", "ây", "eo", "êu", "ia", "iê", "iu", "oa", "oă", "oe", "oi",
+        "ôi", "ơi", "oo", "ua", "uâ", "uê", "ui", "uô", "uơ", "uy", "ưa", "ưi", "ươ", "ưu", "yê",
+        "iêu", "yêu", "oai", "oao", "oay", "oeo", "uây", "uôi", "uya", "uyê", "uyu", "ươi", "ươu", "ya",
+    )
+    /** Cụm bắt buộc có phụ âm cuối (tiên, muốn, ăn, ân...). */
+    private val NEED_FINAL = setOf("ă", "â", "iê", "yê", "uô", "ươ", "oo", "uâ", "oă", "uyê")
+    /** Cụm không được có phụ âm cuối. */
+    private val NO_FINAL = setOf(
+        "ai", "ao", "au", "ay", "âu", "ây", "eo", "êu", "ia", "iu", "oi", "ôi", "ơi", "ua", "ui",
+        "ưa", "ưi", "ưu", "iêu", "yêu", "oai", "oao", "oay", "oeo", "uây", "uôi", "uya", "uyu",
+        "ươi", "ươu", "uơ", "ya",
+    )
+
+    private fun baseNoTone(ch: Ch): Char =
+        composeMap[keyOf(ch.base, ch.mark, 0)] ?: ch.base
+
+    /**
+     * Từ [word] có phải một âm tiết tiếng Việt hợp lệ không
+     * (phụ âm đầu, cụm nguyên âm, phụ âm cuối, dấu thanh với c/ch/p/t, quy tắc k/gh/ngh).
+     */
+    fun isValidSyllable(word: String): Boolean {
+        if (word.isEmpty()) return false
+        val chars = parse(word)
+        if (chars.any { !it.vowel && it.base !in "bcdghklmnpqrstvx" }) return false
+        val s = structure(chars) ?: return false
+        val initial = chars.subList(0, s[0]).joinToString("") {
+            if (it.base == 'd' && it.mark == MARK_STROKE) "đ" else baseNoTone(it).toString()
+        }
+        val cluster = chars.subList(s[0], s[1]).joinToString("") { baseNoTone(it).toString() }
+        val final = finalOf(chars, s[1])
+        if (initial !in INITIALS || cluster !in VOWEL_CLUSTERS || final !in VALID_FINALS) return false
+        if (final.isNotEmpty() && cluster in NO_FINAL) return false
+        if (final.isEmpty() && cluster in NEED_FINAL) return false
+        val tone = chars.firstOrNull { it.vowel && it.tone != 0 }?.tone ?: 0
+        if (final in STOP_FINALS && tone != 0 && tone != 1 && tone != 5) return false
+        val first = cluster[0]
+        val front = first == 'i' || first == 'e' || first == 'ê' || first == 'y'
+        when (initial) {
+            "k", "gh", "ngh" -> if (!front) return false
+            "c", "ng" -> if (front) return false
+            "g" -> if (first == 'e' || first == 'ê') return false
+        }
+        return true
+    }
+
+    private val STOP_FINALS = setOf("c", "ch", "p", "t")
 
     /** Đặt lại dấu thanh về đúng vị trí sau khi từ thay đổi. */
     private fun normalizeTone(chars: MutableList<Ch>) {

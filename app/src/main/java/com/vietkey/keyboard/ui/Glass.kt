@@ -1,0 +1,315 @@
+package com.vietkey.keyboard.ui
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.graphics.ColorUtils
+import com.vietkey.keyboard.theme.KeyboardTheme
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Màu & thông số chung của giao diện Liquid Glass. */
+object GlassStyle {
+    const val CYAN = 0xFF00E5FF.toInt()
+    const val VIOLET = 0xFF7C4DFF.toInt()
+    const val PINK = 0xFFFF40A6.toInt()
+    const val TEXT = 0xFFFFFFFF.toInt()
+    const val TEXT_DIM = 0x8CFFFFFF.toInt()
+
+    /** Độ trong suốt kính 0.5–1.0 (từ thanh trượt 50–100%). */
+    @JvmStatic var clarity: Float = 0.75f
+
+    /** Hệ số độ đục mặt kính: kính càng trong, mặt càng mờ nhạt. */
+    val fillFactor: Float get() = 1.5f - clarity
+
+    /** Vẽ lại toàn bộ cây view (khi đổi độ trong suốt kính). */
+    fun invalidateTree(v: View) {
+        v.invalidate()
+        v.background?.invalidateSelf()
+        if (v is ViewGroup) for (i in 0 until v.childCount) invalidateTree(v.getChildAt(i))
+    }
+}
+
+private fun Context.dp(v: Float) = v * resources.displayMetrics.density
+
+/**
+ * Nền "chất lỏng": gradient tối + các đốm màu loang (cyan, tím, hồng).
+ */
+class LiquidBackgroundDrawable : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var base: LinearGradient? = null
+    private val blobs = ArrayList<Pair<RadialGradient, RectF>>()
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        val w = bounds.width().toFloat()
+        val h = bounds.height().toFloat()
+        base = LinearGradient(0f, 0f, 0f, h, 0xFF080D1C.toInt(), 0xFF0D0A1F.toInt(), Shader.TileMode.CLAMP)
+        blobs.clear()
+        fun blob(cx: Float, cy: Float, r: Float, color: Int, alpha: Int) {
+            val g = RadialGradient(cx, cy, r, ColorUtils.setAlphaComponent(color, alpha),
+                ColorUtils.setAlphaComponent(color, 0), Shader.TileMode.CLAMP)
+            blobs += g to RectF(cx - r, cy - r, cx + r, cy + r)
+        }
+        blob(w * 0.9f, h * 0.10f, w * 0.6f, GlassStyle.CYAN, 70)
+        blob(w * 0.05f, h * 0.47f, w * 0.65f, GlassStyle.VIOLET, 75)
+        blob(w * 0.95f, h * 0.85f, w * 0.6f, GlassStyle.PINK, 45)
+        blob(w * 0.35f, h * 1.0f, w * 0.5f, GlassStyle.CYAN, 30)
+    }
+
+    override fun draw(canvas: Canvas) {
+        paint.shader = base
+        canvas.drawRect(bounds, paint)
+        for ((g, r) in blobs) { paint.shader = g; canvas.drawRect(r, paint) }
+        paint.shader = null
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
+}
+
+/**
+ * Mặt kính mờ với viền cong 3D mảnh:
+ *  - mặt: trắng trong suốt (độ đục theo GlassStyle.clarity) + vệt phản chiếu nửa trên
+ *  - viền ngoài 1dp: sáng ở mép trên-trái → nhạt giữa → ánh cyan ở mép dưới
+ *  - viền trong mảnh màu tối → cảm giác độ dày của kính
+ */
+class GlassDrawable(
+    private val ctx: Context,
+    var radiusDp: Float = 22f,
+    var tint: Int = 0,
+    var strength: Float = 1f,
+) : Drawable() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val rect = RectF()
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.isEmpty) return
+        val r = ctx.dp(radiusDp)
+        val f = GlassStyle.fillFactor * strength
+        rect.set(b)
+
+        fill.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.3f, rect.bottom,
+            Color.argb((33 * f).toInt().coerceIn(0, 255), 255, 255, 255),
+            Color.argb((10 * f).toInt().coerceIn(0, 255), 255, 255, 255), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, r, r, fill)
+        if (tint != 0) {
+            fill.shader = null
+            fill.color = tint
+            canvas.drawRoundRect(rect, r, r, fill)
+        }
+        // vệt phản chiếu
+        val hh = min(rect.height(), ctx.dp(60f))
+        fill.shader = LinearGradient(0f, rect.top, 0f, rect.top + hh,
+            Color.argb((26 * f).toInt().coerceIn(0, 255), 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, r, r, fill)
+        fill.shader = null
+
+        // viền cong 3D
+        val sw = ctx.dp(1f)
+        stroke.strokeWidth = sw
+        stroke.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.25f, rect.bottom,
+            intArrayOf(
+                Color.argb((190 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
+                Color.argb((30 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
+                Color.argb((14 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
+                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (115 * strength).toInt().coerceIn(0, 255)),
+            ),
+            floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP)
+        rect.inset(sw / 2, sw / 2)
+        canvas.drawRoundRect(rect, r, r, stroke)
+        stroke.shader = null
+        stroke.color = Color.argb(46, 0, 0, 0)
+        stroke.strokeWidth = ctx.dp(0.8f)
+        rect.inset(ctx.dp(1.1f), ctx.dp(1.1f))
+        canvas.drawRoundRect(rect, max(0f, r - ctx.dp(1.5f)), max(0f, r - ctx.dp(1.5f)), stroke)
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/** Công tắc kính (46×26dp). */
+class GlassSwitch(context: Context) : View(context) {
+    var isChecked = false
+        private set
+    var onChange: ((Boolean) -> Unit)? = null
+    private var pos = 0f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    init {
+        setOnClickListener { setChecked(!isChecked, animate = true, notify = true) }
+        isClickable = true
+    }
+
+    fun setChecked(v: Boolean, animate: Boolean = false, notify: Boolean = false) {
+        if (v == isChecked && !animate) { pos = if (v) 1f else 0f; invalidate(); return }
+        isChecked = v
+        val target = if (v) 1f else 0f
+        if (animate) {
+            ValueAnimator.ofFloat(pos, target).apply {
+                duration = 160
+                addUpdateListener { pos = it.animatedValue as Float; invalidate() }
+            }.start()
+        } else { pos = target; invalidate() }
+        if (notify) onChange?.invoke(v)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(context.dp(50f).toInt(), context.dp(30f).toInt())
+
+    override fun onDraw(canvas: Canvas) {
+        val d = context.dp(1f)
+        rect.set(2 * d, 2 * d, width - 2 * d, height - 2 * d)
+        val r = rect.height() / 2
+        paint.style = Paint.Style.FILL
+        paint.shader = null
+        paint.color = Color.argb(20, 255, 255, 255)
+        canvas.drawRoundRect(rect, r, r, paint)
+        if (pos > 0f) {
+            paint.shader = LinearGradient(rect.left, 0f, rect.right, 0f,
+                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (140 * pos).toInt()),
+                ColorUtils.setAlphaComponent(GlassStyle.VIOLET, (140 * pos).toInt()), Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(rect, r, r, paint)
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 0.8f * d
+        paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom,
+            Color.argb(150, 255, 255, 255), Color.argb(25, 255, 255, 255), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, r, r, paint)
+        val kx = rect.left + r + (rect.width() - 2 * r) * pos
+        val ky = rect.centerY()
+        paint.style = Paint.Style.FILL
+        if (pos > 0f) {
+            paint.shader = RadialGradient(kx, ky, r * 2f,
+                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (110 * pos).toInt()), 0, Shader.TileMode.CLAMP)
+            canvas.drawCircle(kx, ky, r * 2f, paint)
+        }
+        paint.shader = RadialGradient(kx - r * 0.3f, ky - r * 0.4f, r,
+            Color.WHITE, 0xFFD6E8FF.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawCircle(kx, ky, r - 2.5f * d, paint)
+        paint.shader = null
+    }
+}
+
+/** Thanh trượt kính: rãnh mảnh, phần đã chọn gradient tím→cyan, núm kính phát sáng. */
+class GlassSlider(context: Context, val min: Int, val max: Int, val step: Int) : View(context) {
+    var value: Int = min
+        set(v) { field = v.coerceIn(min, max); invalidate() }
+    var onChange: ((Int) -> Unit)? = null
+    var onRelease: ((Int) -> Unit)? = null
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private val knob = GlassDrawable(context, 14f, Color.argb(70, 255, 255, 255), 1.4f)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), context.dp(40f).toInt())
+
+    private val pad get() = context.dp(14f)
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                val frac = ((e.x - pad) / (width - 2 * pad)).coerceIn(0f, 1f)
+                val raw = min + frac * (max - min)
+                val snapped = (min + ((raw - min) / step).roundToInt() * step).coerceIn(min, max)
+                if (snapped != value) { value = snapped; onChange?.invoke(value) }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                onRelease?.invoke(value)
+            }
+        }
+        return true
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = context.dp(1f)
+        val cy = height / 2f
+        val left = pad
+        val right = width - pad
+        val frac = if (max == min) 0f else (value - min).toFloat() / (max - min)
+        val kx = left + (right - left) * frac
+        rect.set(left, cy - 3 * d, right, cy + 3 * d)
+        paint.shader = null
+        paint.color = Color.argb(26, 255, 255, 255)
+        canvas.drawRoundRect(rect, 3 * d, 3 * d, paint)
+        rect.set(left, cy - 3 * d, kx, cy + 3 * d)
+        paint.shader = LinearGradient(left, 0f, max(kx, left + 1), 0f, GlassStyle.VIOLET, GlassStyle.CYAN, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, 3 * d, 3 * d, paint)
+        paint.shader = RadialGradient(kx, cy, 22 * d, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 110), 0, Shader.TileMode.CLAMP)
+        canvas.drawCircle(kx, cy, 22 * d, paint)
+        paint.shader = null
+        knob.setBounds((kx - 12 * d).toInt(), (cy - 12 * d).toInt(), (kx + 12 * d).toInt(), (cy + 12 * d).toInt())
+        knob.draw(canvas)
+    }
+}
+
+/** Bàn phím thu nhỏ để xem trước một theme. */
+class ThemePreviewView(context: Context, private val theme: KeyboardTheme) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(w, (w * 0.62f).toInt())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = context.dp(1f)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        rect.set(0f, 0f, w, h)
+        paint.shader = LinearGradient(0f, 0f, 0f, h, theme.backgroundTop, theme.backgroundBottom, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, 12 * d, 12 * d, paint)
+        paint.shader = null
+        val rows = listOf(10, 9, 9, 5)
+        val unit = (w - 8 * d) / 10
+        val kh = (h - 10 * d) / 4
+        rows.forEachIndexed { r, n ->
+            val widths = when (r) {
+                2 -> listOf(1.5f) + List(7) { 1f } + listOf(1.5f)
+                3 -> listOf(1.5f, 1f, 5f, 1f, 1.5f)
+                else -> List(n) { 1f }
+            }
+            var x = 4 * d + (10 - widths.sum()) * unit / 2
+            widths.forEachIndexed { j, wd ->
+                rect.set(x + 1.3f * d, 5 * d + r * kh + 1.3f * d, x + wd * unit - 1.3f * d, 5 * d + (r + 1) * kh - 1.3f * d)
+                val accent = r == 3 && j == 4
+                paint.style = Paint.Style.FILL
+                paint.color = if (accent) theme.accentKeyColor else theme.keyColor
+                canvas.drawRoundRect(rect, 3 * d, 3 * d, paint)
+                theme.borderColor?.let {
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 0.6f * d
+                    paint.color = it
+                    canvas.drawRoundRect(rect, 3 * d, 3 * d, paint)
+                }
+                x += wd * unit
+            }
+        }
+        paint.style = Paint.Style.FILL
+    }
+}

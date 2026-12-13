@@ -136,6 +136,31 @@ class KeyboardView @JvmOverloads constructor(
     private var keyGap = dp(5f)
     private var cornerRadius = dp(8f)
     private var keyOpacity = 1f
+    private var glassClarity = 0.75f
+    private val edgeMatrix = Matrix()
+    /** Viền cong 3D: sáng ở mép trên, mờ giữa, ánh màu nhấn ở mép dưới (dựng lại khi đổi theme). */
+    private var edgeShader: LinearGradient? = null
+    private var edgeShaderTheme: String? = null
+
+    private fun edgeShaderFor(): LinearGradient {
+        val cached = edgeShader
+        if (cached != null && edgeShaderTheme == theme.id) return cached
+        val g = theme.glowColor
+        val shader = LinearGradient(
+            0f, 0f, 0f, 1f,
+            intArrayOf(
+                Color.argb(190, 255, 255, 255),
+                Color.argb(40, 255, 255, 255),
+                Color.argb(18, 255, 255, 255),
+                ColorUtils.setAlphaComponent(g, 140),
+            ),
+            floatArrayOf(0f, 0.35f, 0.7f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        edgeShader = shader
+        edgeShaderTheme = theme.id
+        return shader
+    }
     private var popupEnabled = true
     private val padTop get() = dp(4f)
     private val padBottom get() = dp(6f)
@@ -197,7 +222,9 @@ class KeyboardView @JvmOverloads constructor(
         rowHeight = dp(BASE_ROW_HEIGHT_DP) * settings.heightPercent / 100f * orientationScale
         keyGap = dp(settings.keyGapDp.toFloat())
         cornerRadius = dp(settings.cornerRadiusDp.toFloat())
-        keyOpacity = settings.keyOpacityPercent / 100f
+        // Độ trong suốt kính 50–100% → mặt phím trong hơn (hệ số 1.0 → 0.5)
+        glassClarity = settings.glassPercent / 100f
+        keyOpacity = settings.keyOpacityPercent / 100f * (1.5f - glassClarity)
         popupEnabled = settings.keyPopup
         drawableCache.clear()
         cacheValid = false
@@ -337,10 +364,30 @@ class KeyboardView @JvmOverloads constructor(
             canvas.drawRoundRect(r, radius, radius, highlightPaint)
         }
 
-        // 4. Viền thường trực
-        theme.borderColor?.let { border ->
+        // 4. Viền: theme kính dùng viền cong 3D (gradient dọc), theme khác dùng viền phẳng
+        if (theme.glassHighlight) {
+            val sw = dp(1f)
+            edgeMatrix.setScale(1f, r.height())
+            edgeMatrix.postTranslate(0f, r.top)
+            val shader = edgeShaderFor()
+            shader.setLocalMatrix(edgeMatrix)
+            strokePaint.shader = shader
+            strokePaint.strokeWidth = sw
+            strokePaint.alpha = (255 * (0.55f + 0.45f * glassClarity)).toInt()
+            r.inset(sw / 2f, sw / 2f)
+            canvas.drawRoundRect(r, radius, radius, strokePaint)
+            // đường tối mảnh bên trong → cảm giác dày của kính
+            strokePaint.shader = null
+            strokePaint.color = Color.argb(46, 0, 0, 0)
+            strokePaint.strokeWidth = dp(0.8f)
+            r.inset(dp(1f), dp(1f))
+            canvas.drawRoundRect(r, radius - dp(1f), radius - dp(1f), strokePaint)
+            r.inset(-dp(1f) - sw / 2f, -dp(1f) - sw / 2f)
+            strokePaint.alpha = 255
+        } else theme.borderColor?.let { border ->
             val sw = dp(theme.borderWidthDp)
             strokePaint.strokeWidth = sw
+            strokePaint.shader = null
             strokePaint.color = withOpacity(border, max(keyOpacity, 0.5f))
             r.inset(sw / 2f, sw / 2f)
             canvas.drawRoundRect(r, radius, radius, strokePaint)
@@ -366,6 +413,7 @@ class KeyboardView @JvmOverloads constructor(
                 tmpGlow.inset(-spread / 2f, -spread / 2f)
                 canvas.drawRoundRect(tmpGlow, radius + spread / 2f, radius + spread / 2f, glowPaint)
             }
+            strokePaint.shader = null
             strokePaint.strokeWidth = dp(1.4f)
             strokePaint.color = ColorUtils.setAlphaComponent(theme.glowColor, (press * 230).toInt())
             canvas.drawRoundRect(r, radius, radius, strokePaint)
@@ -661,7 +709,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     companion object {
-        const val BASE_ROW_HEIGHT_DP = 52f
+        const val BASE_ROW_HEIGHT_DP = 56f
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L
