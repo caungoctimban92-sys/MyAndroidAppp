@@ -795,7 +795,8 @@ class MainActivity : AppCompatActivity() {
      * nền kính đậm dần, chữ "Chủ đề" nhỏ hiện trong thẻ (giống hiệu ứng app thời tiết).
      */
     private fun withCollapsingPreview(p: Page, placeholder: View, expandedH: Int): Page {
-        val collapsedH = dpi(150f)
+        // khi thu gọn vẫn đủ to để nhìn rõ bàn phím (trước đây 150dp → quá bé)
+        val collapsedH = dpi(220f)
         val frame = FrameLayout(this)
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
@@ -837,11 +838,14 @@ class MainActivity : AppCompatActivity() {
         val range = (expandedH - collapsedH).toFloat()
         fun sync() {
             val sy = p.scroll.scrollY.toFloat()
-            val t = (sy / range).coerceIn(0f, 1f)
             val pinTop = (insetTop + dpi(8f)).toFloat()
             val natural = placeholder.top - sy
             card.translationY = max(natural, pinTop)
-            val h = (expandedH - (expandedH - collapsedH) * t).toInt()
+            // Chỉ thu nhỏ sau khi thẻ đã chạm mép trên, và đáy thẻ luôn bám đúng chỗ nội dung bên dưới
+            // bắt đầu → không còn khoảng trống giữa thẻ và mục "Tự động sáng / tối".
+            val contentTop = natural + expandedH
+            val h = (contentTop - card.translationY).toInt().coerceIn(collapsedH, expandedH)
+            val t = ((expandedH - h) / range).coerceIn(0f, 1f)
             val lpCard = card.layoutParams
             if (lpCard.height != h) { lpCard.height = h; card.layoutParams = lpCard }
             // bàn phím thu nhỏ vừa thẻ
@@ -861,6 +865,11 @@ class MainActivity : AppCompatActivity() {
         p.scroll.setOnScrollChangeListener { _, _, _, _, _ -> sync() }
         placeholder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
         preview.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
+        // trang ngắn vẫn phải cuộn được đủ xa để thẻ thu gọn hết
+        p.scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val need = p.scroll.height + (placeholder.top - insetTop - dpi(8f)).coerceAtLeast(0) + range.toInt()
+            if (p.body.minimumHeight != need) p.body.post { p.body.minimumHeight = need }
+        }
         return Page(frame, p.scroll, p.body, p.sub, p.rebuild, preview)
     }
 
