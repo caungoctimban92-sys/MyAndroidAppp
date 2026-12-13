@@ -141,36 +141,44 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // nền luôn tối → chữ thanh trạng thái / điều hướng màu sáng
+        // Giao diện app: Trống đồng (mặc định) hoặc Đơn giản kiểu iOS – không ảnh hưởng bàn phím
+        val simpleStyle = getSharedPreferences(KeyboardPrefs.PREFS_NAME, MODE_PRIVATE)
+            .getString(KeyboardPrefs.KEY_APP_STYLE, "drum") == "simple"
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        GlassStyle.apply(simpleStyle, night)
+        val lightBars = simpleStyle && !night
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = if (lightBars) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = if (lightBars) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         prefs = KeyboardPrefs(this)
         feedback = KeyFeedback(this)
         GlassStyle.clarity = 0.90f
-        window.setBackgroundDrawable(ColorDrawable(0xFF3A0508.toInt()))
+        window.setBackgroundDrawable(ColorDrawable(if (GlassStyle.simple) GlassStyle.PAGE_BG else 0xFF3A0508.toInt()))
 
         // nền trống đồng: giải mã vừa màn hình để nhẹ bộ nhớ
-        val bgBitmap = runCatching {
+        val bgBitmap = if (GlassStyle.simple) null else runCatching {
             BitmapFactory.decodeResource(resources, R.drawable.app_bg)
         }.getOrNull()
         rootFrame = FrameLayout(this).apply {
-            background = bgBitmap?.let { ImageBackgroundDrawable(it) } ?: LiquidBackgroundDrawable()
+            background = if (GlassStyle.simple) ColorDrawable(GlassStyle.PAGE_BG)
+                else bgBitmap?.let { ImageBackgroundDrawable(it) } ?: LiquidBackgroundDrawable()
         }
         pageHost = FrameLayout(this)
         rootFrame.addView(pageHost, FrameLayout.LayoutParams(-1, -1))
         // lớp mờ dần ở đáy: nội dung cuộn chìm dần trước khi tới thanh tab
         navFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0, 45, 4, 6), Color.argb(225, 45, 4, 6), Color.argb(252, 45, 4, 6)))
+                intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 225), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252)))
             isClickable = false
         }
         rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(170f), Gravity.BOTTOM))
         // lớp mờ dưới thanh trạng thái: nội dung cuộn lên không đè lên giờ / pin
         statusFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(252, 45, 4, 6), Color.argb(245, 45, 4, 6), Color.argb(170, 45, 4, 6), Color.argb(0, 45, 4, 6)))
+                intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 245), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 170), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0)))
             isClickable = false
         }
         rootFrame.addView(statusFade, FrameLayout.LayoutParams(-1, dpi(40f), Gravity.TOP))
@@ -183,7 +191,12 @@ class MainActivity : AppCompatActivity() {
             insetTop = bars.top
             insetBottom = bars.bottom
             insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            (nav.layoutParams as FrameLayout.LayoutParams).bottomMargin = insetBottom + dpi(14f)
+            (nav.layoutParams as FrameLayout.LayoutParams).apply {
+                if (GlassStyle.simple) {
+                    width = -1; height = dpi(56f) + insetBottom; bottomMargin = 0
+                    nav.setPadding(0, 0, 0, insetBottom)
+                } else bottomMargin = insetBottom + dpi(14f)
+            }
             nav.visibility = if (insetIme > 0 || stack.lastOrNull()?.sub == true) View.GONE else View.VISIBLE
             navFade.visibility = nav.visibility
             nav.requestLayout()
@@ -242,7 +255,7 @@ class MainActivity : AppCompatActivity() {
             icon.imageTintList = android.content.res.ColorStateList.valueOf(c)
             label.setTextColor(c)
             label.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            (icon.parent as View).background = if (active)
+            (icon.parent as View).background = if (active && !GlassStyle.simple)
                 GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f) else null
         }
         nav.visibility = if (insetIme > 0) View.GONE else View.VISIBLE
@@ -318,7 +331,7 @@ class MainActivity : AppCompatActivity() {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val back = ImageView(this).apply {
                 setImageResource(R.drawable.ic_arrow_back)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.TEXT)
                 background = GlassDrawable(this@MainActivity, 21f, 0, 1.2f)
                 setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(10f))
                 setOnClickListener { onBackPressedDispatcher.onBackPressed() }
@@ -345,10 +358,10 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun section(body: LinearLayout, title: String): LinearLayout {
-        body.addView(label(title.uppercase(), 11.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 240), true).apply {
+        body.addView(label(title.uppercase(), 11.5f, sectionColor(), !GlassStyle.simple).apply {
             letterSpacing = 0.08f
             // bóng mờ để đọc được khi nằm đè lên hoa văn trống đồng
-            setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
+            if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
             setPadding(dpi(14f), 0, 0, 0)
         }, lp(top = 18f, bottom = 8f))
         val card = LinearLayout(this).apply {
@@ -366,7 +379,27 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(-1, dpi(0.8f)).apply { marginStart = dpi(62f); marginEnd = dpi(16f) })
     }
 
-    private fun iconChip(res: Int): ImageView = ImageView(this).apply {
+    private fun sectionColor(): Int =
+        if (GlassStyle.simple) GlassStyle.TEXT_DIM else ColorUtils.setAlphaComponent(GlassStyle.CYAN, 240)
+
+    /** Màu ô biểu tượng kiểu Cài đặt iPhone. */
+    private fun iosChipColor(res: Int): Int = when (res) {
+        R.drawable.ic_edit, R.drawable.ic_refresh -> 0xFF007AFF.toInt()
+        R.drawable.ic_swap -> 0xFFFF9500.toInt()
+        R.drawable.ic_keyboard -> 0xFF5856D6.toInt()
+        R.drawable.ic_text_format -> 0xFF34C759.toInt()
+        R.drawable.ic_music -> 0xFFFF2D55.toInt()
+        R.drawable.ic_mic -> 0xFFFF3B30.toInt()
+        R.drawable.ic_palette -> 0xFFAF52DE.toInt()
+        else -> 0xFF8E8E93.toInt()
+    }
+
+    private fun iconChip(res: Int): ImageView = if (GlassStyle.simple) ImageView(this).apply {
+        setImageResource(res)
+        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+        background = GradientDrawable().apply { cornerRadius = dp(8f); setColor(iosChipColor(res)) }
+        setPadding(dpi(7f), dpi(7f), dpi(7f), dpi(7f))
+    } else ImageView(this).apply {
         setImageResource(res)
         imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.CYAN)
         background = LayerDrawable(arrayOf(
@@ -477,7 +510,7 @@ class MainActivity : AppCompatActivity() {
         setText(value)
         this.hint = hint
         setHintTextColor(GlassStyle.TEXT_DIM)
-        setTextColor(Color.WHITE)
+        setTextColor(GlassStyle.TEXT)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
         background = GlassDrawable(this@MainActivity, 18f)
         setPadding(dpi(16f), dpi(14f), dpi(16f), dpi(14f))
@@ -500,11 +533,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildBottomNav(): LinearLayout {
         val bar = LinearLayout(this).apply {
-            background = LayerDrawable(arrayOf(
-                GradientDrawable().apply { cornerRadius = dp(32f); setColor(Color.argb(215, 58, 7, 9)) },
+            background = if (GlassStyle.simple) LayerDrawable(arrayOf(
+                ColorDrawable(if (GlassStyle.simpleDark) 0xF2161618.toInt() else 0xF2F9F9F9.toInt()),
+                GradientDrawable().apply { setColor(GlassStyle.SEPARATOR); setSize(1, dpi(0.7f).coerceAtLeast(1)) },
+            )).apply { setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL) } else LayerDrawable(arrayOf(
+                GradientDrawable().apply { cornerRadius = dp(32f); setColor(ColorUtils.setAlphaComponent(GlassStyle.CARD, 215)) },
                 GlassDrawable(this@MainActivity, 32f, 0, 1.3f),
             ))
-            setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f))
+            if (!GlassStyle.simple) setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f))
             elevation = 0f
         }
         listOf(R.drawable.ic_palette to "Chủ đề", R.drawable.ic_settings to "Cài đặt").forEachIndexed { i, (icon, text) ->
@@ -611,6 +647,15 @@ class MainActivity : AppCompatActivity() {
             prefs.putBool(KeyboardPrefs.KEY_SEARCH_BAR, it)
         }
 
+        card = section(body, "Giao diện app")
+        segmented(card, listOf("Trống đồng", "Đơn giản"), if (GlassStyle.simple) 1 else 0) { i ->
+            prefs.putString(KeyboardPrefs.KEY_APP_STYLE, if (i == 1) "simple" else "drum")
+            recreate()
+        }
+        card.addView(label("Chỉ đổi giao diện app – bàn phím giữ nguyên", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(18f), 0, dpi(18f), dpi(10f))
+        })
+
         card = section(body, "Ứng dụng")
         val updText = when {
             checkingUpdate -> "Đang kiểm tra…"
@@ -660,7 +705,7 @@ class MainActivity : AppCompatActivity() {
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
         // nền đậm dần khi dính (để chữ không lẫn với nội dung cuộn phía dưới)
-        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(Color.argb(250, 66, 9, 11)) }
+        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(ColorUtils.setAlphaComponent(GlassStyle.CARD, 250)) }
         backing.alpha = 0
         // màn che từ mép trên tới dưới ô: chữ cuộn phía sau không lộ qua ô gõ thử
         val scrim = topScrim(frame)
@@ -709,7 +754,7 @@ class MainActivity : AppCompatActivity() {
     private fun topScrim(frame: FrameLayout): View {
         val v = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(252, 45, 4, 6), Color.argb(240, 45, 4, 6), Color.argb(0, 45, 4, 6)))
+                intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 240), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0)))
             alpha = 0f
             isClickable = false
         }
@@ -752,9 +797,9 @@ class MainActivity : AppCompatActivity() {
         })
 
         // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
-        body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 240), true).apply {
+        body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
             letterSpacing = 0.08f
-            setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
+            if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
             setPadding(dpi(14f), 0, 0, 0)
         }, lp(top = 18f, bottom = 8f))
         val kind = st.bgKind
@@ -803,7 +848,7 @@ class MainActivity : AppCompatActivity() {
         val frame = FrameLayout(this)
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
-        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(Color.argb(248, 62, 8, 10)) }
+        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(ColorUtils.setAlphaComponent(GlassStyle.CARD, 248)) }
         backing.alpha = 0
         // thẻ chặn chạm: bàn phím bên trong chỉ để xem
         val card = object : FrameLayout(this) {
@@ -892,8 +937,8 @@ class MainActivity : AppCompatActivity() {
         holder.addView(preview, FrameLayout.LayoutParams(-1, -2))
         if (selected) holder.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_done)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(60, 6, 8))
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.CYAN); setStroke(dpi(1.5f), Color.rgb(60, 6, 8)) }
+            imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.ON_ACCENT)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.CYAN); setStroke(dpi(1.5f), GlassStyle.ON_ACCENT) }
             setPadding(dpi(3f), dpi(3f), dpi(3f), dpi(3f))
         }, FrameLayout.LayoutParams(dpi(22f), dpi(22f), Gravity.TOP or Gravity.END).apply { setMargins(0, dpi(5f), dpi(5f), 0) })
         if (onRemove != null) holder.addView(ImageView(this).apply {
@@ -1018,7 +1063,7 @@ class MainActivity : AppCompatActivity() {
             head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             head.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_add)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(60, 6, 8))
+                imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.ON_ACCENT)
                 background = LayerDrawable(arrayOf(
                     GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.VIOLET) },
                     GlassDrawable(this@MainActivity, 21f, 0, 1.2f),
@@ -1124,7 +1169,7 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = LayerDrawable(arrayOf(
-                GradientDrawable().apply { cornerRadius = dp(30f); setColor(Color.argb(242, 66, 9, 11)) },
+                GradientDrawable().apply { cornerRadius = dp(30f); setColor(ColorUtils.setAlphaComponent(GlassStyle.CARD, 242)) },
                 GlassDrawable(this@MainActivity, 30f, 0, 1.4f),
             ))
             setPadding(dpi(22f), dpi(14f), dpi(22f), dpi(22f))
@@ -1399,7 +1444,7 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = LayerDrawable(arrayOf(
-                GradientDrawable().apply { cornerRadius = dp(30f); setColor(Color.argb(240, 66, 9, 11)) },
+                GradientDrawable().apply { cornerRadius = dp(30f); setColor(ColorUtils.setAlphaComponent(GlassStyle.CARD, 240)) },
                 GlassDrawable(this@MainActivity, 30f, 0, 1.4f),
             ))
             setPadding(dpi(22f), dpi(14f), dpi(22f), dpi(22f) + insetBottom)

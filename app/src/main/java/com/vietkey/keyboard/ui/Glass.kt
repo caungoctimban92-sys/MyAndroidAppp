@@ -24,16 +24,54 @@ import kotlin.math.roundToInt
 
 /** Màu & thông số chung của giao diện Liquid Glass. */
 object GlassStyle {
-    // Bảng màu app (nền trống đồng): tên giữ như cũ để khỏi sửa nhiều chỗ
-    const val CYAN = 0xFFF2C66D.toInt()      // vàng kim – màu nhấn chính
-    const val VIOLET = 0xFFC9822F.toInt()    // vàng hổ phách
-    const val PINK = 0xFFE0503C.toInt()      // đỏ son
+    // Bảng màu app – tên giữ như cũ để khỏi sửa nhiều chỗ. Giá trị đổi theo giao diện app (apply()).
+    @JvmStatic var CYAN = 0xFFF2C66D.toInt()      // màu nhấn chính (Trống đồng: vàng kim · Đơn giản: xanh iOS)
+    @JvmStatic var VIOLET = 0xFFC9822F.toInt()    // màu nhấn phụ
+    @JvmStatic var PINK = 0xFFE0503C.toInt()      // màu cảnh báo
+    @JvmStatic var TEXT = 0xFFFFFFFF.toInt()
+    @JvmStatic var TEXT_DIM = 0x8CFFFFFF.toInt()
+    /** Màu chữ/biểu tượng đặt trên nền màu nhấn (nút ✓, nút +). */
+    @JvmStatic var ON_ACCENT = 0xFF3C0608.toInt()
+
+    /** Giao diện app "Đơn giản" kiểu iOS: nền phẳng, thẻ đặc, không hiệu ứng kính. */
+    @JvmStatic var simple = false
+        private set
+    @JvmStatic var simpleDark = false
+        private set
+    /** Màu nền trang (dùng cho các lớp mờ dần ở đầu / cuối trang). */
+    @JvmStatic var PAGE_BG = 0xFF2D0406.toInt()
+        private set
+    /** Màu thẻ đặc (nền ô dính, bảng chọn…). */
+    @JvmStatic var CARD = 0xFF420909.toInt()
+        private set
+    @JvmStatic var SEPARATOR = 0x16FFFFFF
+        private set
+    @JvmStatic var SWITCH_ON = 0xFF34C759.toInt()
+        private set
+
+    fun apply(simpleStyle: Boolean, dark: Boolean) {
+        simple = simpleStyle
+        simpleDark = dark
+        if (!simpleStyle) {
+            CYAN = 0xFFF2C66D.toInt(); VIOLET = 0xFFC9822F.toInt(); PINK = 0xFFE0503C.toInt()
+            TEXT = 0xFFFFFFFF.toInt(); TEXT_DIM = 0x8CFFFFFF.toInt(); ON_ACCENT = 0xFF3C0608.toInt()
+            PAGE_BG = 0xFF2D0406.toInt(); CARD = 0xFF420909.toInt(); SEPARATOR = 0x16FFFFFF
+        } else if (dark) {
+            CYAN = 0xFF0A84FF.toInt(); VIOLET = 0xFF0A84FF.toInt(); PINK = 0xFFFF453A.toInt()
+            TEXT = 0xFFFFFFFF.toInt(); TEXT_DIM = 0xFF98989D.toInt(); ON_ACCENT = 0xFFFFFFFF.toInt()
+            PAGE_BG = 0xFF000000.toInt(); CARD = 0xFF1C1C1E.toInt(); SEPARATOR = 0xFF38383A.toInt()
+            SWITCH_ON = 0xFF30D158.toInt()
+        } else {
+            CYAN = 0xFF007AFF.toInt(); VIOLET = 0xFF007AFF.toInt(); PINK = 0xFFFF3B30.toInt()
+            TEXT = 0xFF000000.toInt(); TEXT_DIM = 0xFF8E8E93.toInt(); ON_ACCENT = 0xFFFFFFFF.toInt()
+            PAGE_BG = 0xFFF2F2F7.toInt(); CARD = 0xFFFFFFFF.toInt(); SEPARATOR = 0xFFE5E5EA.toInt()
+            SWITCH_ON = 0xFF34C759.toInt()
+        }
+    }
     /** Lớp ánh đỏ sẫm phủ dưới mặt kính trong app. */
     const val APP_TINT = 0xA82C0406.toInt()   // ≈66% đỏ sẫm: chữ nổi rõ trên hoa văn trống đồng
     /** Ánh khúc xạ ở mép dưới viền kính trong app (vàng nhạt); bàn phím vẫn dùng ánh xanh. */
     const val APP_EDGE = 0xFFFFD99A.toInt()
-    const val TEXT = 0xFFFFFFFF.toInt()
-    const val TEXT_DIM = 0x8CFFFFFF.toInt()
 
     /** Độ trong suốt kính 0.5–1.0 (từ thanh trượt 50–100%). */
     @JvmStatic var clarity: Float = 0.90f
@@ -140,6 +178,15 @@ class GlassDrawable(
         if (b.isEmpty) return
         val r = min(ctx.dp(radiusDp), min(b.width(), b.height()) / 2f)
         rect.set(b)
+        if (appStyle && GlassStyle.simple) {
+            // Đơn giản kiểu iOS: thẻ đặc phẳng, không viền kính / vệt sáng
+            fill.shader = null
+            fill.color = GlassStyle.CARD
+            val rr = min(r, ctx.dp(14f))
+            canvas.drawRoundRect(rect, rr, rr, fill)
+            if (tintColor != 0) { fill.color = tintColor; canvas.drawRoundRect(rect, rr, rr, fill) }
+            return
+        }
 
         // 1. Mặt kính: trong suốt theo thanh trượt (90% → chỉ phủ 10% trắng)
         fill.shader = null
@@ -245,6 +292,20 @@ class GlassSwitch(context: Context) : View(context) {
         val d = context.dp(1f)
         rect.set(2 * d, 2 * d, width - 2 * d, height - 2 * d)
         val r = rect.height() / 2
+        if (GlassStyle.simple) {
+            // công tắc iOS: rãnh xanh lá khi bật, xám khi tắt, núm trắng có bóng nhẹ
+            paint.style = Paint.Style.FILL
+            paint.shader = null
+            val off = if (GlassStyle.simpleDark) 0xFF39393D.toInt() else 0xFFE9E9EB.toInt()
+            paint.color = ColorUtils.blendARGB(off, GlassStyle.SWITCH_ON, pos)
+            canvas.drawRoundRect(rect, r, r, paint)
+            val kx = rect.left + r + (rect.width() - 2 * r) * pos
+            paint.color = 0x22000000
+            canvas.drawCircle(kx, rect.centerY() + d, r - 2 * d, paint)
+            paint.color = Color.WHITE
+            canvas.drawCircle(kx, rect.centerY(), r - 2 * d, paint)
+            return
+        }
         paint.style = Paint.Style.FILL
         paint.shader = null
         // rãnh TẮT: xám mờ
