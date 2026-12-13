@@ -1186,11 +1186,11 @@ class MainActivity : AppCompatActivity() {
                 feedback.soundVolume = it / 100f
                 feedback.preview(haptic = false, sound = true)
             }) {}
-        switchRow(snd, null, "Phát cả khi máy để rung", "Tắt để giống iPhone: máy im lặng / rung thì không có tiếng", st.soundWhenSilent) {
+        switchRow(snd, null, "Phát cả khi máy để rung", "Tắt (như iPhone): máy im lặng / rung thì bàn phím không có tiếng", st.soundWhenSilent) {
             prefs.putBool(KeyboardPrefs.KEY_SOUND_SILENT, it)
             feedback.soundWhenSilent = it
         }
-        snd.addView(label("Tiếng gõ theo âm lượng Media của máy. Không nghe thấy thì tăng âm lượng Media.", 11.5f, GlassStyle.TEXT_DIM).apply {
+        snd.addView(label("Như iPhone: tiếng \"tách\" cho phím chữ, tiếng riêng cho Xóa và Space / Enter. Tiếng theo âm lượng Media của máy.", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(18f), dpi(4f), dpi(18f), dpi(12f))
         })
         return p

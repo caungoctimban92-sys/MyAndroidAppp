@@ -58,7 +58,7 @@ data class KeyboardSettings(
     /** Bỏ khoảng trắng thừa trước dấu câu (". , ? ! : ;"). */
     val smartPunct: Boolean = true,
     /** Vẫn phát tiếng gõ khi máy để rung / im lặng. */
-    val soundWhenSilent: Boolean = true,
+    val soundWhenSilent: Boolean = false,
     /** Gõ tắt → cụm từ (Thay thế văn bản). */
     val shortcuts: Map<String, String> = emptyMap(),
 )
@@ -107,7 +107,7 @@ class KeyboardPrefs(context: Context) {
         capsLock = sp.getBoolean(KEY_CAPS_LOCK, true),
         doubleSpacePeriod = sp.getBoolean(KEY_DOUBLE_SPACE, true),
         smartPunct = sp.getBoolean(KEY_SMART_PUNCT, true),
-        soundWhenSilent = sp.getBoolean(KEY_SOUND_SILENT, true),
+        soundWhenSilent = sp.getBoolean(KEY_SOUND_SILENT, false),
         shortcuts = loadShortcuts(),
     )
 

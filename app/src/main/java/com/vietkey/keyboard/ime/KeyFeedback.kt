@@ -43,23 +43,37 @@ class KeyFeedback(context: Context) {
     /** Âm lượng tiếng gõ 0..1. */
     @Volatile var soundVolume = 0.6f
     /** Vẫn phát tiếng gõ khi máy để rung / im lặng. */
-    @Volatile var soundWhenSilent = true
+    @Volatile var soundWhenSilent = false
 
     private val canVibrate: Boolean = vibrator?.hasVibrator() == true
     private val hasAmplitude: Boolean = vibrator?.hasAmplitudeControl() == true
 
     @Volatile private var effectCache: VibrationEffect? = null
 
+    /**
+     * Kiểu iPhone: một cái "tách" rất ngắn, gọn, giống nhau cho mọi phím.
+     * Máy có mô-tơ tốt (hỗ trợ hiệu ứng có sẵn) → dùng TICK / CLICK / HEAVY_CLICK của hệ thống,
+     * cảm giác gần Taptic Engine nhất; máy khác → xung ngắn tự tạo.
+     */
     private fun effect(): VibrationEffect {
         effectCache?.let { return it }
-        // (thời lượng ms, cường độ 1–255) cho từng mức
-        val (ms, amp) = when (hapticStrength) {
-            0 -> 14L to 90
-            2 -> 30L to 255
-            else -> 20L to 170
+        val predefined = when (hapticStrength) {
+            0 -> VibrationEffect.EFFECT_TICK
+            2 -> VibrationEffect.EFFECT_HEAVY_CLICK
+            else -> VibrationEffect.EFFECT_CLICK
         }
-        val e = if (hasAmplitude) VibrationEffect.createOneShot(ms, amp)
-        else VibrationEffect.createOneShot(ms + 4, VibrationEffect.DEFAULT_AMPLITUDE)
+        val supported = Build.VERSION.SDK_INT >= 30 && vibrator?.areAllEffectsSupported(predefined) ==
+            Vibrator.VIBRATION_EFFECT_SUPPORT_YES
+        val e = if (supported) VibrationEffect.createPredefined(predefined) else {
+            // (thời lượng ms, cường độ 1–255): ngắn & sắc như iPhone, đủ để mô-tơ thường cảm nhận được
+            val (ms, amp) = when (hapticStrength) {
+                0 -> 10L to 110
+                2 -> 22L to 255
+                else -> 15L to 190
+            }
+            if (hasAmplitude) VibrationEffect.createOneShot(ms, amp)
+            else VibrationEffect.createOneShot(ms + 4, VibrationEffect.DEFAULT_AMPLITUDE)
+        }
         effectCache = e
         return e
     }
