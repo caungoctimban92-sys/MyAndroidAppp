@@ -1,0 +1,136 @@
+package com.vietkey.keyboard.ime
+
+import java.io.BufferedReader
+import java.io.Reader
+import java.io.Writer
+
+/**
+ * Học thói quen gõ (như iPhone) – chỉ lưu trên máy:
+ *  - từ riêng của người dùng (tên, biệt danh, teencode…) và số lần gõ;
+ *  - từ người dùng đã HOÀN TÁC khi bị tự sửa → không bao giờ tự sửa lại;
+ *  - cặp từ hay đi liền nhau → gợi ý từ tiếp theo ("cảm" → "ơn").
+ *
+ * Thuần Kotlin (đọc/ghi qua Reader/Writer) để test bằng kotlinc. Mọi truy cập đồng bộ trên [lock].
+ */
+object UserDict {
+
+    private val lock = Any()
+    private val words = HashMap<String, Int>()
+    private val rejected = HashSet<String>()
+    private val bigrams = HashMap<String, HashMap<String, Int>>()
+    @Volatile var dirty = false
+        private set
+
+    private const val MAX_WORDS = 6000
+    private const val MAX_PREV = 4000
+    private const val MAX_NEXT = 8
+    /** Gõ từ này ≥ KNOWN_AT lần → coi là từ của người dùng, không tự sửa. */
+    private const val KNOWN_AT = 2
+
+    val size: Int get() = synchronized(lock) { words.size }
+
+    private fun key(w: String) = w.lowercase()
+
+    private fun isWord(w: String) = w.length in 1..24 && w.all { it.isLetter() }
+
+    /** Ghi nhận một từ vừa chốt (và từ đứng trước nó, nếu có) – tăng tần suất & cặp từ. */
+    fun learn(word: String, prev: String?, weight: Int = 1) {
+        if (!isWord(word)) return
+        val w = key(word)
+        synchronized(lock) {
+            words[w] = (words[w] ?: 0) + weight
+            if (prev != null && isWord(prev)) {
+                val p = key(prev)
+                val m = bigrams.getOrPut(p) { HashMap(4) }
+                m[w] = (m[w] ?: 0) + weight
+                if (m.size > MAX_NEXT) m.remove(m.minByOrNull { it.value }!!.key)
+                if (bigrams.size > MAX_PREV) trimBigrams()
+            }
+            if (words.size > MAX_WORDS) trimWords()
+            dirty = true
+        }
+    }
+
+    /** Người dùng bấm Xóa ngay sau khi bị tự sửa → nhớ từ gốc, không sửa nữa. */
+    fun reject(original: String) {
+        if (!isWord(original)) return
+        synchronized(lock) {
+            rejected += key(original)
+            words[key(original)] = maxOf(words[key(original)] ?: 0, KNOWN_AT)
+            dirty = true
+        }
+    }
+
+    /** Từ của người dùng → giữ nguyên, không tự sửa. */
+    fun isKnown(word: String): Boolean {
+        val w = key(word)
+        return synchronized(lock) { w in rejected || (words[w] ?: 0) >= KNOWN_AT }
+    }
+
+    fun count(word: String): Int = synchronized(lock) { words[key(word)] ?: 0 }
+
+    /** Từ người dùng hay gõ bắt đầu bằng [prefix] (không phân biệt dấu), phổ biến trước. */
+    fun suggest(prefix: String, limit: Int): List<String> {
+        if (prefix.isEmpty()) return emptyList()
+        val p = key(prefix)
+        val pn = Dictionary.removeDiacritics(p)
+        val list = synchronized(lock) {
+            words.entries.filter { (w, c) -> c >= KNOWN_AT && w != p && Dictionary.removeDiacritics(w).startsWith(pn) }
+                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.key.startsWith(p) }.thenByDescending { it.value })
+                .take(limit).map { it.key }
+        }
+        return if (prefix.first().isUpperCase()) list.map { w -> w.replaceFirstChar { it.uppercaseChar() } } else list
+    }
+
+    /** Gợi ý từ tiếp theo sau [prev] (đã gặp ≥ 2 lần), phổ biến trước. */
+    fun next(prev: String?, limit: Int): List<String> {
+        if (prev.isNullOrEmpty()) return emptyList()
+        return synchronized(lock) {
+            bigrams[key(prev)]?.entries?.filter { it.value >= 2 }?.sortedByDescending { it.value }
+                ?.take(limit)?.map { it.key }.orEmpty()
+        }
+    }
+
+    fun clear() = synchronized(lock) { words.clear(); rejected.clear(); bigrams.clear(); dirty = true }
+
+    private fun trimWords() {
+        // bỏ bớt 10% từ ít dùng nhất (giữ từ đã hoàn tác)
+        val drop = words.entries.filter { it.key !in rejected }.sortedBy { it.value }.take(MAX_WORDS / 10).map { it.key }
+        drop.forEach { words.remove(it) }
+    }
+
+    private fun trimBigrams() {
+        val drop = bigrams.entries.sortedBy { e -> e.value.values.sum() }.take(MAX_PREV / 10).map { it.key }
+        drop.forEach { bigrams.remove(it) }
+    }
+
+    // ------------------------------------------------------------------ lưu / nạp
+
+    /** Định dạng dòng: W\tword\tcount · R\tword · B\tprev\tnext\tcount */
+    fun save(out: Writer) {
+        val sb = StringBuilder()
+        synchronized(lock) {
+            for ((w, c) in words) sb.append("W\t").append(w).append('\t').append(c).append('\n')
+            for (w in rejected) sb.append("R\t").append(w).append('\n')
+            for ((p, m) in bigrams) for ((n, c) in m) sb.append("B\t").append(p).append('\t').append(n).append('\t').append(c).append('\n')
+            dirty = false
+        }
+        out.write(sb.toString())
+        out.flush()
+    }
+
+    fun load(input: Reader) {
+        synchronized(lock) {
+            words.clear(); rejected.clear(); bigrams.clear()
+            BufferedReader(input).forEachLine { line ->
+                val f = line.split('\t')
+                when (f.getOrNull(0)) {
+                    "W" -> if (f.size == 3) f[2].toIntOrNull()?.let { words[f[1]] = it }
+                    "R" -> if (f.size == 2) rejected += f[1]
+                    "B" -> if (f.size == 4) f[3].toIntOrNull()?.let { bigrams.getOrPut(f[1]) { HashMap(4) }[f[2]] = it }
+                }
+            }
+            dirty = false
+        }
+    }
+}

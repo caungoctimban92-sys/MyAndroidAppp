@@ -704,9 +704,14 @@ class KeyboardRootView @JvmOverloads constructor(
      * [words] trống → ẩn thanh gợi ý. [correction] = ô giữa là bản sẽ tự sửa khi bấm Space (in đậm).
      * Ô không có chữ vẫn giữ chỗ để 3 ô luôn bằng nhau.
      */
-    fun setSuggestions(words: List<String>, correction: Boolean = false) {
-        if (words == shownSuggestions && suggestionViews.getOrNull(1)?.paint?.isFakeBoldText == correction) return
+    private var shownPrediction = false
+
+    /** [prediction] = gợi ý từ tiếp theo (chưa gõ gì): ô trái không có ngoặc kép. */
+    fun setSuggestions(words: List<String>, correction: Boolean = false, prediction: Boolean = false) {
+        if (words == shownSuggestions && prediction == shownPrediction &&
+            suggestionViews.getOrNull(1)?.paint?.isFakeBoldText == correction) return
         shownSuggestions = words
+        shownPrediction = prediction
         ensureSuggestionPool()
         for (i in 0 until MAX_SUGGESTIONS) {
             val word = words.getOrNull(i)?.takeIf { it.isNotEmpty() }
@@ -715,7 +720,7 @@ class KeyboardRootView @JvmOverloads constructor(
             if (word == null) {
                 tv.visibility = View.INVISIBLE
             } else {
-                val shown = if (i == 0) "\u201C$word\u201D" else word
+                val shown = if (i == 0 && !prediction) "\u201C$word\u201D" else word
                 if (tv.text.toString() != shown) tv.text = shown
                 tv.visibility = View.VISIBLE
             }

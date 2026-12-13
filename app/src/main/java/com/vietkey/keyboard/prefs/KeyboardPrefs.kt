@@ -61,6 +61,8 @@ data class KeyboardSettings(
     val soundWhenSilent: Boolean = false,
     /** Gõ tắt → cụm từ (Thay thế văn bản). */
     val shortcuts: Map<String, String> = emptyMap(),
+    /** Học từ cách gõ của người dùng (chỉ lưu trên máy). */
+    val learnHabits: Boolean = true,
     /** Hình nền bàn phím: BG_NONE / BG_DRUM (trống đồng có sẵn) / BG_PHOTO (ảnh của người dùng). */
     val bgKind: String = BG_NONE,
 ) {
@@ -119,6 +121,7 @@ class KeyboardPrefs(context: Context) {
         soundWhenSilent = sp.getBoolean(KEY_SOUND_SILENT, false),
         shortcuts = loadShortcuts(),
         bgKind = loadBgKind(),
+        learnHabits = sp.getBoolean(KEY_LEARN, true),
     )
 
     /** Lần đầu: đã có ảnh riêng → "Ảnh của bạn"; chưa có → "Trống đồng". */
@@ -210,6 +213,7 @@ class KeyboardPrefs(context: Context) {
         const val KEY_BG_KIND = "bg_kind"
         /** Giao diện app: "drum" (Trống đồng) / "simple" (Đơn giản kiểu iOS). Không ảnh hưởng bàn phím. */
         const val KEY_APP_STYLE = "app_style"
+        const val KEY_LEARN = "learn_habits"
 
         const val DEF_THEME = "default"
         const val DEF_DIM = 40

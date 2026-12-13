@@ -86,6 +86,7 @@ class VietKeyIME : InputMethodService(),
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         // Nạp sẵn từ điển + bộ gõ ở luồng nền → phím đầu tiên không bị khựng
         Thread({
+            runCatching { userDictFile().takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { UserDict.load(it) } }
             if (!Lexicon.loaded) runCatching {
                 Lexicon.load(assets.open("vi_syllables.txt").reader(Charsets.UTF_8),
                     assets.open("en_words.txt").reader(Charsets.UTF_8))
@@ -166,6 +167,7 @@ class VietKeyIME : InputMethodService(),
         selStart = info.initialSelStart.coerceAtLeast(0)
         selEnd = info.initialSelEnd.coerceAtLeast(0)
         lastSpaceTime = 0L
+        prevWord = null
         mainHandler.post { deliverPendingVoice() }
 
         mode = when (info.inputType and InputType.TYPE_MASK_CLASS) {
@@ -181,10 +183,35 @@ class VietKeyIME : InputMethodService(),
         updateSuggestions()
     }
 
+    private fun userDictFile() = java.io.File(filesDir, "user_dict.txt")
+
+    /** Lưu thói quen gõ xuống máy (luồng nền) nếu có thay đổi. */
+    private fun saveUserDict() {
+        if (!UserDict.dirty) return
+        Thread({
+            runCatching {
+                val tmp = java.io.File(filesDir, "user_dict.tmp")
+                tmp.writer(Charsets.UTF_8).use { UserDict.save(it) }
+                tmp.renameTo(userDictFile())
+            }
+        }, "vietkey-learn").apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    /** Được học ở ô hiện tại? (tắt trong ô mật khẩu, tab ẩn danh, thanh tìm kiếm, hoặc khi người dùng tắt) */
+    private fun canLearn(): Boolean {
+        if (!settings.learnHabits || searchActive || isPasswordField()) return false
+        val opts = currentInputEditorInfo?.imeOptions ?: 0
+        return opts and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
+    }
+
+    /** Từ chốt gần nhất (để học cặp từ & gợi ý từ tiếp theo); null sau dấu kết câu / Enter. */
+    private var prevWord: String? = null
+
     override fun onFinishInputView(finishingInput: Boolean) {
         if (searchActive) closeSearch()
         stopListening()
         commitComposing()
+        saveUserDict()
         root?.keyboardView?.cancelAllTouches()
         super.onFinishInputView(finishingInput)
     }
@@ -314,6 +341,7 @@ class VietKeyIME : InputMethodService(),
         } else {
             commitComposing(correct = true)
             lastAutocorrect = null
+            if (text.any { it in ".?!;:\n" }) prevWord = null
             // Dấu câu thông minh: "chữ ." → "chữ." (bỏ dấu cách thừa trước dấu câu)
             if (settings.smartPunct && text.length == 1 && text[0] in SMART_PUNCT && !isPasswordField()) {
                 val b = conn.getTextBeforeCursor(2, 0)
@@ -443,6 +471,7 @@ class VietKeyIME : InputMethodService(),
         // Bấm Xóa ngay sau khi tự sửa → trả lại từ gốc
         lastAutocorrect?.let { (original, corrected) ->
             lastAutocorrect = null
+            if (canLearn()) UserDict.reject(original)
             val expect = "$corrected "
             val before = conn.getTextBeforeCursor(expect.length, 0)?.toString()
             if (before == expect) {
@@ -493,6 +522,7 @@ class VietKeyIME : InputMethodService(),
             return
         }
         commitComposing(correct = true)
+        prevWord = null
         // sendKeyChar('\n') tự thực hiện hành động của ô nhập (Tìm, Gửi...) nếu có,
         // nếu không thì gửi phím Enter (xuống dòng).
         sendKeyChar('\n')
@@ -531,18 +561,23 @@ class VietKeyIME : InputMethodService(),
             return
         }
         val conn = ic
+        var finalWord = composing.toString()
         if (correct && conn != null && !isPasswordField()) {
             val word = composing.toString()
-            val fixed = SpellChecker.correct(
+            // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa
+            val keep = settings.learnHabits && UserDict.isKnown(word)
+            val fixed = if (keep) null else SpellChecker.correct(
                 word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish
             )
             if (fixed != null && fixed != word) {
                 conn.setComposingText(fixed, 1)
                 lastAutocorrect = word to fixed
+                finalWord = fixed
             }
         }
         conn?.finishComposingText()
         resetComposing()
+        if (canLearn()) { UserDict.learn(finalWord, prevWord); prevWord = finalWord }
     }
 
     private fun isPasswordField(): Boolean {
@@ -571,18 +606,24 @@ class VietKeyIME : InputMethodService(),
 
     private fun updateSuggestions() {
         val r = root ?: return
-        if (composing.isEmpty() || searchActive) {
+        if (searchActive || !settings.suggestions) {
             r.setSuggestions(emptyList())
             return
         }
-        if (!settings.suggestions) {
-            r.setSuggestions(emptyList())
+        if (composing.isEmpty()) {
+            // chưa gõ gì: gợi ý từ tiếp theo theo thói quen ("cảm" → "ơn")
+            val next = if (canLearn()) UserDict.next(prevWord, 3) else emptyList()
+            val cap = shiftState != ShiftState.OFF
+            r.setSuggestions(next.map { w -> if (cap) w.replaceFirstChar { it.uppercaseChar() } else w }, prediction = true)
             return
         }
         val word = composing.toString()
-        val fix = if (settings.autoCorrect) SpellChecker.suggestion(word, rawKeys.toString())?.takeIf { it != word } else null
+        val mine = settings.learnHabits && UserDict.isKnown(word)
+        val fix = if (settings.autoCorrect && !mine) SpellChecker.suggestion(word, rawKeys.toString())?.takeIf { it != word } else null
         // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
-        val cands = (listOfNotNull(fix) + Dictionary.suggest(word, 4)).distinct().filter { it != word }
+        // từ người dùng hay gõ được ưu tiên trước từ điển chung
+        val learned = if (settings.learnHabits) UserDict.suggest(word, 2) else emptyList()
+        val cands = (listOfNotNull(fix) + learned + Dictionary.suggest(word, 4)).distinct().filter { it != word }
         r.setSuggestions(listOf(word, cands.getOrElse(0) { "" }, cands.getOrElse(1) { "" }), correction = fix != null)
     }
 
@@ -623,6 +664,7 @@ class VietKeyIME : InputMethodService(),
         conn.commitText("$text ", 1)
         resetComposing()
         lastAutocorrect = null
+        if (canLearn()) { UserDict.learn(text, prevWord, weight = 2); prevWord = text }
         updateSuggestions()
     }
 

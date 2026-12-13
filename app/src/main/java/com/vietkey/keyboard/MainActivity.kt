@@ -57,6 +57,7 @@ import com.vietkey.keyboard.ime.VietKeyIME
 import com.vietkey.keyboard.prefs.KeyboardPrefs
 import android.view.MotionEvent
 import com.vietkey.keyboard.ime.Dictionary
+import com.vietkey.keyboard.ime.UserDict
 import com.vietkey.keyboard.prefs.TextShortcuts
 import com.vietkey.keyboard.prefs.KeyboardSettings
 import com.vietkey.keyboard.prefs.LayoutMode
@@ -155,6 +156,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = KeyboardPrefs(this)
         feedback = KeyFeedback(this)
+        // nạp thói quen gõ đã học (để hiện số từ đã nhớ trong Cài đặt)
+        if (UserDict.size == 0) Thread {
+            runCatching { File(filesDir, "user_dict.txt").takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { UserDict.load(it) } }
+        }.start()
         GlassStyle.clarity = 0.90f
         window.setBackgroundDrawable(ColorDrawable(if (GlassStyle.simple) GlassStyle.PAGE_BG else 0xFF3A0508.toInt()))
 
@@ -389,7 +394,7 @@ class MainActivity : AppCompatActivity() {
         R.drawable.ic_keyboard -> 0xFF5856D6.toInt()
         R.drawable.ic_text_format -> 0xFF34C759.toInt()
         R.drawable.ic_music -> 0xFFFF2D55.toInt()
-        R.drawable.ic_mic -> 0xFFFF3B30.toInt()
+        R.drawable.ic_mic, R.drawable.ic_spellcheck -> 0xFFFF3B30.toInt()
         R.drawable.ic_palette -> 0xFFAF52DE.toInt()
         else -> 0xFF8E8E93.toInt()
     }
@@ -635,6 +640,9 @@ class MainActivity : AppCompatActivity() {
         switchRow(card, null, "Bật Caps Lock", null, st.capsLock) { prefs.putBool(KeyboardPrefs.KEY_CAPS_LOCK, it) }
         switchRow(card, null, "Dấu câu thông minh", null, st.smartPunct) { prefs.putBool(KeyboardPrefs.KEY_SMART_PUNCT, it) }
         switchRow(card, null, "Phím tắt \".\"", null, st.doubleSpacePeriod) { prefs.putBool(KeyboardPrefs.KEY_DOUBLE_SPACE, it) }
+        switchRow(card, null, "Học từ cách gõ của bạn",
+            if (UserDict.size > 0) "Đã nhớ ${UserDict.size} từ · chỉ lưu trên máy" else "Nhớ từ riêng, gợi ý từ tiếp theo · chỉ lưu trên máy",
+            st.learnHabits) { prefs.putBool(KeyboardPrefs.KEY_LEARN, it) }
         body.addView(label("Chạm vào thanh dấu cách hai lần sẽ chèn một dấu chấm sau đó là một dấu cách.",
             11.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(6f), dpi(14f), 0) })
 
@@ -665,6 +673,19 @@ class MainActivity : AppCompatActivity() {
         }
         navRow(card, R.drawable.ic_refresh, "Kiểm tra cập nhật", "Hiện tại ${UpdateChecker.currentVersionName(this)}", updText) {
             checkUpdate(manual = true)
+        }
+        navRow(card, R.drawable.ic_spellcheck, "Xoá dữ liệu đã học", "Quên các từ & thói quen gõ đã ghi nhớ") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Xoá dữ liệu đã học?")
+                .setMessage("Bàn phím sẽ quên các từ riêng và thói quen gõ của bạn. Không thể hoàn tác.")
+                .setNegativeButton("Huỷ", null)
+                .setPositiveButton("Xoá") { _, _ ->
+                    UserDict.clear()
+                    File(filesDir, "user_dict.txt").delete()
+                    Toast.makeText(this, "Đã xoá dữ liệu đã học", Toast.LENGTH_SHORT).show()
+                    refreshCurrent()
+                }
+                .show()
         }
         navRow(card, R.drawable.ic_palette, "Khôi phục giao diện mặc định", null) {
             s.bgImagePath?.let { File(it).delete() }
