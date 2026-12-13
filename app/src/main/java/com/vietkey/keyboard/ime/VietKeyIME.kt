@@ -85,6 +85,10 @@ class VietKeyIME : InputMethodService(),
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         // Nạp sẵn từ điển + bộ gõ ở luồng nền → phím đầu tiên không bị khựng
         Thread({
+            if (!Lexicon.loaded) runCatching {
+                Lexicon.load(assets.open("vi_syllables.txt").reader(Charsets.UTF_8),
+                    assets.open("en_words.txt").reader(Charsets.UTF_8))
+            }
             Dictionary.suggest("a")
             VietnameseTelexEngine.process("", 'a')
         }, "vietkey-warmup").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
@@ -526,7 +530,7 @@ class VietKeyIME : InputMethodService(),
             return
         }
         val word = composing.toString()
-        val fix = if (settings.autoCorrect) SpellChecker.suggestion(word) else null
+        val fix = if (settings.autoCorrect) SpellChecker.suggestion(word, rawKeys.toString()) else null
         if (fix != null && fix != word) {
             // Từ đầu (in đậm) là bản sửa sẽ được áp dụng khi bấm Space
             r.setSuggestions((listOf(fix, word) + Dictionary.suggest(word, 3)).distinct(), correction = true)

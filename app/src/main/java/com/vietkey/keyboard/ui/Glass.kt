@@ -234,9 +234,13 @@ class GlassSwitch(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         if (pos > 0f) {
             paint.color = Color.WHITE
-            paint.shader = RadialGradient(kx, ky, r * 2f,
-                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (130 * pos).toInt()), 0, Shader.TileMode.CLAMP)
-            canvas.drawCircle(kx, ky, r * 2f, paint)
+            // quầng sáng nằm gọn trong rãnh (trước đây tràn ra ngoài view nên bị cắt thành ô vuông)
+            paint.shader = RadialGradient(kx, ky, r * 1.6f,
+                ColorUtils.setAlphaComponent(Color.WHITE, (90 * pos).toInt()), 0, Shader.TileMode.CLAMP)
+            canvas.save()
+            canvas.clipRect(rect)
+            canvas.drawRoundRect(rect, r, r, paint)
+            canvas.restore()
         }
         paint.shader = null
         paint.color = ColorUtils.blendARGB(0xFF8A93A6.toInt(), Color.WHITE, pos)

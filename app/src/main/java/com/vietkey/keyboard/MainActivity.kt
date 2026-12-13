@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity() {
     private var currentTab = 1
     private var insetTop = 0
     private var insetBottom = 0
+    private lateinit var statusFade: View
     private var insetIme = 0
 
     // cập nhật
@@ -152,10 +153,17 @@ class MainActivity : AppCompatActivity() {
         // lớp mờ dần ở đáy: nội dung cuộn chìm dần trước khi tới thanh tab
         navFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0, 9, 11, 26), Color.argb(235, 9, 11, 26)))
+                intArrayOf(Color.argb(0, 9, 11, 26), Color.argb(225, 9, 11, 26), Color.argb(252, 9, 11, 26)))
             isClickable = false
         }
-        rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(150f), Gravity.BOTTOM))
+        rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(170f), Gravity.BOTTOM))
+        // lớp mờ dưới thanh trạng thái: nội dung cuộn lên không đè lên giờ / pin
+        statusFade = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(250, 9, 11, 26), Color.argb(200, 9, 11, 26), Color.argb(0, 9, 11, 26)))
+            isClickable = false
+        }
+        rootFrame.addView(statusFade, FrameLayout.LayoutParams(-1, dpi(40f), Gravity.TOP))
         nav = buildBottomNav()
         rootFrame.addView(nav, FrameLayout.LayoutParams(dpi(300f), dpi(64f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setContentView(rootFrame)
@@ -169,6 +177,8 @@ class MainActivity : AppCompatActivity() {
             nav.visibility = if (insetIme > 0 || stack.lastOrNull()?.sub == true) View.GONE else View.VISIBLE
             navFade.visibility = nav.visibility
             nav.requestLayout()
+            statusFade.layoutParams.height = insetTop + dpi(18f)
+            statusFade.requestLayout()
             stack.lastOrNull()?.let { padPage(it) }
             WindowInsetsCompat.CONSUMED
         }
@@ -267,7 +277,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshCurrent() = replaceTop(stack.last().rebuild())
 
     private fun padPage(p: Page) {
-        val bottom = if (p.sub) dpi(24f) else insetBottom + dpi(100f)
+        val bottom = if (p.sub) dpi(24f) else insetBottom + dpi(130f)
         p.body.setPadding(dpi(16f), insetTop + dpi(14f), dpi(16f), max(bottom, insetIme + dpi(16f)))
         if (p.sub) p.preview?.setPadding(0, 0, 0, insetBottom)
     }
@@ -621,8 +631,10 @@ class MainActivity : AppCompatActivity() {
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
         // nền đậm dần khi dính (để chữ không lẫn với nội dung cuộn phía dưới)
-        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(Color.argb(215, 10, 14, 30)) }
+        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(Color.argb(250, 14, 18, 36)) }
         backing.alpha = 0
+        // màn che từ mép trên tới dưới ô: chữ cuộn phía sau không lộ qua ô gõ thử
+        val scrim = topScrim(frame)
         val field = glassField("Gõ thử tại đây…", "", true, null).apply {
             minLines = 1
             background = LayerDrawable(arrayOf(backing, GlassDrawable(this@MainActivity, 18f)))
@@ -651,13 +663,29 @@ class MainActivity : AppCompatActivity() {
             backingAnim?.cancel()
             backingAnim = android.animation.ValueAnimator.ofInt(backing.alpha, if (nowPinned) 255 else 0).apply {
                 duration = 220
-                addUpdateListener { backing.alpha = it.animatedValue as Int; field.invalidate() }
+                addUpdateListener {
+                    backing.alpha = it.animatedValue as Int; field.invalidate()
+                    scrim.alpha = backing.alpha / 255f
+                    scrim.layoutParams.height = insetTop + dpi(8f) + height + dpi(22f); scrim.requestLayout()
+                }
                 start()
             }
         }
         p.scroll.setOnScrollChangeListener { _, _, _, _, _ -> sync() }
         placeholder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
         return Page(frame, p.scroll, p.body, p.sub, p.rebuild, p.preview)
+    }
+
+    /** Lớp nền tối mờ dần ở đầu trang, nằm sau phần tử dính (ô gõ thử / thẻ xem trước). */
+    private fun topScrim(frame: FrameLayout): View {
+        val v = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(252, 9, 11, 26), Color.argb(240, 9, 11, 26), Color.argb(0, 9, 11, 26)))
+            alpha = 0f
+            isClickable = false
+        }
+        frame.addView(v, 1, FrameLayout.LayoutParams(-1, dpi(1f), Gravity.TOP))
+        return v
     }
 
     private fun isKeyboardEnabled(): Boolean =
@@ -743,7 +771,7 @@ class MainActivity : AppCompatActivity() {
         val frame = FrameLayout(this)
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
-        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(Color.argb(225, 10, 13, 28)) }
+        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(Color.argb(248, 12, 15, 32)) }
         backing.alpha = 0
         // thẻ chặn chạm: bàn phím bên trong chỉ để xem
         val card = object : FrameLayout(this) {
@@ -773,6 +801,7 @@ class MainActivity : AppCompatActivity() {
         val preview = buildPreviewKeyboard()
         preview.pivotY = 0f
         card.addView(preview, FrameLayout.LayoutParams(-1, -2).apply { topMargin = dpi(36f) })
+        val scrim = topScrim(frame)
         frame.addView(card, FrameLayout.LayoutParams(-1, expandedH).apply {
             leftMargin = dpi(12f); rightMargin = dpi(12f)
         })
@@ -794,6 +823,9 @@ class MainActivity : AppCompatActivity() {
             preview.pivotX = preview.width / 2f
             preview.scaleX = scale; preview.scaleY = scale
             backing.alpha = (255 * t).toInt()
+            scrim.alpha = t
+            val sh = (card.translationY + h + dpi(20f)).toInt()
+            if (scrim.layoutParams.height != sh) { scrim.layoutParams.height = sh; scrim.requestLayout() }
             smallTitle.alpha = t
             headTitle.alpha = 1f - t
             card.invalidate()

@@ -92,6 +92,13 @@ object Dictionary {
     fun suggest(prefix: String, limit: Int = 4): List<String> {
         if (prefix.isEmpty()) return emptyList()
         cache?.let { (q, r) -> if (q == prefix) return r }
+        if (Lexicon.loaded) {
+            val capitalize = prefix.first().isUpperCase()
+            val r = Lexicon.suggest(prefix, limit)
+                .map { w -> if (capitalize) w.replaceFirstChar { it.uppercaseChar() } else w }
+            cache = prefix to r
+            return r
+        }
         val key = removeDiacritics(prefix)
         val lowerPrefix = prefix.lowercase()
 

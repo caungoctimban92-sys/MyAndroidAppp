@@ -46,6 +46,9 @@ object SpellChecker {
         "vk", "ny", "cx", "ae", "mn", "ms", "ib", "rep", "oke", "okie", "okela", "hihi", "haha",
         "hehe", "hix", "huhu", "kk", "kkk", "uk", "uh", "um", "ukm", "ừm", "ờm", "nha", "nhe", "nka",
         "thui", "hum", "ak", "ah", "oh", "ơi", "dzậy", "dzô", "zậy", "zui", "lun", "bít", "hôk",
+        "bik", "nma", "khum", "hong", "hông", "hem", "iu", "ik", "ikk", "nhaa", "nhoa", "oki", "okii",
+        "kaka", "keke", "hjhj", "hjx", "huhu", "hic", "zô", "dô", "lém", "nhiu", "bùn", "khom", "hok",
+        "ạ", "momo", "shopee", "lazada", "tiki", "vnpay", "vietcombank", "techcombank", "mbbank",
     )
 
     /**
@@ -58,10 +61,25 @@ object SpellChecker {
         val lower = word.lowercase()
 
         val rawLower = raw.lowercase()
+        // viết tắt / teencode: giữ đúng như đã gõ (kể cả khi Telex đã biến "hehe" → "hêh")
+        if (rawLower in KEEP && raw != word && raw.all { it.isLetter() }) return raw
         if (lower in KEEP || rawLower in KEEP || lower in ENGLISH) return null
+        // không có nguyên âm → chắc chắn là viết tắt (ntn, cmt, sdt, hcm...)
+        if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return null
         if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH) return raw
 
         if (autoCorrect) COMMON_MISTAKES[lower]?.let { return matchCase(word, it) }
+
+        if (Lexicon.loaded) {
+            // Telex biến đổi một từ tiếng Anh thông dụng ("user" → "ủe", "box" → "bõ") → trả lại
+            if (restoreEnglish && raw.isNotEmpty() && raw != word && looksEnglish(rawLower) &&
+                (!Lexicon.isReal(lower) || Lexicon.count(lower) < 300)) return raw
+            if (Lexicon.isReal(lower)) return null
+            if (raw == word && looksEnglish(lower)) return null
+            if (autoCorrect) Lexicon.correct(lower)?.let { return matchCase(word, it) }
+            if (restoreEnglish && raw.isNotEmpty() && raw != word) return raw
+            return null
+        }
 
         if (VietnameseTelexEngine.isValidSyllable(word)) return null
 
@@ -74,13 +92,24 @@ object SpellChecker {
     }
 
     /** Gợi ý sửa (để hiện trên thanh gợi ý khi đang gõ), không tính khôi phục tiếng Anh. */
-    fun suggestion(word: String): String? {
-        if (word.length < 3 || !word.all { it.isLetter() }) return null
-        if (word.lowercase() in KEEP || word.lowercase() in ENGLISH) return null
-        COMMON_MISTAKES[word.lowercase()]?.let { return matchCase(word, it) }
+    fun suggestion(word: String, raw: String = word): String? {
+        if (word.length < 2 || !word.all { it.isLetter() }) return null
+        val lower = word.lowercase()
+        if (lower in KEEP || lower in ENGLISH || raw.lowercase() in KEEP) return null
+        if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return null
+        COMMON_MISTAKES[lower]?.let { return matchCase(word, it) }
+        if (Lexicon.loaded) {
+            if (Lexicon.isReal(lower)) return null
+            if (looksEnglish(raw.lowercase()) || (raw == word && looksEnglish(lower))) return null
+            return Lexicon.correct(lower)?.let { matchCase(word, it) }
+        }
+        if (word.length < 3) return null
         if (VietnameseTelexEngine.isValidSyllable(word)) return null
         return closestWord(word)?.let { matchCase(word, it) }
     }
+
+    /** Từ tiếng Anh thông dụng (≥ 3 chữ, nằm trong ~12.000 từ phổ biến nhất). */
+    private fun looksEnglish(w: String): Boolean = w.length >= 3 && Lexicon.englishRank(w) in 0 until 12000
 
     private fun matchCase(original: String, fixed: String): String = when {
         original.length > 1 && original.all { !it.isLetter() || it.isUpperCase() } -> fixed.uppercase()
