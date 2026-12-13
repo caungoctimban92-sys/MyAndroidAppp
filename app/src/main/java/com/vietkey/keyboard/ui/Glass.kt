@@ -29,7 +29,7 @@ object GlassStyle {
     const val VIOLET = 0xFFC9822F.toInt()    // vàng hổ phách
     const val PINK = 0xFFE0503C.toInt()      // đỏ son
     /** Lớp ánh đỏ sẫm phủ dưới mặt kính trong app. */
-    const val APP_TINT = 0x5F3C0608
+    const val APP_TINT = 0xA82C0406.toInt()   // ≈66% đỏ sẫm: chữ nổi rõ trên hoa văn trống đồng
     /** Ánh khúc xạ ở mép dưới viền kính trong app (vàng nhạt); bàn phím vẫn dùng ánh xanh. */
     const val APP_EDGE = 0xFFFFD99A.toInt()
     const val TEXT = 0xFFFFFFFF.toInt()
@@ -57,7 +57,7 @@ private fun Context.dp(v: Float) = v * resources.displayMetrics.density
 class ImageBackgroundDrawable(private val bitmap: android.graphics.Bitmap) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val matrix = android.graphics.Matrix()
-    private val shade = Paint().apply { color = Color.argb(72, 30, 0, 0) }
+    private val shade = Paint().apply { color = Color.argb(100, 30, 0, 0) }
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         val s = max(bounds.width() / bitmap.width.toFloat(), bounds.height() / bitmap.height.toFloat())
