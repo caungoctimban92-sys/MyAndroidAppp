@@ -147,6 +147,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val dstRect = RectF()
     private val bgRect = RectF()
     private val clipPath = Path()
+    private val innerRect = RectF()
 
     private var telexOn = true
     private var previewMode = false
@@ -582,6 +583,8 @@ class KeyboardRootView @JvmOverloads constructor(
     private fun styleSuggestions() {
         suggestionViews.forEachIndexed { i, tv ->
             tv.setTextColor(if (i == 0) ColorUtils.setAlphaComponent(theme.textColor, 190) else theme.textColor)
+            // tấm kính rất trong → nền app lộ phía sau: quầng sáng/tối quanh chữ để luôn đọc được
+            tv.setShadowLayer(dp(4f), 0f, 0f, if (theme.isDark) Color.argb(200, 0, 0, 0) else Color.argb(230, 255, 255, 255))
             tv.background = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), pill(ColorUtils.setAlphaComponent(theme.textColor, 30), 10f))
             }
@@ -689,7 +692,7 @@ class KeyboardRootView @JvmOverloads constructor(
                 baked = bakeBackground(src, bw, bh)
                 bgBaked = baked
             }
-            bitmapPaint.alpha = panelAlpha()
+            bitmapPaint.alpha = photoAlpha()
             canvas.drawBitmap(baked, bgRect.left, bgRect.top, bitmapPaint)
             bitmapPaint.alpha = 255
         } else {
@@ -706,16 +709,39 @@ class KeyboardRootView @JvmOverloads constructor(
             bgPaint.shader = null
         }
         if (rounded) {
-            canvas.restore()
-            // viền kính lỏng quanh tấm bàn phím: sáng đỉnh → mờ → ánh màu nhấn ở đáy
-            linePaint.style = Paint.Style.STROKE
-            linePaint.strokeWidth = dp(0.8f)
+            // --- Kính lỏng 2,5D (trong vùng cắt bo góc) ---
+            linePaint.style = Paint.Style.FILL
             linePaint.color = Color.WHITE
+            // vệt phản chiếu dọc mép trên: sáng → tan dần sau ~22dp
+            linePaint.shader = LinearGradient(0f, bgRect.top, 0f, bgRect.top + dp(22f),
+                Color.argb(if (theme.isDark) 34 else 60, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+            canvas.drawRect(bgRect.left, bgRect.top, bgRect.right, bgRect.top + dp(22f), linePaint)
+            // bóng trong ở mép dưới → cảm giác tấm kính có độ dày, mép cong xuống
+            linePaint.shader = LinearGradient(0f, bgRect.bottom - dp(16f), 0f, bgRect.bottom,
+                Color.argb(0, 0, 0, 0), Color.argb(if (theme.isDark) 60 else 28, 0, 0, 0), Shader.TileMode.CLAMP)
+            canvas.drawRect(bgRect.left, bgRect.bottom - dp(16f), bgRect.right, bgRect.bottom, linePaint)
+            linePaint.shader = null
+            canvas.restore()
+
+            linePaint.style = Paint.Style.STROKE
+            linePaint.color = Color.WHITE
+            // gờ kính bên trong (2,5D): sáng ở đỉnh, tan ở giữa, sẫm nhẹ ở đáy
+            val bevel = dp(1.6f)
+            linePaint.strokeWidth = bevel
             linePaint.shader = LinearGradient(0f, bgRect.top, 0f, bgRect.bottom,
-                intArrayOf(Color.argb(if (theme.isDark) 170 else 230, 255, 255, 255), Color.argb(26, 255, 255, 255),
-                    ColorUtils.setAlphaComponent(theme.glowColor, if (theme.isDark) 110 else 60)),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            bgRect.inset(dp(0.4f), dp(0.4f))
+                intArrayOf(Color.argb(if (theme.isDark) 70 else 120, 255, 255, 255), Color.argb(0, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255), Color.argb(if (theme.isDark) 50 else 26, 0, 0, 0)),
+                floatArrayOf(0f, 0.22f, 0.8f, 1f), Shader.TileMode.CLAMP)
+            innerRect.set(bgRect); innerRect.inset(dp(1f) + bevel / 2f, dp(1f) + bevel / 2f)
+            val ir = (radius - dp(1f) - bevel / 2f).coerceAtLeast(0f)
+            canvas.drawRoundRect(innerRect, ir, ir, linePaint)
+            // viền ngoài mảnh 1dp: sáng ở đỉnh → gần trong suốt → ánh màu nhấn ở đáy
+            linePaint.strokeWidth = dp(1f)
+            linePaint.shader = LinearGradient(0f, bgRect.top, 0f, bgRect.bottom,
+                intArrayOf(Color.argb(if (theme.isDark) 190 else 240, 255, 255, 255), Color.argb(40, 255, 255, 255),
+                    Color.argb(22, 255, 255, 255), ColorUtils.setAlphaComponent(theme.glowColor, if (theme.isDark) 120 else 70)),
+                floatArrayOf(0f, 0.25f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            bgRect.inset(dp(0.5f), dp(0.5f))
             canvas.drawRoundRect(bgRect, radius, radius, linePaint)
             linePaint.shader = null
         } else if (theme.glassHighlight) {
@@ -726,8 +752,14 @@ class KeyboardRootView @JvmOverloads constructor(
         }
     }
 
-    /** Độ đục tấm nền theo "Độ trong suốt kính": 50% → đặc, 90% → còn ~40%, 100% → ~25%. */
+    /** Tấm nền kính lỏng: "Độ trong suốt kính" 90% → mặt kính chỉ còn 10% độ đục (50% → 50%). */
     private fun panelAlpha(): Int {
+        val g = (settings?.glassPercent ?: 90) / 100f
+        return (255 * (1f - g).coerceIn(0.04f, 1f)).toInt()
+    }
+
+    /** Ảnh nền riêng của người dùng: giữ rõ ảnh (90% → ~40%, 50% → đặc). */
+    private fun photoAlpha(): Int {
         val g = (settings?.glassPercent ?: 90) / 100f
         return (255 * (1f - (g - 0.5f) * 1.5f).coerceIn(0.25f, 1f)).toInt()
     }
