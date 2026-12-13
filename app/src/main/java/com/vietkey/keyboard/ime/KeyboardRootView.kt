@@ -140,7 +140,6 @@ class KeyboardRootView @JvmOverloads constructor(
     private var bgBaked: Bitmap? = null
     private var bgBitmapKey: String? = null
     private var bgToken = 0
-    private var lastDim = -1
     private var bgShader: Shader? = null
     private var bgShaderKey: String? = null
     private val srcRect = Rect()
@@ -196,6 +195,9 @@ class KeyboardRootView @JvmOverloads constructor(
         searchField.setOnClickListener { toolbarListener?.onSearchActivate() }
         btnSearchClose.setOnClickListener { toolbarListener?.onSearchClose() }
         setupFloatDrag()
+
+        // phím đổi vị trí (đổi bàn phím chữ / số…) → vẽ lại mặt kính khúc xạ
+        keyboardView.onKeysLaidOut = { invalidate() }
 
         keyboardView.previewListener = object : KeyboardView.PreviewListener {
             private val tmp = RectF()
@@ -408,20 +410,23 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private fun loadBackground(settings: KeyboardSettings) {
         val path = settings.bgImagePath
-        val key = path?.let { "$it@${settings.bgImageStamp}" }
-        if (key == bgBitmapKey) {
-            if (lastDim != settings.dimPercent) { lastDim = settings.dimPercent; bgBaked = null }
-            return
+        val key = when (settings.bgKind) {
+            KeyboardSettings.BG_DRUM -> "drum"
+            KeyboardSettings.BG_PHOTO -> path?.let { "$it@${settings.bgImageStamp}" }
+            else -> null
         }
+        if (key == bgBitmapKey) return
         bgBitmapKey = key
-        lastDim = settings.dimPercent
         bgSource = null
         bgBaked = null
-        if (path == null) return
+        lensSource = null
+        if (key == null) return
         val token = ++bgToken
         val targetW = resources.displayMetrics.widthPixels
         BG_EXECUTOR.execute {
-            val bmp = decodeSampled(path, targetW)
+            val bmp = if (key == "drum") runCatching {
+                BitmapFactory.decodeResource(resources, com.vietkey.keyboard.R.drawable.app_bg)
+            }.getOrNull() else decodeSampled(path!!, targetW)
             post {
                 if (token == bgToken) {
                     bgSource = bmp
@@ -452,14 +457,85 @@ class KeyboardRootView @JvmOverloads constructor(
         srcRect.set(sx, sy, sx + srcW, sy + srcH)
         dstRect.set(0f, 0f, w.toFloat(), h.toFloat())
         c.drawBitmap(src, srcRect, dstRect, bitmapPaint)
-        val dim = (settings?.dimPercent ?: 0) / 100f
+        // tối ảnh vừa đủ để chữ trắng dễ đọc (cố định: trống đồng 10%, ảnh riêng 28%; giao diện Tối +12%)
+        val dim = (if (settings?.bgKind == KeyboardSettings.BG_PHOTO) 0.28f else 0.10f) +
+            (if (theme.id.startsWith(ThemePresets.GLASS_DARK.id)) 0.12f else 0f)
         c.drawColor(ColorUtils.setAlphaComponent(Color.BLACK, (255 * dim).toInt()))
-        return out
+        // mặt tấm kính: nhòe nhẹ (kính mờ) ; nguồn khúc xạ cho phím: nhòe mạnh hơn
+        val frosted = blurredCopy(out, 2, 2)
+        lensSource = blurredCopy(out, 4, 3).let { b ->
+            IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h); b.recycle() }
+        }
+        lensSourceW = w; lensSourceH = h
+        out.recycle()
+        return frosted
+    }
+
+    /** Thu nhỏ [div] lần → làm nhòe hộp → phóng lại: nhòe mượt mà rẻ. */
+    private fun blurredCopy(src: Bitmap, div: Int, radius: Int): Bitmap {
+        val sw = (src.width / div).coerceAtLeast(1)
+        val sh = (src.height / div).coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(src, sw, sh, true)
+        val px = IntArray(sw * sh)
+        small.getPixels(px, 0, sw, 0, 0, sw, sh)
+        val b = GlassRefraction.boxBlur(px, sw, sh, radius)
+        small.setPixels(b, 0, sw, 0, 0, sw, sh)
+        val up = Bitmap.createScaledBitmap(small, src.width, src.height, true)
+        if (up !== small) small.recycle()
+        return up
+    }
+
+    // ---- lớp kính khúc xạ cho phím (tính ở luồng nền, chỉ khi bố cục / hình nền đổi)
+    private var lensSource: IntArray? = null
+    private var lensSourceW = 0
+    private var lensSourceH = 0
+    private var lensLayer: Bitmap? = null
+    private var lensLayerSig: String? = null
+    private var lensPendingSig: String? = null
+
+    private fun drawLensLayer(canvas: Canvas) {
+        val srcPx = lensSource ?: return
+        if (lensSourceW != bgRect.width().toInt() || lensSourceH != bgRect.height().toInt()) return
+        val ox = content.left + keyboardRow.left + keyboardView.left - bgRect.left
+        val oy = content.top + keyboardRow.top + keyboardView.top - bgRect.top
+        val faces = keyboardView.keyFaces()
+        if (faces.isEmpty()) return
+        for (i in faces.indices) faces[i] += if (i % 2 == 0) ox else oy
+        val sig = "${lensSourceW}x$lensSourceH|${System.identityHashCode(srcPx)}|${faces.contentHashCode()}|${theme.id}"
+        val layer = lensLayer
+        if (layer != null && lensLayerSig == sig) {
+            canvas.drawBitmap(layer, bgRect.left, bgRect.top, null)
+            return
+        }
+        if (lensPendingSig == sig) return
+        lensPendingSig = sig
+        val w = lensSourceW; val h = lensSourceH
+        val d = resources.displayMetrics.density
+        val params = GlassRefraction.Params(
+            radius = keyboardView.keyCornerRadius, edge = 7f * d, magnitude = 9.5f * d, rim = 2.4f * d,
+            tint = if (theme.id.startsWith(ThemePresets.GLASS_DARK.id)) 0.07f else 0.16f,
+            rimLight = 0.95f, shadow = 3.5f * d,
+        )
+        BG_EXECUTOR.execute {
+            val px = runCatching { GlassRefraction.render(srcPx, w, h, faces, params) }.getOrNull()
+            val bmp = px?.let { runCatching { Bitmap.createBitmap(it, w, h, Bitmap.Config.ARGB_8888) }.getOrNull() }
+            post {
+                if (lensPendingSig == sig && bmp != null) {
+                    // không recycle ảnh cũ: luồng vẽ GPU có thể vẫn đang dùng → để GC thu hồi
+                    lensLayer = bmp
+                    lensLayerSig = sig
+                    invalidate()
+                } else bmp?.recycle()
+            }
+        }
     }
 
     /** Giải phóng bộ đệm vẽ khi hệ thống thiếu RAM; sẽ tự dựng lại ở lần vẽ sau. */
     fun releaseCaches() {
         bgBaked = null
+        lensLayer = null
+        lensLayerSig = null
+        lensPendingSig = null
         bgShader = null
         keyboardView.releaseCaches()
     }
@@ -692,9 +768,8 @@ class KeyboardRootView @JvmOverloads constructor(
                 baked = bakeBackground(src, bw, bh)
                 bgBaked = baked
             }
-            bitmapPaint.alpha = photoAlpha()
             canvas.drawBitmap(baked, bgRect.left, bgRect.top, bitmapPaint)
-            bitmapPaint.alpha = 255
+            drawLensLayer(canvas)
         } else {
             val key = "${bgRect.top}-${bgRect.bottom}-${theme.id}"
             if (bgShader == null || bgShaderKey != key) {
@@ -752,17 +827,13 @@ class KeyboardRootView @JvmOverloads constructor(
         }
     }
 
-    /** Tấm nền kính lỏng: "Độ trong suốt kính" 90% → mặt kính chỉ còn 10% độ đục (50% → 50%). */
-    private fun panelAlpha(): Int {
-        val g = (settings?.glassPercent ?: 90) / 100f
-        return (255 * (1f - g).coerceIn(0.04f, 1f)).toInt()
-    }
+    /**
+     * Tấm nền khi không có hình nền: mờ đục như iPhone (≈93%) → nội dung app phía sau không lộ qua
+     * khe phím, chữ luôn rõ. (Android không cho bàn phím làm nhòe màn hình phía sau.)
+     */
+    private fun panelAlpha(): Int = 238
 
-    /** Ảnh nền riêng của người dùng: giữ rõ ảnh (90% → ~40%, 50% → đặc). */
-    private fun photoAlpha(): Int {
-        val g = (settings?.glassPercent ?: 90) / 100f
-        return (255 * (1f - (g - 0.5f) * 1.5f).coerceIn(0.25f, 1f)).toInt()
-    }
+
 
     companion object {
         private const val MAX_SUGGESTIONS = 3

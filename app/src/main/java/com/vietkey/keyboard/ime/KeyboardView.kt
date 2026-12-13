@@ -245,7 +245,7 @@ class KeyboardView @JvmOverloads constructor(
         keyOpacity = if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f)
         // Theme phím đặc (Mặc định…): phím gần như đục như iPhone (80–100%) để chữ luôn rõ;
         // phần trong suốt nằm ở tấm nền phía sau phím
-        else (1f - (glassClarity - 0.5f) * 0.4f).coerceIn(0.8f, 1f)
+        else 1f
         showHints = settings.showHints
         showSpaceTag = settings.iosBottomRow
         popupEnabled = settings.keyPopup
@@ -289,6 +289,28 @@ class KeyboardView @JvmOverloads constructor(
         layoutKeys()
     }
 
+    /** Gọi sau khi vị trí phím thay đổi (để vẽ lại mặt kính khúc xạ). */
+    var onKeysLaidOut: (() -> Unit)? = null
+
+    /** Bán kính bo góc phím (px). */
+    val keyCornerRadius: Float get() = cornerRadius
+
+    /**
+     * Mặt phím (đã trừ khe) theo toạ độ của view: [l, t, r, b] liên tiếp.
+     * Dùng cho GlassRefraction – cùng cách co mặt phím như khi vẽ.
+     */
+    fun keyFaces(): FloatArray {
+        val kb = keyboard ?: return FloatArray(0)
+        val out = ArrayList<Float>(kb.rows.sumOf { it.size } * 4)
+        for (row in kb.rows) for (key in row) {
+            if (key.type == KeyType.SPACER) continue
+            val b = key.bounds
+            out += b.left + keyGap / 2f; out += b.top + keyGapY / 2f
+            out += b.right - keyGap / 2f; out += b.bottom - keyGapY / 2f
+        }
+        return out.toFloatArray()
+    }
+
     private fun layoutKeys() {
         val kb = keyboard ?: return
         if (width == 0) return
@@ -305,6 +327,7 @@ class KeyboardView @JvmOverloads constructor(
             }
             y += rowHeight
         }
+        onKeysLaidOut?.invoke()
     }
 
     // ================================================================= drawing
@@ -503,6 +526,9 @@ class KeyboardView @JvmOverloads constructor(
         val emoji = keyboard?.mode == KeyboardMode.EMOJI && key.type == KeyType.CHAR
 
         textPaint.color = color
+        // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
+        if (theme.id.endsWith("_img")) textPaint.setShadowLayer(dp(2.5f), 0f, dp(0.6f), 0x8C000000.toInt())
+        else textPaint.clearShadowLayer()
         textPaint.textSize = when {
             emoji -> rowHeight * 0.46f
             key.type == KeyType.SPACE -> rowHeight * 0.27f

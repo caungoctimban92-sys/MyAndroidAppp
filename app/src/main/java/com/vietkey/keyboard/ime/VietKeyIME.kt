@@ -145,7 +145,7 @@ class VietKeyIME : InputMethodService(),
         feedback.soundVolume = settings.soundVolume / 100f
         feedback.soundWhenSilent = settings.soundWhenSilent
         feedback.warmUp()
-        GlassStyle.clarity = settings.glassPercent / 100f
+        GlassStyle.clarity = 0.90f
         val r = root ?: return
         r.applySettings(ThemePresets.resolve(this, settings), settings)
         r.setTelexState(telex)

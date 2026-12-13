@@ -61,7 +61,15 @@ data class KeyboardSettings(
     val soundWhenSilent: Boolean = false,
     /** Gõ tắt → cụm từ (Thay thế văn bản). */
     val shortcuts: Map<String, String> = emptyMap(),
-)
+    /** Hình nền bàn phím: BG_NONE / BG_DRUM (trống đồng có sẵn) / BG_PHOTO (ảnh của người dùng). */
+    val bgKind: String = BG_NONE,
+) {
+    companion object {
+        const val BG_NONE = "none"
+        const val BG_DRUM = "drum"
+        const val BG_PHOTO = "photo"
+    }
+}
 
 /**
  * Lưu cấu hình bằng SharedPreferences (đọc đồng bộ, an toàn cho InputMethodService).
@@ -75,9 +83,10 @@ class KeyboardPrefs(context: Context) {
         themeId = sp.getString(KEY_THEME, DEF_THEME) ?: DEF_THEME,
         bgImagePath = sp.getString(KEY_BG_PATH, null),
         bgImageStamp = sp.getLong(KEY_BG_STAMP, 0L),
-        dimPercent = snap(sp.getInt(KEY_DIM, DEF_DIM), 0, 90, 5),
+        dimPercent = DEF_DIM,
         keyOpacityPercent = snap(sp.getInt(KEY_OPACITY, DEF_OPACITY), 10, 100, 5),
-        glassPercent = snap(sp.getInt(KEY_GLASS, DEF_GLASS), 50, 100, 5),
+        // Độ trong kính & độ tối ảnh: cố định (đã chỉnh sẵn như iPhone), không còn thanh trượt
+        glassPercent = DEF_GLASS,
         // Bố cục phím cố định theo iPhone: dễ bấm, ít bấm nhầm (không cho tùy chỉnh)
         heightPercent = 100,
         cornerRadiusDp = 6,
@@ -109,7 +118,21 @@ class KeyboardPrefs(context: Context) {
         smartPunct = sp.getBoolean(KEY_SMART_PUNCT, true),
         soundWhenSilent = sp.getBoolean(KEY_SOUND_SILENT, false),
         shortcuts = loadShortcuts(),
+        bgKind = loadBgKind(),
     )
+
+    /** Lần đầu: đã có ảnh riêng → "Ảnh của bạn"; chưa có → "Trống đồng". */
+    private fun loadBgKind(): String {
+        val v = sp.getString(KEY_BG_KIND, null)
+        val hasPhoto = sp.getString(KEY_BG_PATH, null) != null
+        return when (v) {
+            KeyboardSettings.BG_NONE, KeyboardSettings.BG_DRUM -> v
+            KeyboardSettings.BG_PHOTO -> if (hasPhoto) v else KeyboardSettings.BG_DRUM
+            else -> if (hasPhoto) KeyboardSettings.BG_PHOTO else KeyboardSettings.BG_DRUM
+        }
+    }
+
+    fun setBgKind(kind: String) = putString(KEY_BG_KIND, kind)
 
     // ---------------------------------------------------------------- Thay thế văn bản
 
@@ -141,7 +164,7 @@ class KeyboardPrefs(context: Context) {
         for (k in listOf(
             KEY_THEME, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
             KEY_NUMBER_ROW, KEY_POPUP, KEY_SPACE_LABEL, KEY_LAYOUT_MODE,
-            KEY_FLOAT_X, KEY_FLOAT_BOTTOM, KEY_AUTO_THEME, KEY_SEARCH_BAR, KEY_IOS_ROW, KEY_SHOW_HINTS,
+            KEY_FLOAT_X, KEY_FLOAT_BOTTOM, KEY_AUTO_THEME, KEY_SEARCH_BAR, KEY_IOS_ROW, KEY_SHOW_HINTS, KEY_BG_KIND,
         )) remove(k)
         putLong(KEY_BG_STAMP, System.currentTimeMillis())
     }
@@ -184,6 +207,7 @@ class KeyboardPrefs(context: Context) {
         const val KEY_SMART_PUNCT = "smart_punct"
         const val KEY_SHORTCUTS = "text_shortcuts"
         const val KEY_SOUND_SILENT = "sound_when_silent"
+        const val KEY_BG_KIND = "bg_kind"
 
         const val DEF_THEME = "default"
         const val DEF_DIM = 40

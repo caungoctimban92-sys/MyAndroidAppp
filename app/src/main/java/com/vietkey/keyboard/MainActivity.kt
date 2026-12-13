@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = KeyboardPrefs(this)
         feedback = KeyFeedback(this)
-        GlassStyle.clarity = s.glassPercent / 100f
+        GlassStyle.clarity = 0.90f
         window.setBackgroundDrawable(ColorDrawable(0xFF3A0508.toInt()))
 
         // nền trống đồng: giải mã vừa màn hình để nhẹ bộ nhớ
@@ -623,7 +623,7 @@ class MainActivity : AppCompatActivity() {
         navRow(card, R.drawable.ic_palette, "Khôi phục giao diện mặc định", null) {
             s.bgImagePath?.let { File(it).delete() }
             prefs.resetAppearance()
-            GlassStyle.clarity = s.glassPercent / 100f
+            GlassStyle.clarity = 0.90f
             GlassStyle.invalidateTree(rootFrame)
             Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
         }
@@ -736,57 +736,57 @@ class MainActivity : AppCompatActivity() {
         val placeholder = View(this)
         body.addView(placeholder, lp(top = 4f, h = expandedH))
 
-        // Tự động sáng / tối
-        val autoCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GlassDrawable(this@MainActivity)
+        // Giao diện: Sáng · Tối · Tự động (như iPhone)
+        val card = section(body, "Giao diện")
+        val appearance = if (st.autoTheme) 2 else if (ThemePresets.byId(st.themeId) == ThemePresets.GLASS_DARK) 1 else 0
+        segmented(card, listOf("☀  Sáng", "☾  Tối", "◐  Tự động"), appearance) { i ->
+            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, i == 2)
+            if (i < 2) prefs.setTheme(if (i == 0) ThemePresets.DEFAULT.id else ThemePresets.GLASS_DARK.id)
+            refreshCurrent()
         }
-        body.addView(autoCard, lp(top = 16f))
-        switchRow(autoCard, R.drawable.ic_palette, "Tự động sáng / tối", "Theo chế độ sáng / tối của máy", st.autoTheme) {
-            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, it); refreshCurrent()
-        }
+        body.addView(label("Tự động: theo chế độ sáng / tối của máy", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(14f), dpi(6f), 0, 0)
+        })
 
-        // 5 theme + ô ảnh nền
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val cards = ThemePresets.ALL.map { theme ->
-            themeCard(theme.name, !st.autoTheme && theme.id == st.themeId, ThemePreviewView(this, theme), null) {
-                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
-                prefs.setTheme(theme.id)
-                refreshCurrent()
-            }
-        } + themeCard("Ảnh nền của bạn", false, photoTile(st), if (st.bgImagePath != null) ({
+        // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
+        body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 240), true).apply {
+            letterSpacing = 0.08f
+            setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
+            setPadding(dpi(14f), 0, 0, 0)
+        }, lp(top = 18f, bottom = 8f))
+        val kind = st.bgKind
+        val hasPhoto = st.bgImagePath != null
+        val baseTheme = if (st.autoTheme) ThemePresets.resolve(this, st.copy(bgKind = KeyboardSettings.BG_NONE))
+            else ThemePresets.byId(st.themeId)
+        val tiles = LinearLayout(this)
+        fun choose(k: String) { prefs.setBgKind(k); refreshCurrent() }
+        val tNone = bgTile("Không", kind == KeyboardSettings.BG_NONE, ThemePreviewView(this, baseTheme), null) {
+            choose(KeyboardSettings.BG_NONE)
+        }
+        val tDrum = bgTile("Trống đồng", kind == KeyboardSettings.BG_DRUM, drumTile(), null) {
+            choose(KeyboardSettings.BG_DRUM)
+        }
+        val tPhoto = bgTile("Ảnh của bạn", kind == KeyboardSettings.BG_PHOTO, photoTile(st), if (hasPhoto) ({
             st.bgImagePath?.let { File(it).delete() }
             prefs.setBackgroundImage(null)
+            if (kind == KeyboardSettings.BG_PHOTO) prefs.setBgKind(KeyboardSettings.BG_DRUM)
             refreshCurrent()
         }) else null) {
-            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            // chưa có ảnh, hoặc đang dùng ảnh rồi → chọn ảnh (mới); có ảnh mà chưa dùng → dùng ảnh đó
+            if (!hasPhoto || kind == KeyboardSettings.BG_PHOTO) {
+                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } else choose(KeyboardSettings.BG_PHOTO)
         }
-        cards.chunked(2).forEach { pair ->
-            val r = LinearLayout(this)
-            pair.forEachIndexed { i, v ->
-                r.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i == 0) marginEnd = dpi(7f) else marginStart = dpi(7f) })
-            }
-            grid.addView(r, lp(bottom = 14f))
+        listOf(tNone, tDrum, tPhoto).forEachIndexed { i, v ->
+            tiles.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
+            })
         }
-        body.addView(grid, lp(top = 16f))
-        body.addView(label("Ảnh nền đặt chồng lên theme đang chọn", 11.5f, GlassStyle.TEXT_DIM).apply {
-            setPadding(dpi(14f), 0, 0, 0)
-        })
-
-        // Tùy chỉnh kính & nền
-        val card = section(body, "Tùy chỉnh kính & nền")
-        sliderRow(card, "Độ trong suốt kính", 50, 100, 5, st.glassPercent, "%",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GLASS, it); updatePreview() }) {
-            GlassStyle.clarity = it / 100f
-            GlassStyle.invalidateTree(rootFrame)
-        }
-        card.addView(label("Áp dụng cho cả bàn phím và app", 11.5f, GlassStyle.TEXT_DIM).apply {
-            setPadding(dpi(18f), 0, 0, dpi(10f))
-        })
-        if (st.bgImagePath != null) {
-            sliderRow(card, "Độ tối ảnh nền", 0, 90, 5, st.dimPercent, "%",
-                onRelease = { prefs.putInt(KeyboardPrefs.KEY_DIM, it); updatePreview() }) {}
-        }
+        body.addView(tiles, lp())
+        body.addView(label(
+            if (kind == KeyboardSettings.BG_PHOTO) "Chạm lại ô ảnh để đổi ảnh khác · ✕ để gỡ ảnh"
+            else "Có hình nền: phím thành kính lỏng, bẻ cong nhẹ hình phía sau",
+            11.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(10f), dpi(14f), 0) })
         return withCollapsingPreview(p, placeholder, expandedH)
     }
 
@@ -817,7 +817,10 @@ class MainActivity : AppCompatActivity() {
         val st = s
         val theme = ThemePresets.resolve(this, st)
         val smallTitle = label("Chủ đề", 14f, bold = true).apply { alpha = 0f }
-        val caption = label(if (st.autoTheme) "Tự động · kính ${st.glassPercent}%" else "${theme.name} · kính ${st.glassPercent}%",
+        val bgName = when (st.bgKind) {
+            KeyboardSettings.BG_DRUM -> "Trống đồng"; KeyboardSettings.BG_PHOTO -> "Ảnh của bạn"; else -> "Không nền"
+        }
+        val caption = label((if (st.autoTheme) "Tự động" else ThemePresets.byId(st.themeId).name) + " · " + bgName,
             11.5f, GlassStyle.TEXT_DIM)
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(18f), dpi(12f), dpi(18f), 0) }
         val headTitle = label("XEM TRƯỚC", 10.5f, GlassStyle.CYAN, true).apply { letterSpacing = 0.08f }
@@ -873,40 +876,60 @@ class MainActivity : AppCompatActivity() {
         return Page(frame, p.scroll, p.body, p.sub, p.rebuild, preview)
     }
 
-    private fun themeCard(name: String, selected: Boolean, preview: View, onRemove: (() -> Unit)?, onClick: () -> Unit): View {
+    /** Ô chọn hình nền (3 cột): ảnh xem trước, tên, dấu ✓ ở góc ảnh khi đang chọn. */
+    private fun bgTile(name: String, selected: Boolean, preview: View, onRemove: (() -> Unit)?, onClick: () -> Unit): View {
         val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GlassDrawable(this@MainActivity, 22f,
-                if (selected) ColorUtils.setAlphaComponent(GlassStyle.CYAN, 30) else 0, if (selected) 1.3f else 1f)
-            setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(12f))
+            background = GlassDrawable(this@MainActivity, 20f,
+                if (selected) ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34) else 0, if (selected) 1.35f else 1f)
+            setPadding(dpi(7f), dpi(7f), dpi(7f), dpi(10f))
             setOnClickListener { onClick() }
         }
         val holder = FrameLayout(this)
         holder.addView(preview, FrameLayout.LayoutParams(-1, -2))
-        if (onRemove != null) {
-            // nút ✕ bỏ ảnh nền
-            holder.addView(ImageView(this).apply {
-                setImageResource(R.drawable.ic_close)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                background = LayerDrawable(arrayOf(
-                    GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(120, 0, 0, 0)) },
-                    GlassDrawable(this@MainActivity, 13f, 0, 1.3f),
-                ))
-                setPadding(dpi(5f), dpi(5f), dpi(5f), dpi(5f))
-                setOnClickListener { onRemove() }
-            }, FrameLayout.LayoutParams(dpi(26f), dpi(26f), Gravity.TOP or Gravity.END).apply { setMargins(0, dpi(6f), dpi(6f), 0) })
-        }
-        c.addView(holder, lp())
-        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(4f), dpi(10f), dpi(2f), 0) }
-        r.addView(label(name, 14.5f, bold = selected), LinearLayout.LayoutParams(0, -2, 1f))
-        if (selected) r.addView(ImageView(this).apply {
+        if (selected) holder.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_done)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.BLACK)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.CYAN) }
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(60, 6, 8))
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.CYAN); setStroke(dpi(1.5f), Color.rgb(60, 6, 8)) }
             setPadding(dpi(3f), dpi(3f), dpi(3f), dpi(3f))
-        }, LinearLayout.LayoutParams(dpi(20f), dpi(20f)))
-        c.addView(r)
+        }, FrameLayout.LayoutParams(dpi(22f), dpi(22f), Gravity.TOP or Gravity.END).apply { setMargins(0, dpi(5f), dpi(5f), 0) })
+        if (onRemove != null) holder.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_close)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            background = LayerDrawable(arrayOf(
+                GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(140, 0, 0, 0)) },
+                GlassDrawable(this@MainActivity, 12f, 0, 1.3f),
+            ))
+            setPadding(dpi(5f), dpi(5f), dpi(5f), dpi(5f))
+            contentDescription = "Gỡ ảnh"
+            setOnClickListener { onRemove() }
+        }, FrameLayout.LayoutParams(dpi(24f), dpi(24f), Gravity.TOP or Gravity.START).apply { setMargins(dpi(5f), dpi(5f), 0, 0) })
+        c.addView(holder, lp())
+        c.addView(label(name, 13f, if (selected) GlassStyle.TEXT else GlassStyle.TEXT_DIM, selected).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dpi(3f), dpi(8f), 0, 0)
+        })
         return c
+    }
+
+    /** Ảnh trống đồng thu nhỏ cho ô "Trống đồng". */
+    private fun drumTile(): View = object : FrameLayout(this) {
+        override fun onMeasure(w: Int, h: Int) {
+            val width = MeasureSpec.getSize(w)
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec((width * 0.62f).toInt(), MeasureSpec.EXACTLY))
+        }
+    }.apply {
+        addView(ImageView(this@MainActivity).apply {
+            setImageBitmap(runCatching {
+                BitmapFactory.decodeResource(resources, R.drawable.app_bg, BitmapFactory.Options().apply { inSampleSize = 2 })
+            }.getOrNull())
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12f))
+            }
+        }, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun photoTile(st: KeyboardSettings): View {
@@ -1313,7 +1336,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (path == null) Toast.makeText(this, "Không đọc được ảnh này", Toast.LENGTH_SHORT).show()
-                else { prefs.setBackgroundImage(path); if (currentTab == 0 && stack.size == 1) refreshCurrent() }
+                else { prefs.setBackgroundImage(path); prefs.setBgKind(KeyboardSettings.BG_PHOTO); if (currentTab == 0 && stack.size == 1) refreshCurrent() }
             }
         }.start()
     }

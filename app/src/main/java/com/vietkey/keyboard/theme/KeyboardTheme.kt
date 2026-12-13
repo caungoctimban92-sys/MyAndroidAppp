@@ -55,7 +55,7 @@ object ThemePresets {
     /** Mặc định – giống bàn phím iOS 26 bản sáng: phím trắng đặc trên tấm kính xám nhạt. */
     val DEFAULT = KeyboardTheme(
         id = "default",
-        name = "Mặc định",
+        name = "Sáng",
         backgroundTop = Color.parseColor("#DCDDE2"),
         backgroundBottom = Color.parseColor("#D2D4D9"),
         keyColor = Color.parseColor("#FFFFFF"),
@@ -83,7 +83,7 @@ object ThemePresets {
     /** Glass Tối – iOS 26 bản tối: phím kính trong suốt, viền kính lỏng cong 3D. */
     val GLASS_DARK = KeyboardTheme(
         id = "glass_dark",
-        name = "Glass Tối",
+        name = "Tối",
         backgroundTop = Color.parseColor("#23252C"),
         backgroundBottom = Color.parseColor("#1A1C21"),
         keyColor = Color.parseColor("#40FFFFFF"),
@@ -186,15 +186,47 @@ object ThemePresets {
         pillColor = Color.parseColor("#CCFFFFFF"),
     )
 
-    val ALL = listOf(DEFAULT, GLASS_DARK, NEON, OBSIDIAN, LIGHT)
+    /** Chỉ còn 2 giao diện như iPhone: Sáng & Tối (+ Tự động theo máy). */
+    val ALL = listOf(DEFAULT, GLASS_DARK)
 
-    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: DEFAULT
-
-    /** Theme thực dùng: nếu bật "Tự động sáng/tối" thì theo chế độ tối của máy. */
-    fun resolve(context: Context, settings: KeyboardSettings): KeyboardTheme {
-        if (!settings.autoTheme) return byId(settings.themeId)
-        val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        return if (night) GLASS_DARK else DEFAULT
+    /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
+    fun byId(id: String?): KeyboardTheme = when (id) {
+        GLASS_DARK.id, NEON.id, OBSIDIAN.id -> GLASS_DARK
+        else -> DEFAULT
     }
+
+    /**
+     * Theme thực dùng: Sáng / Tối / Tự động (theo chế độ tối của máy).
+     * Có hình nền (Trống đồng / Ảnh của bạn) → phím kính trong suốt, chữ trắng; mặt kính khúc xạ
+     * do KeyboardRootView vẽ (GlassRefraction).
+     */
+    fun resolve(context: Context, settings: KeyboardSettings): KeyboardTheme {
+        val base = if (!settings.autoTheme) byId(settings.themeId) else {
+            val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            if (night) GLASS_DARK else DEFAULT
+        }
+        return if (settings.bgKind == KeyboardSettings.BG_NONE) base else imageGlass(base)
+    }
+
+    /** Biến thể "kính trên hình nền": thân phím trong suốt (mặt kính vẽ riêng), chữ & biểu tượng trắng. */
+    fun imageGlass(base: KeyboardTheme): KeyboardTheme = base.copy(
+        id = base.id + "_img",
+        keyColor = Color.TRANSPARENT,
+        specialKeyColor = Color.TRANSPARENT,
+        accentKeyColor = Color.TRANSPARENT,
+        pressedKeyColor = Color.argb(90, 255, 255, 255),
+        textColor = Color.WHITE,
+        specialTextColor = Color.WHITE,
+        accentTextColor = Color.WHITE,
+        hintColor = Color.argb(190, 255, 255, 255),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glassHighlight = false,
+        keyShadowColor = null,
+        toolbarColor = Color.WHITE,
+        isDark = true,
+        iosPanel = true,
+        pillColor = Color.argb(51, 255, 255, 255),
+    )
 }
