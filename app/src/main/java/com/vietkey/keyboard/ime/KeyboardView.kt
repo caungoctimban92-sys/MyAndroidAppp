@@ -232,9 +232,11 @@ class KeyboardView @JvmOverloads constructor(
         this.settings = settings
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val orientationScale = if (landscape) 0.72f else 1f
-        rowHeight = dp(BASE_ROW_HEIGHT_DP) * settings.heightPercent / 100f * orientationScale
         keyGap = dp(settings.keyGapDp.toFloat())
-        keyGapY = dp(10f) * orientationScale
+        keyGapY = dp(11f) * orientationScale
+        this.landscape = landscape
+        // ước lượng theo bề ngang màn hình (trừ lề tấm kính); onMeasure tính lại theo bề ngang thật
+        rowHeight = fitRowHeight(resources.displayMetrics.widthPixels - dp(12f))
         cornerRadius = dp(settings.cornerRadiusDp.toFloat())
         // Độ trong suốt kính 50–100% → mặt phím trong hơn (hệ số 1.0 → 0.5)
         glassClarity = settings.glassPercent / 100f
@@ -255,8 +257,23 @@ class KeyboardView @JvmOverloads constructor(
 
     // ================================================================= layout
 
+    private var landscape = false
+
+    /**
+     * Chiều cao hàng theo tỷ lệ phím iPhone: mặt phím cao ≈ 1,32 × bề ngang phím
+     * (trước đây cố định 56dp → phím hẹp mà cao ≈ 1,8 lần, trông dài).
+     */
+    private fun fitRowHeight(widthPx: Float): Float {
+        if (landscape) return dp(BASE_ROW_HEIGHT_DP) * 0.72f
+        val units = keyboard?.maxRowWeight?.takeIf { it > 0f } ?: 10f
+        val keyW = (widthPx - padSide * 2) / units - keyGap
+        val keyH = (keyW * KEY_ASPECT).coerceIn(dp(34f), dp(50f))
+        return keyH + keyGapY
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
+        if (width > 0) rowHeight = fitRowHeight(width.toFloat())
         val rows = keyboard?.rows?.size ?: 4
         val height = (rows * rowHeight + padTop + padBottom).toInt()
         setMeasuredDimension(width, height)
@@ -770,6 +787,8 @@ class KeyboardView @JvmOverloads constructor(
 
     companion object {
         const val BASE_ROW_HEIGHT_DP = 56f
+        /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
+        private const val KEY_ASPECT = 1.32f
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L
