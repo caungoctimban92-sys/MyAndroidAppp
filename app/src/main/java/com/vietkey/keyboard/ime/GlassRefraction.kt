@@ -30,8 +30,10 @@ object GlassRefraction {
         val rim: Float,
         /** Tách màu: R dời ×(1+c), B dời ×(1−c). */
         val chroma: Float = 0.12f,
-        /** Phủ trắng mặt kính 0..1. */
+        /** Độ phủ màu mặt kính 0..1. */
         val tint: Float = 0.16f,
+        /** Màu phủ mặt kính: true = trắng (giao diện Sáng), false = đen (giao diện Tối). */
+        val tintWhite: Boolean = true,
         /** Độ sáng viền trên 0..1. */
         val rimLight: Float = 0.9f,
         /** Độ sẫm viền dưới 0..1. */
@@ -105,8 +107,9 @@ object GlassRefraction {
                 var cr = ((sr shr 16) and 0xFF) / 255f
                 var cg = ((sg shr 8) and 0xFF) / 255f
                 var cb = (sb and 0xFF) / 255f
-                // phủ trắng mỏng (kính mờ)
-                cr += (1f - cr) * p.tint; cg += (1f - cg) * p.tint; cb += (1f - cb) * p.tint
+                // phủ màu mỏng (kính mờ): trắng cho Sáng, đen cho Tối
+                if (p.tintWhite) { cr += (1f - cr) * p.tint; cg += (1f - cg) * p.tint; cb += (1f - cb) * p.tint }
+                else { cr *= 1f - p.tint; cg *= 1f - p.tint; cb *= 1f - p.tint }
                 // viền 2,5D: Fresnel sáng ở mép trên, sẫm ở mép dưới
                 val rf = (1f - d / p.rim).coerceIn(0f, 1f)
                 if (rf > 0f) {
@@ -142,6 +145,25 @@ object GlassRefraction {
         }
         return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
+
+    /** Độ sáng trung bình 0..1 của ảnh ARGB (lấy mẫu thưa). */
+    fun meanLuminance(px: IntArray, step: Int = 7): Float {
+        var sum = 0.0; var n = 0
+        var i = 0
+        while (i < px.size) {
+            val c = px[i]
+            sum += 0.2126 * ((c shr 16) and 0xFF) + 0.7152 * ((c shr 8) and 0xFF) + 0.0722 * (c and 0xFF)
+            n++; i += step
+        }
+        return if (n == 0) 0f else (sum / n / 255.0).toFloat()
+    }
+
+    /**
+     * Mức làm tối để chữ trắng trên phím luôn đọc được: kéo độ sáng trung bình về [target].
+     * Ảnh tối sẵn → chỉ làm tối tối thiểu [minDim].
+     */
+    fun dimFor(mean: Float, target: Float, minDim: Float): Float =
+        if (mean <= 0f) minDim else (1f - target / mean).coerceIn(minDim, 0.75f)
 
     /** Làm nhòe hộp tách 2 chiều, [passes] lần (3 lần ≈ Gauss). Dùng cho ảnh đã thu nhỏ. */
     fun boxBlur(src: IntArray, w: Int, h: Int, radius: Int, passes: Int = 3): IntArray {

@@ -457,9 +457,14 @@ class KeyboardRootView @JvmOverloads constructor(
         srcRect.set(sx, sy, sx + srcW, sy + srcH)
         dstRect.set(0f, 0f, w.toFloat(), h.toFloat())
         c.drawBitmap(src, srcRect, dstRect, bitmapPaint)
-        // tối ảnh vừa đủ để chữ trắng dễ đọc (cố định: trống đồng 10%, ảnh riêng 28%; giao diện Tối +12%)
-        val dim = (if (settings?.bgKind == KeyboardSettings.BG_PHOTO) 0.28f else 0.10f) +
-            (if (theme.id.startsWith(ThemePresets.GLASS_DARK.id)) 0.12f else 0f)
+        // Tự đo độ sáng ảnh rồi làm tối vừa đủ để chữ trắng trên phím luôn rõ
+        // (ảnh phong cảnh sáng → tối nhiều; trống đồng vốn tối → gần như giữ nguyên). Tối: sâu hơn.
+        val dark = theme.id.startsWith(ThemePresets.GLASS_DARK.id)
+        val probe = Bitmap.createScaledBitmap(out, 48, 48, true)
+        val probePx = IntArray(48 * 48).also { probe.getPixels(it, 0, 48, 0, 0, 48, 48) }
+        if (probe !== out) probe.recycle()
+        val mean = GlassRefraction.meanLuminance(probePx, 1)
+        val dim = GlassRefraction.dimFor(mean, if (dark) 0.22f else 0.34f, if (dark) 0.22f else 0.08f)
         c.drawColor(ColorUtils.setAlphaComponent(Color.BLACK, (255 * dim).toInt()))
         // mặt tấm kính: nhòe nhẹ (kính mờ) ; nguồn khúc xạ cho phím: nhòe mạnh hơn
         val frosted = blurredCopy(out, 2, 2)
@@ -513,7 +518,8 @@ class KeyboardRootView @JvmOverloads constructor(
         val d = resources.displayMetrics.density
         val params = GlassRefraction.Params(
             radius = keyboardView.keyCornerRadius, edge = 7f * d, magnitude = 9.5f * d, rim = 2.4f * d,
-            tint = if (theme.id.startsWith(ThemePresets.GLASS_DARK.id)) 0.07f else 0.16f,
+            tint = if (theme.id.startsWith(ThemePresets.GLASS_DARK.id)) 0.30f else 0.16f,
+            tintWhite = !theme.id.startsWith(ThemePresets.GLASS_DARK.id),
             rimLight = 0.95f, shadow = 3.5f * d,
         )
         BG_EXECUTOR.execute {
