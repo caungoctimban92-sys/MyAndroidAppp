@@ -116,7 +116,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private var hasSuggestions = false
     /** Kiểu iPhone: hàng gợi ý nằm BÊN TRONG tấm bàn phím (chế độ thường). */
     private val suggestInPanel: Boolean
-        get() = mode == LayoutMode.NORMAL && !previewMode && settings?.suggestions == true
+        get() = !previewMode && settings?.suggestions == true
     private val suggestRowH get() = dp(42f).toInt()
     /** Mép trên tấm bàn phím (gồm cả hàng gợi ý bên trong). */
     private var panelTop = 0
@@ -256,7 +256,8 @@ class KeyboardRootView @JvmOverloads constructor(
             measureChildWithMargins(floatBar, widthMeasureSpec, 0, unspecified, 0)
             clLp.topMargin = 0
             measureChildWithMargins(content, widthMeasureSpec, 0, unspecified, 0)
-            val rowBlock = if (rowVisible) searchHeight + searchGap else 0
+            // hàng gợi ý nằm TRONG tấm bàn phím, ngay dưới thanh kéo (như chế độ thường)
+            val rowBlock = if (suggestInPanel) suggestRowH else 0
             val block = floatBarHeight + content.measuredHeight + rowBlock
             if (previewMode) {
                 fbLp.topMargin = keyboardTop
@@ -272,12 +273,14 @@ class KeyboardRootView @JvmOverloads constructor(
                 val maxBottom = (height - paddingTop - paddingBottom - block - dp(8f).toInt()).coerceAtLeast(0)
                 val bottomPx = dp(floatBottomDp).toInt().coerceIn(0, maxBottom)
                 clLp.topMargin = height - paddingBottom - bottomPx - content.measuredHeight
-                fbLp.topMargin = clLp.topMargin - floatBarHeight
-                if (rowVisible) {
+                fbLp.topMargin = clLp.topMargin - rowBlock - floatBarHeight
+                if (suggestInPanel) {
                     val tLp = suggestRow.layoutParams as LayoutParams
-                    tLp.width = fw
-                    tLp.leftMargin = clLp.leftMargin
-                    tLp.topMargin = fbLp.topMargin - searchHeight - searchGap
+                    tLp.width = fw - dp(16f).toInt()
+                    tLp.height = suggestRowH - dp(4f).toInt()
+                    tLp.leftMargin = clLp.leftMargin + dp(8f).toInt()
+                    tLp.rightMargin = 0
+                    tLp.topMargin = clLp.topMargin - rowBlock + dp(2f).toInt()
                     measureChildWithMargins(suggestRow, widthMeasureSpec, 0, unspecified, 0)
                 }
             }
@@ -332,7 +335,7 @@ class KeyboardRootView @JvmOverloads constructor(
             outInsets.visibleTopInsets = bottom
             outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION
             outInsets.touchableRegion.set(
-                loc[0] + content.left, loc[1] + (if (rowVisible) suggestRow.top else floatBar.top),
+                loc[0] + content.left, loc[1] + floatBar.top,
                 loc[0] + content.right, loc[1] + content.bottom
             )
         } else {
@@ -357,7 +360,7 @@ class KeyboardRootView @JvmOverloads constructor(
                 MotionEvent.ACTION_MOVE -> {
                     val innerW = width - paddingLeft - paddingRight
                     val maxX = innerW * (1f - FLOAT_WIDTH) / 2f / density
-                    val block = floatBarHeight + content.height + (if (rowVisible) searchHeight + searchGap else 0)
+                    val block = floatBarHeight + content.height + (if (suggestInPanel) suggestRowH else 0)
                     val maxBottom = (height - paddingTop - paddingBottom - block - dp(8f)).coerceAtLeast(0f) / density
                     floatXDp = (floatXDp + (e.rawX - lastRawX) / density).coerceIn(-maxX, maxX)
                     floatBottomDp = (floatBottomDp - (e.rawY - lastRawY) / density).coerceIn(0f, maxBottom)
@@ -388,10 +391,10 @@ class KeyboardRootView @JvmOverloads constructor(
         // Vùng trong suốt phía trên cho bong bóng của hàng phím đầu (thanh tìm kiếm cũng tính là chỗ trống)
         val toolbarH = dp(44f)
         var needed = keyboardView.currentRowHeight * 1.25f - toolbarH - dp(4f) - dp(6f) + dp(4f)
-        if (settings.layoutMode == LayoutMode.NORMAL && !previewMode) {
+        if (!previewMode) {
             if (searchVisible) needed -= searchHeight + searchGap
             if (suggestInPanel) needed -= suggestRowH
-        } else if (rowVisible) needed -= searchHeight + searchGap
+        }
         keyboardTop = if (settings.keyPopup) max(0f, needed).toInt() else 0
 
         floatBar.visibility = if (settings.layoutMode == LayoutMode.FLOATING) View.VISIBLE else View.GONE
@@ -566,10 +569,8 @@ class KeyboardRootView @JvmOverloads constructor(
         // nút cài đặt: viên tròn nhỏ cùng kiểu viên gợi ý
         btnSettings.background = pill(theme.pillColor, 20f)
         floatGrip.background = pill(ColorUtils.setAlphaComponent(theme.toolbarColor, 200), 3f)
-        floatBar.background = GradientDrawable().apply {
-            cornerRadii = floatArrayOf(dp(16f), dp(16f), dp(16f), dp(16f), 0f, 0f, 0f, 0f)
-            setColor(ColorUtils.setAlphaComponent(theme.backgroundTop, 230))
-        }
+        // thanh kéo nằm trên cùng tấm kính → không cần nền riêng (trước đây tạo thành một dải tách biệt)
+        floatBar.background = null
         btnSearchClose.background = LayerDrawable(arrayOf(
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(searchTint) },
             GlassDrawable(context.applicationContext, 23f, 0, 1.2f),
@@ -709,7 +710,7 @@ class KeyboardRootView @JvmOverloads constructor(
 
     /** Đang gõ → hiện gợi ý; không gõ → hiện thanh tìm kiếm (nếu bật). Chuyển mờ dần 150ms. */
     private fun updateRowVisibility(animate: Boolean) {
-        if (mode == LayoutMode.NORMAL && !previewMode) {
+        if (!previewMode) {
             // cố định như iPhone: thanh tìm kiếm phía trên, hàng gợi ý luôn giữ chỗ trong tấm phím
             searchBar.alpha = 1f; suggestRow.alpha = 1f
             searchBar.visibility = if (searchVisible) View.VISIBLE else View.GONE
@@ -838,7 +839,7 @@ class KeyboardRootView @JvmOverloads constructor(
      * Tấm nền khi không có hình nền: mờ đục như iPhone (≈93%) → nội dung app phía sau không lộ qua
      * khe phím, chữ luôn rõ. (Android không cho bàn phím làm nhòe màn hình phía sau.)
      */
-    private fun panelAlpha(): Int = 238
+    private fun panelAlpha(): Int = 252
 
 
 
