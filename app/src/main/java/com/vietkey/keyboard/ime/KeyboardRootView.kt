@@ -182,38 +182,51 @@ class KeyboardRootView @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val innerW = (width - paddingLeft - paddingRight).coerceAtLeast(0)
-        val s = settings
         val clLp = content.layoutParams as LayoutParams
         val kbLp = keyboardView.layoutParams as LayoutParams
+        val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        kbLp.width = ViewGroup.LayoutParams.MATCH_PARENT
+        kbLp.gravity = Gravity.TOP or Gravity.START
 
-        when (mode) {
-            LayoutMode.NORMAL -> {
-                clLp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                clLp.leftMargin = 0
-                clLp.topMargin = keyboardTop
-                kbLp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                kbLp.gravity = Gravity.TOP or Gravity.START
-            }
-            LayoutMode.FLOATING -> {
-                val fw = (innerW * 0.9f).toInt()
-                val center = (innerW - fw) / 2
-                val offset = dp(floatXDp).toInt().coerceIn(-center, center)
-                clLp.width = fw
-                clLp.leftMargin = center + offset
-                clLp.topMargin = keyboardTop + floatBarHeight
-                kbLp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                kbLp.gravity = Gravity.TOP or Gravity.START
-                val fbLp = floatBar.layoutParams as LayoutParams
-                fbLp.width = fw
-                fbLp.leftMargin = clLp.leftMargin
+        val height: Int
+        if (mode == LayoutMode.FLOATING) {
+            val fw = (innerW * FLOAT_WIDTH).toInt()
+            val center = (innerW - fw) / 2
+            val offset = dp(floatXDp).toInt().coerceIn(-center, center)
+            clLp.width = fw
+            clLp.leftMargin = center + offset
+            val fbLp = floatBar.layoutParams as LayoutParams
+            fbLp.width = fw
+            fbLp.leftMargin = clLp.leftMargin
+            measureChildWithMargins(floatBar, widthMeasureSpec, 0, unspecified, 0)
+            clLp.topMargin = 0
+            measureChildWithMargins(content, widthMeasureSpec, 0, unspecified, 0)
+            val block = floatBarHeight + content.measuredHeight
+            if (previewMode) {
+                // xem trước trong app: gọn, không chiếm cả màn hình
                 fbLp.topMargin = keyboardTop
-                measureChildWithMargins(floatBar, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
+                clLp.topMargin = keyboardTop + floatBarHeight
+                height = keyboardTop + block + dp(8f).toInt() + paddingTop + paddingBottom
+            } else {
+                // Cửa sổ phủ cả màn hình (trong suốt); bàn phím là tấm nhỏ đặt theo khoảng cách tới đáy.
+                // Kéo chỉ dời tấm này → không đổi cỡ cửa sổ → kéo được mọi hướng, mượt.
+                val avail = when (MeasureSpec.getMode(heightMeasureSpec)) {
+                    MeasureSpec.UNSPECIFIED -> resources.displayMetrics.heightPixels
+                    else -> MeasureSpec.getSize(heightMeasureSpec)
+                }
+                height = avail
+                val maxBottom = (height - paddingTop - paddingBottom - block - dp(8f).toInt()).coerceAtLeast(0)
+                val bottomPx = dp(floatBottomDp).toInt().coerceIn(0, maxBottom)
+                clLp.topMargin = height - paddingBottom - bottomPx - content.measuredHeight
+                fbLp.topMargin = clLp.topMargin - floatBarHeight
             }
+        } else {
+            clLp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            clLp.leftMargin = 0
+            clLp.topMargin = keyboardTop
+            measureChildWithMargins(content, widthMeasureSpec, 0, unspecified, 0)
+            height = content.measuredHeight + clLp.topMargin + paddingTop + paddingBottom
         }
-        measureChildWithMargins(content, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
-        var height = content.measuredHeight + clLp.topMargin + paddingTop + paddingBottom
-        if (mode == LayoutMode.FLOATING && !previewMode) height += dp(floatBottomDp).toInt()
-        if (mode == LayoutMode.FLOATING && previewMode) height += dp(8f).toInt()
         overlay.measure(
             MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec((height - paddingTop - paddingBottom).coerceAtLeast(0), MeasureSpec.EXACTLY)
@@ -247,24 +260,23 @@ class KeyboardRootView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupFloatDrag() {
-        var startRawX = 0f
-        var startRawY = 0f
-        var startX = 0f
-        var startBottom = 0f
+        var lastRawX = 0f
+        var lastRawY = 0f
         floatBar.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    startRawX = e.rawX; startRawY = e.rawY
-                    startX = floatXDp; startBottom = floatBottomDp
+                    lastRawX = e.rawX; lastRawY = e.rawY
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val innerW = width - paddingLeft - paddingRight
-                    val maxX = (innerW - innerW * 0.9f) / 2f / density
-                    val maxBottom = resources.displayMetrics.heightPixels * 0.55f / density
-                    floatXDp = (startX + (e.rawX - startRawX) / density).coerceIn(-maxX, maxX)
-                    floatBottomDp = (startBottom - (e.rawY - startRawY) / density).coerceIn(0f, maxBottom)
-                    requestLayout()
+                    val maxX = innerW * (1f - FLOAT_WIDTH) / 2f / density
+                    val block = floatBarHeight + content.height
+                    val maxBottom = (height - paddingTop - paddingBottom - block - dp(8f)).coerceAtLeast(0f) / density
+                    floatXDp = (floatXDp + (e.rawX - lastRawX) / density).coerceIn(-maxX, maxX)
+                    floatBottomDp = (floatBottomDp - (e.rawY - lastRawY) / density).coerceIn(0f, maxBottom)
+                    lastRawX = e.rawX; lastRawY = e.rawY
+                    requestLayout()   // chỉ đặt lại vị trí, cửa sổ không đổi cỡ
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -541,6 +553,8 @@ class KeyboardRootView @JvmOverloads constructor(
 
     companion object {
         private const val MAX_SUGGESTIONS = 5
+        /** Bàn phím thả nổi rộng 84% màn hình → còn chỗ để kéo sang hai bên. */
+        private const val FLOAT_WIDTH = 0.84f
 
         /** Một luồng nền dùng chung để giải mã ảnh, không tạo thread mới mỗi lần. */
         private val BG_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r ->
