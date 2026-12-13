@@ -143,6 +143,7 @@ class VietKeyIME : InputMethodService(),
         feedback.soundEnabled = settings.sound
         feedback.hapticStrength = settings.hapticStrength
         feedback.soundVolume = settings.soundVolume / 100f
+        feedback.soundWhenSilent = settings.soundWhenSilent
         feedback.warmUp()
         GlassStyle.clarity = settings.glassPercent / 100f
         val r = root ?: return

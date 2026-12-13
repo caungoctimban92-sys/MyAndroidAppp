@@ -1161,9 +1161,10 @@ class MainActivity : AppCompatActivity() {
         val st = s
         feedback.hapticStrength = st.hapticStrength
         feedback.soundVolume = st.soundVolume / 100f
+        feedback.soundWhenSilent = st.soundWhenSilent
 
         val vib = section(p.body, "Rung")
-        switchRow(vib, null, "Rung khi nhấn phím", "Vẫn rung kể cả khi tắt rung chạm của máy", st.haptic) {
+        switchRow(vib, null, "Rung khi nhấn phím", "Rung cả khi máy tắt \"Rung khi chạm\"", st.haptic) {
             prefs.putBool(KeyboardPrefs.KEY_HAPTIC, it)
             if (it) feedback.preview(haptic = true, sound = false)
         }
@@ -1185,8 +1186,12 @@ class MainActivity : AppCompatActivity() {
                 feedback.soundVolume = it / 100f
                 feedback.preview(haptic = false, sound = true)
             }) {}
-        snd.addView(label("Máy để im lặng hoặc rung thì không phát tiếng (giống iPhone).", 11.5f, GlassStyle.TEXT_DIM).apply {
-            setPadding(dpi(18f), 0, dpi(18f), dpi(12f))
+        switchRow(snd, null, "Phát cả khi máy để rung", "Tắt để giống iPhone: máy im lặng / rung thì không có tiếng", st.soundWhenSilent) {
+            prefs.putBool(KeyboardPrefs.KEY_SOUND_SILENT, it)
+            feedback.soundWhenSilent = it
+        }
+        snd.addView(label("Tiếng gõ theo âm lượng Media của máy. Không nghe thấy thì tăng âm lượng Media.", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(18f), dpi(4f), dpi(18f), dpi(12f))
         })
         return p
     }
@@ -1270,6 +1275,7 @@ class MainActivity : AppCompatActivity() {
         feedback.soundEnabled = st.sound
         feedback.hapticStrength = st.hapticStrength
         feedback.soundVolume = st.soundVolume / 100f
+        feedback.soundWhenSilent = st.soundWhenSilent
         preview.applySettings(ThemePresets.resolve(this, st), st)
         preview.setTelexState(st.telex)
         preview.setSuggestions(listOf("Tiếng", "Việt", "tiếp"))

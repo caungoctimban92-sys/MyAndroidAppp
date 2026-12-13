@@ -42,6 +42,8 @@ class KeyFeedback(context: Context) {
         set(value) { field = value.coerceIn(0, 2); effectCache = null }
     /** Âm lượng tiếng gõ 0..1. */
     @Volatile var soundVolume = 0.6f
+    /** Vẫn phát tiếng gõ khi máy để rung / im lặng. */
+    @Volatile var soundWhenSilent = true
 
     private val canVibrate: Boolean = vibrator?.hasVibrator() == true
     private val hasAmplitude: Boolean = vibrator?.hasAmplitudeControl() == true
@@ -62,10 +64,25 @@ class KeyFeedback(context: Context) {
         return e
     }
 
+    /*
+     * Rung & tiếng gõ đi theo kênh MEDIA:
+     *  - Rung kiểu "chạm" (USAGE_TOUCH / SONIFICATION) bị hệ thống chặn khi người dùng tắt
+     *    "Rung khi chạm" (mặc định tắt trên nhiều máy Oppo/Realme/Xiaomi, Android 13+).
+     *  - Tiếng ở luồng SYSTEM bị tắt khi máy để rung và thường có âm lượng rất nhỏ.
+     */
     private val vibAttrs: AudioAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
+
+    private val soundAttrs: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    private val vibAttrs33: Any? = if (Build.VERSION.SDK_INT >= 33)
+        android.os.VibrationAttributes.Builder().setUsage(android.os.VibrationAttributes.USAGE_MEDIA).build()
+    else null
 
     // ---------------------------------------------------------------- âm thanh
     private var soundPool: SoundPool? = null
@@ -78,7 +95,7 @@ class KeyFeedback(context: Context) {
         if (soundPool != null) return
         val pool = SoundPool.Builder()
             .setMaxStreams(4)
-            .setAudioAttributes(vibAttrs)
+            .setAudioAttributes(soundAttrs)
             .build()
         pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(loaded) { loaded += id } }
         sClick = pool.load(appContext, R.raw.key_click, 1)
@@ -130,14 +147,22 @@ class KeyFeedback(context: Context) {
     private fun vibrateNow() {
         val v = vibrator ?: return
         runCatching {
+            if (Build.VERSION.SDK_INT >= 33 && vibAttrs33 != null) {
+                v.vibrate(effect(), vibAttrs33 as android.os.VibrationAttributes)
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(effect(), vibAttrs)
+            }
+        }.onFailure {
+            // máy lạ không nhận thuộc tính → rung kiểu đơn giản nhất
             @Suppress("DEPRECATION")
-            v.vibrate(effect(), vibAttrs)
+            runCatching { v.vibrate(effect()) }
         }
     }
 
     private fun playNow(type: KeyType) {
-        // im lặng / rung → không phát tiếng (giống iOS)
-        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        // máy để im lặng / rung: chỉ phát nếu người dùng cho phép
+        if (!soundWhenSilent && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         ensureSounds()
         val pool = soundPool ?: return
         val id = when (type) {
