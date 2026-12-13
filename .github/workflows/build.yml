@@ -53,7 +53,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: VietKey-apk
+          name: Vie-KeyBoard-apk
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
@@ -63,15 +63,15 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/VietKey-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist/VietKey-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Vie-KeyBoard-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Vie-KeyBoard-release.apk
 
       - name: Publish to GitHub Releases
         if: github.event_name != 'pull_request' && env.HAS_KEY == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
-          name: VietKey v${{ env.APP_VERSION }}
+          name: Vie-KeyBoard v${{ env.APP_VERSION }}
           body: |
             Phiên bản ${{ env.APP_VERSION }} – cài đè lên bản cũ để cập nhật.
             Commit: ${{ github.event.head_commit.message }}
@@ -84,7 +84,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: test-build
-          name: VietKey bản thử ${{ env.APP_VERSION }} (chưa có khóa ký cố định)
+          name: Vie-KeyBoard bản thử ${{ env.APP_VERSION }} (chưa có khóa ký cố định)
           body: |
             Bản thử ${{ env.APP_VERSION }} – ký bằng khóa debug tạm thời, cần gỡ bản cũ trước khi cài.
             Thêm secret VIETKEY_KEY_PASSWORD để có bản phát hành chính thức cập nhật đè được.

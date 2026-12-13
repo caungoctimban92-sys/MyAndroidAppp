@@ -24,7 +24,7 @@ object UpdateChecker {
 
     private const val LATEST_URL =
         "https://api.github.com/repos/caungoctimban92-sys/MyAndroidAppp/releases/latest"
-    private const val PREFERRED_ASSET = "VietKey-release.apk"
+    private const val PREFERRED_ASSET = "Vie-KeyBoard-release.apk"
 
     data class Release(
         val versionName: String,
@@ -70,7 +70,7 @@ object UpdateChecker {
     fun download(context: Context, release: Release, progress: (Long, Long) -> Unit): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val out = File(dir, "VietKey-${release.versionName}.apk")
+        val out = File(dir, "Vie-KeyBoard-${release.versionName}.apk")
         var url = URL(release.apkUrl)
         var conn: HttpURLConnection
         // GitHub chuyển hướng sang máy chủ lưu file

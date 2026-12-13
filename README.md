@@ -1,4 +1,4 @@
-# VietKey – Bàn phím tiếng Việt cho Android (Giai đoạn 1–3)
+# Vie-KeyBoard – Bàn phím tiếng Việt cho Android
 
 Bàn phím Telex viết bằng Kotlin (View tự vẽ bằng Canvas), target SDK 36, minSdk 26.
 

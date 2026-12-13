@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VietKey</string>
-    <string name="ime_name">VietKey – Tiếng Việt</string>
+    <string name="app_name">Vie-KeyBoard</string>
+    <string name="ime_name">Vie-KeyBoard</string>
     <string name="subtype_vi">Tiếng Việt (Telex)</string>
 
     <!-- MainActivity -->
     <string name="main_subtitle">Bàn phím tiếng Việt Telex, giao diện tùy biến cao. Hoàn tất 2 bước dưới đây để bắt đầu.</string>
     <string name="step1_title">Bước 1 · Bật bàn phím</string>
-    <string name="step1_desc">Mở cài đặt hệ thống và bật “VietKey – Tiếng Việt” trong danh sách bàn phím.</string>
+    <string name="step1_desc">Mở cài đặt hệ thống và bật “Vie-KeyBoard” trong danh sách bàn phím.</string>
     <string name="step1_button">Mở cài đặt bàn phím</string>
     <string name="step2_title">Bước 2 · Chọn làm mặc định</string>
-    <string name="step2_desc">Chọn VietKey làm bàn phím đang dùng.</string>
+    <string name="step2_desc">Chọn Vie-KeyBoard làm bàn phím đang dùng.</string>
     <string name="step2_button">Chọn bàn phím</string>
     <string name="status_done">✓ Đã hoàn tất</string>
     <string name="status_pending">Chưa hoàn tất</string>

@@ -472,7 +472,7 @@ class MainActivity : AppCompatActivity() {
     // ================================================================= tab: Cài đặt
 
     private fun buildSettingsPage(): Page {
-        val p = newPage("Cài đặt", "VietKey · phiên bản ${UpdateChecker.currentVersionName(this)}", false, false) { buildSettingsPage() }
+        val p = newPage("Cài đặt", "Vie-KeyBoard · phiên bản ${UpdateChecker.currentVersionName(this)}", false, false) { buildSettingsPage() }
         val body = p.body
         val st = s
 
@@ -498,7 +498,7 @@ class MainActivity : AppCompatActivity() {
             background = GlassDrawable(this@MainActivity, 22f, ColorUtils.setAlphaComponent(GlassStyle.VIOLET, 40), 1.2f)
             setPadding(dpi(18f), dpi(16f), dpi(18f), dpi(16f))
         }
-        setup.addView(label("Bật bàn phím VietKey", 16f, bold = true))
+        setup.addView(label("Bật bàn phím Vie-KeyBoard", 16f, bold = true))
         setup.addView(label("Làm 2 bước sau để bắt đầu gõ.", 12.5f, GlassStyle.TEXT_DIM), lp(top = 2f, bottom = 10f))
         val b1 = glassButton("1 · Bật trong cài đặt", false) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         val b2 = glassButton("2 · Chọn làm mặc định", true) {
@@ -920,7 +920,7 @@ class MainActivity : AppCompatActivity() {
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         head.addView(iconChip(R.drawable.ic_refresh), LinearLayout.LayoutParams(dpi(40f), dpi(40f)).apply { marginEnd = dpi(14f) })
         val ht = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ht.addView(label("Cập nhật VietKey", 20f, bold = true))
+        ht.addView(label("Cập nhật Vie-KeyBoard", 20f, bold = true))
         ht.addView(label("${UpdateChecker.currentVersionName(this)}  →  ${rel.versionName}", 13.5f, GlassStyle.CYAN))
         head.addView(ht)
         panel.addView(head)
@@ -966,7 +966,7 @@ class MainActivity : AppCompatActivity() {
                         UpdateChecker.install(this, file)
                     } else {
                         pendingInstall = file
-                        Toast.makeText(this, "Cho phép VietKey cài ứng dụng, rồi quay lại", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Cho phép Vie-KeyBoard cài ứng dụng, rồi quay lại", Toast.LENGTH_LONG).show()
                         UpdateChecker.requestInstallPermission(this)
                     }
                 }
