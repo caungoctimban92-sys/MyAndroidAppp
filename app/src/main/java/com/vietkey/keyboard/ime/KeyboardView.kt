@@ -162,10 +162,10 @@ class KeyboardView @JvmOverloads constructor(
         val shader = LinearGradient(
             0f, 0f, 0f, 1f,
             intArrayOf(
-                Color.argb(190, 255, 255, 255),
-                Color.argb(40, 255, 255, 255),
-                Color.argb(18, 255, 255, 255),
-                ColorUtils.setAlphaComponent(g, 140),
+                Color.argb(200, 255, 255, 255),
+                Color.argb(30, 255, 255, 255),
+                Color.argb(14, 255, 255, 255),
+                ColorUtils.setAlphaComponent(g, 70),
             ),
             floatArrayOf(0f, 0.35f, 0.7f, 1f),
             Shader.TileMode.CLAMP
@@ -401,10 +401,13 @@ class KeyboardView @JvmOverloads constructor(
         // 1. Bóng đổ
         theme.keyShadowColor?.let { shadow ->
             fillPaint.shader = null
-            fillPaint.color = withOpacity(shadow, keyOpacity)
-            r.offset(0f, dp(1.2f))
+            // phím kính: bóng mảnh & nhạt hơn (không tạo dải tối dày ở đáy phím)
+            val glass = theme.glassHighlight
+            fillPaint.color = withOpacity(shadow, keyOpacity * (if (glass) 0.6f else 1f))
+            val off = if (glass) dp(0.8f) else dp(1.2f)
+            r.offset(0f, off)
             canvas.drawRoundRect(r, radius, radius, fillPaint)
-            r.offset(0f, -dp(1.2f))
+            r.offset(0f, -off)
         }
 
         // 2. Mặt phím (pha màu nhấn theo tiến độ animation 100ms)
@@ -428,23 +431,23 @@ class KeyboardView @JvmOverloads constructor(
 
         // 4. Viền: theme kính dùng viền cong 3D (gradient dọc), theme khác dùng viền phẳng
         if (theme.glassHighlight) {
-            val sw = dp(1f)
+            // Viền kính 2,5D mảnh & tinh tế:
+            //  - gờ cong bên trong: sáng mềm ở mép trên, sẫm mềm ở mép dưới (thay đường tối cứng);
+            //  - viền ngoài 0,6dp: sáng ở đỉnh → gần trong suốt ở thân;
+            //  - vệt phản chiếu mảnh góc trên-trái.
+            drawGlassBevel(canvas, r, radius)
+            val sw = dp(0.6f)
             edgeMatrix.setScale(1f, r.height())
             edgeMatrix.postTranslate(0f, r.top)
             val shader = edgeShaderFor()
             shader.setLocalMatrix(edgeMatrix)
             strokePaint.shader = shader
             strokePaint.strokeWidth = sw
-            strokePaint.alpha = (255 * (0.55f + 0.45f * glassClarity)).toInt()
+            strokePaint.alpha = 205
             r.inset(sw / 2f, sw / 2f)
             canvas.drawRoundRect(r, radius, radius, strokePaint)
-            // đường tối mảnh bên trong → cảm giác dày của kính
+            r.inset(-sw / 2f, -sw / 2f)
             strokePaint.shader = null
-            strokePaint.color = Color.argb(46, 0, 0, 0)
-            strokePaint.strokeWidth = dp(0.8f)
-            r.inset(dp(1f), dp(1f))
-            canvas.drawRoundRect(r, radius - dp(1f), radius - dp(1f), strokePaint)
-            r.inset(-dp(1f) - sw / 2f, -dp(1f) - sw / 2f)
             strokePaint.alpha = 255
             drawGlassSpecular(canvas, r, radius)
         } else theme.borderColor?.let { border ->
@@ -487,16 +490,33 @@ class KeyboardView @JvmOverloads constructor(
     private val tmpGlow = RectF()
 
     /** Vệt phản chiếu cong ở góc trên-trái + dải khúc xạ sáng mờ sát đáy (kính lỏng). */
+    /** Gờ cong 2,5D bên trong mặt phím: dải sáng mềm ở trên, dải sẫm mềm ở dưới. */
+    private fun drawGlassBevel(canvas: Canvas, r: RectF, radius: Float) {
+        clipPathTmp.reset()
+        clipPathTmp.addRoundRect(r, radius, radius, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clipPathTmp)
+        val top = dp(5f)
+        bandPaint.shader = LinearGradient(0f, r.top, 0f, r.top + top,
+            Color.argb(70, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        canvas.drawRect(r.left, r.top, r.right, r.top + top, bandPaint)
+        val bot = dp(4f)
+        bandPaint.shader = LinearGradient(0f, r.bottom - bot, 0f, r.bottom,
+            Color.TRANSPARENT, Color.argb(38, 0, 0, 0), Shader.TileMode.CLAMP)
+        canvas.drawRect(r.left, r.bottom - bot, r.right, r.bottom, bandPaint)
+        canvas.restore()
+    }
+
     private fun drawGlassSpecular(canvas: Canvas, r: RectF, radius: Float) {
         clipPathTmp.reset()
         clipPathTmp.addRoundRect(r, radius, radius, android.graphics.Path.Direction.CW)
         canvas.save()
         canvas.clipPath(clipPathTmp)
-        val inset = dp(1.1f)
-        val endX = r.left + r.width() * 0.55f
-        specPaint.strokeWidth = dp(1.1f)
+        val inset = dp(1f)
+        val endX = r.left + r.width() * 0.5f
+        specPaint.strokeWidth = dp(0.7f)
         specPaint.shader = LinearGradient(r.left, 0f, endX, 0f,
-            intArrayOf(Color.TRANSPARENT, Color.argb(220, 255, 255, 255), Color.TRANSPARENT),
+            intArrayOf(Color.TRANSPARENT, Color.argb(190, 255, 255, 255), Color.TRANSPARENT),
             floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
         val rr = (radius - inset).coerceAtLeast(0f)
         tmpGlow.set(r.left + inset, r.top + inset, r.left + inset + 2 * rr, r.top + inset + 2 * rr)
