@@ -1,6 +1,13 @@
 package com.vietkey.keyboard.ime
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
@@ -17,6 +24,8 @@ import com.vietkey.keyboard.prefs.KeyboardPrefs
 import com.vietkey.keyboard.prefs.KeyboardSettings
 import com.vietkey.keyboard.prefs.LayoutMode
 import com.vietkey.keyboard.theme.ThemePresets
+import com.vietkey.keyboard.ui.GlassStyle
+import java.net.URLEncoder
 
 /**
  * Dịch vụ bàn phím chính.
@@ -55,6 +64,14 @@ class VietKeyIME : InputMethodService(),
     private var selEnd = 0
     private var lastSpaceTime = 0L
 
+    /** Đang gõ vào thanh tìm kiếm của bàn phím (không gửi chữ vào ô nhập của app). */
+    private var searchActive = false
+    private val searchBuffer = StringBuilder()
+
+    /** Nhận giọng nói. */
+    private var recognizer: SpeechRecognizer? = null
+    private var listening = false
+
     // ================================================================ lifecycle
 
     override fun onCreate() {
@@ -74,6 +91,8 @@ class VietKeyIME : InputMethodService(),
     override fun onDestroy() {
         prefs.sp.unregisterOnSharedPreferenceChangeListener(this)
         feedback.release()
+        recognizer?.destroy()
+        recognizer = null
         super.onDestroy()
     }
 
@@ -115,9 +134,11 @@ class VietKeyIME : InputMethodService(),
         VietnameseTelexEngine.modernToneStyle = settings.modernTone
         feedback.hapticEnabled = settings.haptic
         feedback.soundEnabled = settings.sound
+        GlassStyle.clarity = settings.glassPercent / 100f
         val r = root ?: return
-        r.applySettings(ThemePresets.byId(settings.themeId), settings)
+        r.applySettings(ThemePresets.resolve(this, settings), settings)
         r.setTelexState(telex)
+        r.setSearchState(searchBuffer.toString() + composing, searchActive)
         renderKeyboard()
     }
 
@@ -148,6 +169,8 @@ class VietKeyIME : InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        if (searchActive) closeSearch()
+        stopListening()
         commitComposing()
         root?.keyboardView?.cancelAllTouches()
         super.onFinishInputView(finishingInput)
@@ -161,6 +184,7 @@ class VietKeyIME : InputMethodService(),
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart
         selEnd = newSelEnd
+        if (searchActive) return
         // Người dùng di chuyển con trỏ ra khỏi từ đang soạn → chốt từ
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             resetComposing()
@@ -185,11 +209,12 @@ class VietKeyIME : InputMethodService(),
 
     private fun renderKeyboard() {
         val kv = root?.keyboardView ?: return
-        val label = settings.spaceLabel.ifBlank { getString(R.string.default_space_label) }
+        val label = settings.spaceLabel
+        val ios = settings.iosBottomRow
         kv.keyboard = when (mode) {
-            KeyboardMode.ALPHA -> KeyboardLayouts.alpha(settings.numberRow, label)
-            KeyboardMode.SYMBOLS -> KeyboardLayouts.symbols(label)
-            KeyboardMode.SYMBOLS2 -> KeyboardLayouts.symbols2(label)
+            KeyboardMode.ALPHA -> KeyboardLayouts.alpha(settings.numberRow, label, ios)
+            KeyboardMode.SYMBOLS -> KeyboardLayouts.symbols(label, ios)
+            KeyboardMode.SYMBOLS2 -> KeyboardLayouts.symbols2(label, ios)
             KeyboardMode.EMOJI -> KeyboardLayouts.emoji(emojiPage)
         }
         kv.shiftState = if (mode == KeyboardMode.ALPHA) shiftState else ShiftState.OFF
@@ -241,6 +266,7 @@ class VietKeyIME : InputMethodService(),
                 else (emojiPage - 1 + total) % total
                 renderKeyboard()
             }
+            KeyType.EMOJI -> onEmojiClicked()
             KeyType.SPACER -> Unit
         }
     }
@@ -256,6 +282,7 @@ class VietKeyIME : InputMethodService(),
     private val ic: InputConnection? get() = currentInputConnection
 
     private fun handleChar(text: String) {
+        if (searchActive) { searchChar(text); return }
         val conn = ic ?: return
         val isSingleLetter = mode == KeyboardMode.ALPHA && text.length == 1 && text[0].isLetter()
         if (isSingleLetter) {
@@ -280,6 +307,12 @@ class VietKeyIME : InputMethodService(),
     }
 
     private fun handleSpace() {
+        if (searchActive) {
+            commitComposing(correct = true)
+            searchBuffer.append(' ')
+            refreshSearch(); updateSuggestions()
+            return
+        }
         commitComposing(correct = true)
         val conn = ic ?: return
         val now = SystemClock.uptimeMillis()
@@ -338,6 +371,16 @@ class VietKeyIME : InputMethodService(),
     }
 
     private fun handleDelete() {
+        if (searchActive) {
+            if (composing.isNotEmpty()) {
+                composing.setLength(composing.length - 1)
+                rawKeys.setLength(0); rawKeys.append(composing)
+            } else if (searchBuffer.isNotEmpty()) {
+                searchBuffer.setLength(searchBuffer.length - 1)
+            }
+            refreshSearch(); updateSuggestions()
+            return
+        }
         val conn = ic ?: return
         // Bấm Xóa ngay sau khi tự sửa → trả lại từ gốc
         lastAutocorrect?.let { (original, corrected) ->
@@ -386,6 +429,11 @@ class VietKeyIME : InputMethodService(),
     }
 
     private fun handleEnter() {
+        if (searchActive) {
+            commitComposing(correct = true)
+            runSearch()
+            return
+        }
         commitComposing(correct = true)
         // sendKeyChar('\n') tự thực hiện hành động của ô nhập (Tìm, Gửi...) nếu có,
         // nếu không thì gửi phím Enter (xuống dòng).
@@ -416,6 +464,14 @@ class VietKeyIME : InputMethodService(),
      */
     private fun commitComposing(correct: Boolean = false) {
         if (composing.isEmpty()) return
+        if (searchActive) {
+            val word = composing.toString()
+            val fixed = if (correct) SpellChecker.correct(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish) else null
+            searchBuffer.append(fixed ?: word)
+            resetComposing()
+            refreshSearch()
+            return
+        }
         val conn = ic
         if (correct && conn != null && !isPasswordField()) {
             val word = composing.toString()
@@ -501,12 +557,156 @@ class VietKeyIME : InputMethodService(),
     }
 
     override fun onSuggestionClicked(text: String) {
+        if (searchActive) {
+            searchBuffer.append(text).append(' ')
+            resetComposing()
+            refreshSearch(); updateSuggestions()
+            return
+        }
         val conn = ic ?: return
         // commitText thay thế vùng composing hiện tại
         conn.commitText("$text ", 1)
         resetComposing()
         lastAutocorrect = null
         updateSuggestions()
+    }
+
+    // ---- thanh tìm kiếm
+
+    private fun refreshSearch() {
+        root?.setSearchState(searchBuffer.toString() + composing, searchActive)
+    }
+
+    /** Gõ một ký tự vào thanh tìm kiếm (vẫn dùng Telex). */
+    private fun searchChar(text: String) {
+        val isSingleLetter = mode == KeyboardMode.ALPHA && text.length == 1 && text[0].isLetter()
+        if (isSingleLetter) {
+            val ch = if (shiftState != ShiftState.OFF) text[0].uppercaseChar() else text[0]
+            if (telex) {
+                val newWord = VietnameseTelexEngine.process(composing.toString(), ch)
+                composing.setLength(0); composing.append(newWord)
+                rawKeys.append(ch)
+            } else {
+                composing.append(ch)
+            }
+            if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
+        } else {
+            commitComposing(correct = true)
+            searchBuffer.append(text)
+        }
+        refreshSearch()
+        updateSuggestions()
+    }
+
+    override fun onSearchActivate() {
+        if (searchActive) return
+        commitComposing()
+        searchActive = true
+        refreshSearch()
+        updateSuggestions()
+    }
+
+    override fun onSearchClose() = closeSearch()
+
+    private fun closeSearch() {
+        searchActive = false
+        searchBuffer.setLength(0)
+        resetComposing()
+        refreshSearch()
+        updateSuggestions()
+    }
+
+    /** Mở kết quả tìm kiếm Google trong trình duyệt. */
+    private fun runSearch() {
+        val q = searchBuffer.toString().trim()
+        if (q.isEmpty()) return
+        val url = "https://www.google.com/search?q=" + URLEncoder.encode(q, "UTF-8")
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { Toast.makeText(this, "Không mở được trình duyệt", Toast.LENGTH_SHORT).show() }
+        closeSearch()
+        requestHideSelf(0)
+    }
+
+    // ---- quả địa cầu: nhấn giữ để chọn bàn phím khác
+
+    override fun onGlobeLongPress() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+    }
+
+    // ---- micro: gõ bằng giọng nói (dịch vụ nhận giọng nói của Android, thường là Google)
+
+    override fun onMicClicked() {
+        if (listening) { stopListening(); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            // Bàn phím không tự hỏi quyền được → mở app để cấp quyền micro
+            startActivity(Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_REQUEST_MIC, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            requestHideSelf(0)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Máy chưa có dịch vụ nhận giọng nói (cần ứng dụng Google)", Toast.LENGTH_LONG).show()
+            return
+        }
+        commitComposing()
+        val rec = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
+        rec.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                if (searchActive) root?.setSearchState(searchBuffer.toString() + text, true)
+                else ic?.setComposingText(text, 1)
+            }
+
+            override fun onResults(results: Bundle?) {
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!text.isNullOrBlank()) {
+                    if (searchActive) { searchBuffer.append(text).append(' '); refreshSearch() }
+                    else ic?.commitText("$text ", 1)
+                } else {
+                    ic?.finishComposingText()
+                }
+                listening = false
+                root?.setMicListening(false)
+            }
+
+            override fun onError(error: Int) {
+                ic?.finishComposingText()
+                listening = false
+                root?.setMicListening(false)
+                val msg = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Không nghe rõ, hãy thử lại"
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Cần kết nối mạng để nhận giọng nói"
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Chưa cấp quyền micro cho Vie-KeyBoard"
+                    else -> "Không nhận được giọng nói (mã $error)"
+                }
+                Toast.makeText(this@VietKeyIME, msg, Toast.LENGTH_SHORT).show()
+            }
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (telex) "vi-VN" else "en-US")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+        }
+        rec.startListening(intent)
+        listening = true
+        root?.setMicListening(true)
+    }
+
+    private fun stopListening() {
+        if (!listening) return
+        recognizer?.stopListening()
+        listening = false
+        root?.setMicListening(false)
     }
 
     // ---- thả nổi

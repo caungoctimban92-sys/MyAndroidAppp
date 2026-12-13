@@ -8,7 +8,7 @@ object KeyboardLayouts {
 
     private val NUMBERS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
 
-    fun alpha(numberRow: Boolean, spaceLabel: String): Keyboard {
+    fun alpha(numberRow: Boolean, spaceLabel: String, iosRow: Boolean = false): Keyboard {
         val rows = mutableListOf<List<Key>>()
         if (numberRow) rows += NUMBERS.map { Key.char(it) }
 
@@ -31,34 +31,38 @@ object KeyboardLayouts {
             add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
         })
 
-        rows += bottomRow("?123", KeyCodes.MODE_SYMBOLS, spaceLabel)
+        rows += if (iosRow) iosBottomRow("123", KeyCodes.MODE_SYMBOLS, spaceLabel)
+        else bottomRow("?123", KeyCodes.MODE_SYMBOLS, spaceLabel)
         return Keyboard(KeyboardMode.ALPHA, rows)
     }
 
-    fun symbols(spaceLabel: String): Keyboard {
+    fun symbols(spaceLabel: String, iosRow: Boolean = false): Keyboard {
+        // Hàng dưới kiểu iOS không có , . → đưa vào hàng 3 của bảng ký tự
+        val row3 = if (iosRow) listOf(".", ",", "?", "!", "'", "\"", ":") else listOf("*", "\"", "'", ":", ";", "!", "?")
         val rows = listOf(
             NUMBERS.map { Key.char(it) },
             listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/").map { Key.char(it) },
             buildList {
                 add(Key(KeyCodes.MODE_SYMBOLS2, "=\\<", KeyType.MODE, 1.5f))
-                listOf("*", "\"", "'", ":", ";", "!", "?").forEach { add(Key.char(it)) }
+                row3.forEach { add(Key.char(it)) }
                 add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
             },
-            bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
+            if (iosRow) iosBottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel) else bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
         )
         return Keyboard(KeyboardMode.SYMBOLS, rows)
     }
 
-    fun symbols2(spaceLabel: String): Keyboard {
+    fun symbols2(spaceLabel: String, iosRow: Boolean = false): Keyboard {
         val rows = listOf(
             listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆").map { Key.char(it) },
             listOf("£", "€", "¥", "₫", "^", "°", "=", "{", "}", "\\").map { Key.char(it) },
             buildList {
                 add(Key(KeyCodes.MODE_SYMBOLS, "?123", KeyType.MODE, 1.5f))
-                listOf("%", "©", "®", "[", "]", "<", ">").forEach { add(Key.char(it)) }
+                (if (iosRow) listOf("%", "*", ";", "[", "]", "<", ">") else listOf("%", "©", "®", "[", "]", "<", ">"))
+                    .forEach { add(Key.char(it)) }
                 add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
             },
-            bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
+            if (iosRow) iosBottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel) else bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
         )
         return Keyboard(KeyboardMode.SYMBOLS2, rows)
     }
@@ -69,6 +73,14 @@ object KeyboardLayouts {
         Key(KeyCodes.SPACE, spaceLabel, KeyType.SPACE, 5f, text = " "),
         Key.char("."),
         Key(KeyCodes.ENTER, "", KeyType.ENTER, 1.5f),
+    )
+
+    /** Hàng dưới kiểu iOS: [123] [☺] [ Space ] [ Enter ]. */
+    private fun iosBottomRow(modeLabel: String, modeCode: Int, spaceLabel: String): List<Key> = listOf(
+        Key(modeCode, modeLabel, KeyType.MODE, 1.25f),
+        Key(KeyCodes.EMOJI, "", KeyType.EMOJI, 1.25f),
+        Key(KeyCodes.SPACE, spaceLabel, KeyType.SPACE, 4.9f, text = " "),
+        Key(KeyCodes.ENTER, "", KeyType.ENTER, 2.6f),
     )
 
     // ------------------------------------------------------------------ Emoji

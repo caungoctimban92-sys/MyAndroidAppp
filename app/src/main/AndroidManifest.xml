@@ -7,6 +7,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Mở trình cài đặt APK cập nhật (Android luôn hỏi xác nhận) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Gõ bằng giọng nói -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+: cần khai báo để thấy dịch vụ nhận giọng nói (Google) -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

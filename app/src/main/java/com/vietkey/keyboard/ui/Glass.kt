@@ -31,7 +31,7 @@ object GlassStyle {
     const val TEXT_DIM = 0x8CFFFFFF.toInt()
 
     /** Độ trong suốt kính 0.5–1.0 (từ thanh trượt 50–100%). */
-    @JvmStatic var clarity: Float = 0.75f
+    @JvmStatic var clarity: Float = 0.90f
 
     /** Hệ số độ đục mặt kính: kính càng trong, mặt càng mờ nhạt. */
     val fillFactor: Float get() = 1.5f - clarity
@@ -99,50 +99,72 @@ class GlassDrawable(
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rect = RectF()
 
+    private val path = android.graphics.Path()
+
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
-        val r = ctx.dp(radiusDp)
-        val f = GlassStyle.fillFactor * strength
+        val r = min(ctx.dp(radiusDp), min(b.width(), b.height()) / 2f)
         rect.set(b)
 
-        fill.color = Color.WHITE   // alpha 255: shader không bị làm mờ bởi alpha cũ của Paint
-        fill.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.3f, rect.bottom,
-            Color.argb((33 * f).toInt().coerceIn(0, 255), 255, 255, 255),
-            Color.argb((10 * f).toInt().coerceIn(0, 255), 255, 255, 255), Shader.TileMode.CLAMP)
+        // 1. Mặt kính: trong suốt theo thanh trượt (90% → chỉ phủ 10% trắng)
+        fill.shader = null
+        fill.color = Color.argb(((1f - GlassStyle.clarity) * 255 * min(strength, 1.3f)).toInt().coerceIn(8, 160), 255, 255, 255)
         canvas.drawRoundRect(rect, r, r, fill)
         if (tintColor != 0) {
-            fill.shader = null
             fill.color = tintColor
             canvas.drawRoundRect(rect, r, r, fill)
         }
-        // vệt phản chiếu
-        val hh = min(rect.height(), ctx.dp(60f))
-        fill.color = Color.WHITE
-        fill.shader = LinearGradient(0f, rect.top, 0f, rect.top + hh,
-            Color.argb((26 * f).toInt().coerceIn(0, 255), 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(rect, r, r, fill)
-        fill.shader = null
 
-        // viền cong 3D
-        val sw = ctx.dp(1f)
+        // 2. Viền ngoài 0.8dp: sáng ở đỉnh → gần trong suốt ở giữa → ánh khúc xạ cyan ở đáy
+        val sw = ctx.dp(0.8f)
         stroke.strokeWidth = sw
         stroke.color = Color.WHITE
-        stroke.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.25f, rect.bottom,
+        stroke.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.2f, rect.bottom,
             intArrayOf(
-                Color.argb((190 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
-                Color.argb((30 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
-                Color.argb((14 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
-                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (115 * strength).toInt().coerceIn(0, 255)),
+                Color.argb((235 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
+                Color.argb((40 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
+                Color.argb((13 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
+                ColorUtils.setAlphaComponent(0xFF8CEBFF.toInt(), (140 * strength).toInt().coerceIn(0, 255)),
             ),
-            floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP)
+            floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
         rect.inset(sw / 2, sw / 2)
         canvas.drawRoundRect(rect, r, r, stroke)
+        rect.set(b)
+
+        // 3. Đường viền trong rất mảnh: sáng mờ ở trên, tối ở dưới → độ dày của kính
+        val ins = ctx.dp(1.6f)
+        stroke.strokeWidth = ctx.dp(0.6f)
+        stroke.shader = LinearGradient(0f, rect.top, 0f, rect.bottom,
+            intArrayOf(Color.argb(77, 255, 255, 255), Color.TRANSPARENT, Color.argb(56, 0, 0, 0)),
+            floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
+        rect.inset(ins, ins)
+        canvas.drawRoundRect(rect, max(0f, r - ins), max(0f, r - ins), stroke)
+        rect.set(b)
+
+        // 4. Vệt phản chiếu cong ở góc trên-trái + dải khúc xạ sáng mờ sát đáy
+        path.reset()
+        path.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(path)
+        val inset = ctx.dp(1.1f)
+        val endX = rect.left + min(rect.width() * 0.55f, ctx.dp(220f))
+        stroke.strokeWidth = ctx.dp(1.2f)
+        stroke.shader = LinearGradient(rect.left, 0f, endX, 0f,
+            intArrayOf(Color.TRANSPARENT, Color.argb((230 * strength).toInt().coerceIn(0, 255), 255, 255, 255), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.22f, 1f), Shader.TileMode.CLAMP)
+        val rr = max(0f, r - inset)
+        val arc = RectF(rect.left + inset, rect.top + inset, rect.left + inset + 2 * rr, rect.top + inset + 2 * rr)
+        canvas.drawArc(arc, 185f, 85f, false, stroke)
+        canvas.drawLine(rect.left + inset + rr, rect.top + inset, endX, rect.top + inset, stroke)
+        val bandH = min(ctx.dp(10f), rect.height() / 3)
+        fill.color = Color.WHITE
+        fill.shader = LinearGradient(0f, rect.bottom - bandH, 0f, rect.bottom,
+            Color.TRANSPARENT, Color.argb(30, 150, 230, 255), Shader.TileMode.CLAMP)
+        canvas.drawRect(rect.left, rect.bottom - bandH, rect.right, rect.bottom, fill)
+        fill.shader = null
+        canvas.restore()
         stroke.shader = null
-        stroke.color = Color.argb(46, 0, 0, 0)
-        stroke.strokeWidth = ctx.dp(0.8f)
-        rect.inset(ctx.dp(1.1f), ctx.dp(1.1f))
-        canvas.drawRoundRect(rect, max(0f, r - ctx.dp(1.5f)), max(0f, r - ctx.dp(1.5f)), stroke)
     }
 
     override fun setAlpha(alpha: Int) = Unit

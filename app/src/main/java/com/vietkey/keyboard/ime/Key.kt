@@ -2,7 +2,7 @@ package com.vietkey.keyboard.ime
 
 import android.graphics.RectF
 
-enum class KeyType { CHAR, SHIFT, DELETE, ENTER, SPACE, MODE, EMOJI_NAV, SPACER }
+enum class KeyType { CHAR, SHIFT, DELETE, ENTER, SPACE, MODE, EMOJI_NAV, EMOJI, SPACER }
 
 enum class KeyboardMode { ALPHA, SYMBOLS, SYMBOLS2, EMOJI }
 
@@ -18,6 +18,7 @@ object KeyCodes {
     const val MODE_ALPHA = -6
     const val EMOJI_PREV = -8
     const val EMOJI_NEXT = -9
+    const val EMOJI = -10
     const val SPACE = 32
 }
 

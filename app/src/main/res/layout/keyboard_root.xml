@@ -1,12 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Gốc giao diện bàn phím (dùng cho 2 chế độ: Thường / Thả nổi).
-  - KeyboardRootView tự đo & đặt vị trí các phần tử theo chế độ.
-  - Vùng trong suốt phía trên dành cho bong bóng Key Popup.
+  Gốc giao diện bàn phím (2 chế độ: Thường / Thả nổi).
+  KeyboardRootView tự đo & đặt vị trí: [thanh tìm kiếm nổi] → [tấm bàn phím: gợi ý, phím, hàng dưới].
 -->
 <com.vietkey.keyboard.ime.KeyboardRootView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
+
+    <!-- Thanh tìm kiếm kính nổi (bật/tắt trong cài đặt) -->
+    <LinearLayout
+        android:id="@+id/search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/search_field"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp">
+
+            <ImageView
+                android:id="@+id/search_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="Tìm kiếm"
+                android:src="@drawable/ic_search" />
+
+            <TextView
+                android:id="@+id/search_text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:ellipsize="start"
+                android:hint="Tìm kiếm trên Google…"
+                android:singleLine="true"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_search_close"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="Đóng tìm kiếm"
+            android:padding="13dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_close" />
+    </LinearLayout>
 
     <!-- Thanh kéo của chế độ thả nổi -->
     <FrameLayout
@@ -52,8 +100,43 @@
                 android:id="@+id/keyboard_view"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
-
         </FrameLayout>
+
+        <!-- Hàng dưới kiểu iOS: quả địa cầu (VI/EN) · micro -->
+        <LinearLayout
+            android:id="@+id/bottom_bar"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
+
+            <ImageButton
+                android:id="@+id/btn_globe"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Đổi tiếng Việt / tiếng Anh"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_globe" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/btn_mic"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Gõ bằng giọng nói"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mic" />
+        </LinearLayout>
     </LinearLayout>
 
     <com.vietkey.keyboard.ime.KeyPreviewOverlay

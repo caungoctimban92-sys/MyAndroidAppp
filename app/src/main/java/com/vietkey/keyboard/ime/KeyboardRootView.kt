@@ -1,5 +1,6 @@
 package com.vietkey.keyboard.ime
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -14,6 +15,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.inputmethodservice.InputMethodService
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -24,6 +26,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -34,6 +37,7 @@ import com.vietkey.keyboard.prefs.KeyboardSettings
 import com.vietkey.keyboard.prefs.LayoutMode
 import com.vietkey.keyboard.theme.KeyboardTheme
 import com.vietkey.keyboard.theme.ThemePresets
+import com.vietkey.keyboard.ui.GlassDrawable
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -41,10 +45,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Khung chứa toàn bộ bàn phím: vẽ nền (gradient hoặc ảnh + lớp phủ tối),
- * chứa thanh công cụ, KeyboardView, lớp bong bóng preview;
- * điều khiển 2 chế độ Thường / Thả nổi.
- * Dùng chung cho InputMethodService và phần xem trước trong app cài đặt.
+ * Khung chứa toàn bộ bàn phím:
+ *  - thanh tìm kiếm kính nổi (tùy chọn)
+ *  - tấm bàn phím: thanh gợi ý, KeyboardView, hàng dưới (quả địa cầu · micro)
+ *  - lớp bong bóng preview
+ * Vẽ nền (gradient / ảnh + lớp phủ tối); theme kiểu iOS dùng tấm kính bo góc lớn lùi khỏi mép.
+ * Điều khiển 2 chế độ Thường / Thả nổi. Dùng chung cho IME và phần xem trước trong app.
  */
 class KeyboardRootView @JvmOverloads constructor(
     context: Context,
@@ -58,6 +64,10 @@ class KeyboardRootView @JvmOverloads constructor(
         fun onSuggestionClicked(text: String)
         fun onExitSpecialMode() {}
         fun onFloatMoved(xDp: Int, bottomDp: Int) {}
+        fun onGlobeLongPress() {}
+        fun onMicClicked() {}
+        fun onSearchActivate() {}
+        fun onSearchClose() {}
     }
 
     lateinit var keyboardView: KeyboardView
@@ -73,21 +83,37 @@ class KeyboardRootView @JvmOverloads constructor(
     private lateinit var btnFloatDock: ImageButton
     private lateinit var suggestionScroll: HorizontalScrollView
     private lateinit var suggestionContainer: LinearLayout
+    private lateinit var bottomBar: LinearLayout
+    private lateinit var btnGlobe: ImageButton
+    private lateinit var btnMic: ImageButton
+    private lateinit var searchBar: LinearLayout
+    private lateinit var searchField: LinearLayout
+    private lateinit var searchIcon: ImageView
+    private lateinit var searchText: TextView
+    private lateinit var btnSearchClose: ImageButton
 
     var toolbarListener: ToolbarListener? = null
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
 
-    private var theme: KeyboardTheme = ThemePresets.NEON
+    private var theme: KeyboardTheme = ThemePresets.DEFAULT
     private var settings: KeyboardSettings? = null
     private val mode: LayoutMode get() = settings?.layoutMode ?: LayoutMode.NORMAL
 
-    /** Chiều cao vùng trong suốt phía trên dành cho bong bóng preview. */
+    /** Mép trên vùng nhìn thấy / nhận chạm (dưới vùng trong suốt dành cho bong bóng). */
     var keyboardTop: Int = 0
         private set
 
-    // vị trí thả nổi (dp), có thể thay đổi khi kéo
+    private val searchVisible: Boolean
+        get() = settings?.searchBar == true && mode == LayoutMode.NORMAL && !previewMode
+    private val searchHeight get() = dp(46f).toInt()
+    private val searchGap get() = dp(8f).toInt()
+    /** Lề tấm kính kiểu iOS so với mép màn hình. */
+    private val panelInset: Int get() = if (theme.iosPanel && mode == LayoutMode.NORMAL) dp(6f).toInt() else 0
+    private val panelRadius get() = if (theme.iosPanel) dp(30f) else dp(22f)
+
+    // vị trí thả nổi (dp)
     private var floatXDp = 0f
     private var floatBottomDp = 120f
     private val floatBarHeight get() = dp(26f).toInt()
@@ -97,8 +123,8 @@ class KeyboardRootView @JvmOverloads constructor(
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    private var bgSource: Bitmap? = null       // ảnh gốc đã thu nhỏ
-    private var bgBaked: Bitmap? = null        // đã cắt + phủ tối, đúng kích thước vùng phím
+    private var bgSource: Bitmap? = null
+    private var bgBaked: Bitmap? = null
     private var bgBitmapKey: String? = null
     private var bgToken = 0
     private var lastDim = -1
@@ -111,6 +137,7 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private var telexOn = true
     private var previewMode = false
+    private var micAnim: ValueAnimator? = null
 
     init {
         setWillNotDraw(false)
@@ -131,11 +158,24 @@ class KeyboardRootView @JvmOverloads constructor(
         btnFloatDock = findViewById(R.id.btn_float_dock)
         suggestionScroll = findViewById(R.id.suggestion_scroll)
         suggestionContainer = findViewById(R.id.suggestion_container)
+        bottomBar = findViewById(R.id.bottom_bar)
+        btnGlobe = findViewById(R.id.btn_globe)
+        btnMic = findViewById(R.id.btn_mic)
+        searchBar = findViewById(R.id.search_bar)
+        searchField = findViewById(R.id.search_field)
+        searchIcon = findViewById(R.id.search_icon)
+        searchText = findViewById(R.id.search_text)
+        btnSearchClose = findViewById(R.id.btn_search_close)
 
         btnSettings.setOnClickListener { toolbarListener?.onSettingsClicked() }
         btnEmoji.setOnClickListener { toolbarListener?.onEmojiClicked() }
         btnTelex.setOnClickListener { toolbarListener?.onTelexClicked() }
         btnFloatDock.setOnClickListener { toolbarListener?.onExitSpecialMode() }
+        btnGlobe.setOnClickListener { toolbarListener?.onTelexClicked() }
+        btnGlobe.setOnLongClickListener { toolbarListener?.onGlobeLongPress(); true }
+        btnMic.setOnClickListener { toolbarListener?.onMicClicked() }
+        searchField.setOnClickListener { toolbarListener?.onSearchActivate() }
+        btnSearchClose.setOnClickListener { toolbarListener?.onSearchClose() }
         setupFloatDrag()
 
         keyboardView.previewListener = object : KeyboardView.PreviewListener {
@@ -166,7 +206,7 @@ class KeyboardRootView @JvmOverloads constructor(
         }
     }
 
-    /** Dùng trong app cài đặt: không áp dụng insets điều hướng, không đẩy bàn phím nổi lên cao. */
+    /** Dùng trong app cài đặt: không insets điều hướng, không thanh tìm kiếm, thả nổi hiển thị gọn. */
     fun setPreviewMode(enabled: Boolean) {
         previewMode = enabled
         if (enabled) setPadding(0, 0, 0, 0)
@@ -174,19 +214,11 @@ class KeyboardRootView @JvmOverloads constructor(
 
     // ============================================================ đo & đặt vị trí
 
-    /**
-     * Chiều cao = (vùng bong bóng) + (thanh kéo nếu thả nổi) + thanh công cụ + phím
-     * (+ khoảng cách tới đáy khi thả nổi) + đệm thanh điều hướng.
-     * Lớp overlay (match_parent) KHÔNG được quyết định chiều cao.
-     */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val innerW = (width - paddingLeft - paddingRight).coerceAtLeast(0)
         val clLp = content.layoutParams as LayoutParams
-        val kbLp = keyboardView.layoutParams as LayoutParams
         val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        kbLp.width = ViewGroup.LayoutParams.MATCH_PARENT
-        kbLp.gravity = Gravity.TOP or Gravity.START
 
         val height: Int
         if (mode == LayoutMode.FLOATING) {
@@ -195,6 +227,8 @@ class KeyboardRootView @JvmOverloads constructor(
             val offset = dp(floatXDp).toInt().coerceIn(-center, center)
             clLp.width = fw
             clLp.leftMargin = center + offset
+            clLp.rightMargin = 0
+            clLp.bottomMargin = 0
             val fbLp = floatBar.layoutParams as LayoutParams
             fbLp.width = fw
             fbLp.leftMargin = clLp.leftMargin
@@ -203,13 +237,11 @@ class KeyboardRootView @JvmOverloads constructor(
             measureChildWithMargins(content, widthMeasureSpec, 0, unspecified, 0)
             val block = floatBarHeight + content.measuredHeight
             if (previewMode) {
-                // xem trước trong app: gọn, không chiếm cả màn hình
                 fbLp.topMargin = keyboardTop
                 clLp.topMargin = keyboardTop + floatBarHeight
                 height = keyboardTop + block + dp(8f).toInt() + paddingTop + paddingBottom
             } else {
-                // Cửa sổ phủ cả màn hình (trong suốt); bàn phím là tấm nhỏ đặt theo khoảng cách tới đáy.
-                // Kéo chỉ dời tấm này → không đổi cỡ cửa sổ → kéo được mọi hướng, mượt.
+                // Cửa sổ phủ cả màn hình (trong suốt); kéo chỉ dời tấm bàn phím → kéo được mọi hướng.
                 val avail = when (MeasureSpec.getMode(heightMeasureSpec)) {
                     MeasureSpec.UNSPECIFIED -> resources.displayMetrics.heightPixels
                     else -> MeasureSpec.getSize(heightMeasureSpec)
@@ -221,11 +253,23 @@ class KeyboardRootView @JvmOverloads constructor(
                 fbLp.topMargin = clLp.topMargin - floatBarHeight
             }
         } else {
+            val inset = panelInset
+            var top = keyboardTop
+            if (searchVisible) {
+                val sbLp = searchBar.layoutParams as LayoutParams
+                sbLp.topMargin = top
+                sbLp.leftMargin = dp(10f).toInt()
+                sbLp.rightMargin = dp(10f).toInt()
+                measureChildWithMargins(searchBar, widthMeasureSpec, 0, unspecified, 0)
+                top += searchHeight + searchGap
+            }
             clLp.width = ViewGroup.LayoutParams.MATCH_PARENT
-            clLp.leftMargin = 0
-            clLp.topMargin = keyboardTop
+            clLp.leftMargin = inset
+            clLp.rightMargin = inset
+            clLp.bottomMargin = inset
+            clLp.topMargin = top
             measureChildWithMargins(content, widthMeasureSpec, 0, unspecified, 0)
-            height = content.measuredHeight + clLp.topMargin + paddingTop + paddingBottom
+            height = content.measuredHeight + clLp.topMargin + clLp.bottomMargin + paddingTop + paddingBottom
         }
         overlay.measure(
             MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY),
@@ -240,7 +284,6 @@ class KeyboardRootView @JvmOverloads constructor(
         val loc = IntArray(2)
         getLocationInWindow(loc)
         if (mode == LayoutMode.FLOATING) {
-            // Ứng dụng không bị thu nhỏ: bàn phím nổi đè lên nội dung, chỉ phần bàn phím nhận chạm
             val bottom = loc[1] + height
             outInsets.contentTopInsets = bottom
             outInsets.visibleTopInsets = bottom
@@ -276,7 +319,7 @@ class KeyboardRootView @JvmOverloads constructor(
                     floatXDp = (floatXDp + (e.rawX - lastRawX) / density).coerceIn(-maxX, maxX)
                     floatBottomDp = (floatBottomDp - (e.rawY - lastRawY) / density).coerceIn(0f, maxBottom)
                     lastRawX = e.rawX; lastRawY = e.rawY
-                    requestLayout()   // chỉ đặt lại vị trí, cửa sổ không đổi cỡ
+                    requestLayout()
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -299,12 +342,20 @@ class KeyboardRootView @JvmOverloads constructor(
         overlay.setTheme(theme, keyboardView.currentRowHeight)
         loadBackground(settings)
 
-        // Vùng trong suốt phía trên để bong bóng của hàng phím đầu không bị cắt
+        // Vùng trong suốt phía trên cho bong bóng của hàng phím đầu (thanh tìm kiếm cũng tính là chỗ trống)
         val toolbarH = dp(44f)
-        val needed = keyboardView.currentRowHeight * 1.25f - toolbarH - dp(4f) - dp(6f) + dp(4f)
+        var needed = keyboardView.currentRowHeight * 1.25f - toolbarH - dp(4f) - dp(6f) + dp(4f)
+        if (searchVisible) needed -= searchHeight + searchGap
         keyboardTop = if (settings.keyPopup) max(0f, needed).toInt() else 0
 
         floatBar.visibility = if (settings.layoutMode == LayoutMode.FLOATING) View.VISIBLE else View.GONE
+        searchBar.visibility = if (searchVisible) View.VISIBLE else View.GONE
+        // Hàng dưới kiểu iOS: quả địa cầu thay nút VI/EN, phím ☺ thay nút emoji trên thanh công cụ
+        val ios = settings.iosBottomRow
+        bottomBar.visibility = if (ios) View.VISIBLE else View.GONE
+        btnTelex.visibility = if (ios) View.GONE else View.VISIBLE
+        btnEmoji.visibility = if (ios) View.GONE else View.VISIBLE
+        btnMic.visibility = if (settings.showMic) View.VISIBLE else View.INVISIBLE
         bgBaked = null
         styleToolbar()
         requestLayout()
@@ -371,7 +422,15 @@ class KeyboardRootView @JvmOverloads constructor(
         keyboardView.releaseCaches()
     }
 
-    // ============================================================ toolbar
+    // ============================================================ toolbar, hàng dưới, tìm kiếm
+
+    private fun pill(color: Int, radiusDp: Float) = GradientDrawable().apply {
+        cornerRadius = dp(radiusDp)
+        setColor(color)
+    }
+
+    private val searchTint: Int
+        get() = if (theme.isDark) Color.argb(200, 30, 32, 38) else Color.argb(225, 246, 247, 250)
 
     private fun styleToolbar() {
         val c = theme.toolbarColor
@@ -379,20 +438,30 @@ class KeyboardRootView @JvmOverloads constructor(
         btnSettings.imageTintList = tint
         btnEmoji.imageTintList = tint
         btnFloatDock.imageTintList = tint
-        floatGrip.background = GradientDrawable().apply {
-            cornerRadius = dp(3f)
-            setColor(ColorUtils.setAlphaComponent(theme.toolbarColor, 200))
-        }
+        btnMic.imageTintList = tint
+        // nút cài đặt: viên tròn nhỏ cùng kiểu viên gợi ý
+        btnSettings.background = pill(theme.pillColor, 20f)
+        floatGrip.background = pill(ColorUtils.setAlphaComponent(theme.toolbarColor, 200), 3f)
         floatBar.background = GradientDrawable().apply {
             cornerRadii = floatArrayOf(dp(16f), dp(16f), dp(16f), dp(16f), 0f, 0f, 0f, 0f)
             setColor(ColorUtils.setAlphaComponent(theme.backgroundTop, 230))
         }
+        btnSearchClose.background = LayerDrawable(arrayOf(
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(searchTint) },
+            GlassDrawable(context, 23f, 0, 1.2f),
+        ))
+        searchIcon.imageTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(theme.textColor, 170))
+        btnSearchClose.imageTintList = ColorStateList.valueOf(theme.textColor)
+        searchText.setTextColor(theme.textColor)
+        searchText.setHintTextColor(ColorUtils.setAlphaComponent(theme.textColor, 110))
+        setSearchState(searchText.text.toString().removeSuffix("|"), false)
         updateTelexButton()
         styleSuggestions()
     }
 
     fun setTelexState(on: Boolean) {
         telexOn = on
+        keyboardView.languageTag = if (on) "VI" else "EN"
         updateTelexButton()
     }
 
@@ -410,48 +479,66 @@ class KeyboardRootView @JvmOverloads constructor(
             }
         }
         btnTelex.setTextColor(if (telexOn) accent else theme.toolbarColor)
+        // quả địa cầu: màu thường khi gõ tiếng Việt, màu nhấn khi đang gõ tiếng Anh
+        btnGlobe.imageTintList = ColorStateList.valueOf(if (telexOn) theme.toolbarColor else theme.glowColor)
+    }
+
+    /** Hiển thị nội dung trong thanh tìm kiếm; [active] = phím đang gõ vào thanh tìm kiếm. */
+    fun setSearchState(text: String, active: Boolean) {
+        searchText.text = if (active) "$text|" else text
+        searchField.background = LayerDrawable(arrayOf(
+            pill(searchTint, 23f).apply { if (active) setStroke(dp(1.4f).toInt(), theme.glowColor) },
+            GlassDrawable(context, 23f, 0, 1.2f),
+        ))
+    }
+
+    /** Micro đang nghe: biểu tượng chuyển màu nhấn và nhấp nháy. */
+    fun setMicListening(listening: Boolean) {
+        micAnim?.cancel()
+        btnMic.alpha = 1f
+        btnMic.imageTintList = ColorStateList.valueOf(if (listening) theme.glowColor else theme.toolbarColor)
+        if (listening) {
+            micAnim = ValueAnimator.ofFloat(1f, 0.35f).apply {
+                duration = 600
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                addUpdateListener { btnMic.alpha = it.animatedValue as Float }
+                start()
+            }
+        }
     }
 
     // ============================================================ suggestions (view pool)
 
     private val suggestionViews = ArrayList<TextView>(MAX_SUGGESTIONS)
-    private val dividerViews = ArrayList<View>(MAX_SUGGESTIONS)
     private var shownSuggestions: List<String> = emptyList()
-    private var highlightFirst = true
 
     private fun ensureSuggestionPool() {
         if (suggestionViews.isNotEmpty()) return
-        val outValue = TypedValue()
-        val bgRes = if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true))
-            outValue.resourceId else 0
         val pad = dp(14f).toInt()
         for (i in 0 until MAX_SUGGESTIONS) {
-            if (i > 0) {
-                val divider = View(context)
-                dividerViews += divider
-                suggestionContainer.addView(divider, LinearLayout.LayoutParams(dp(1f).toInt(), dp(18f).toInt()))
-            }
             val tv = TextView(context).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 gravity = Gravity.CENTER
                 setPadding(pad, 0, pad, 0)
-                minWidth = dp(56f).toInt()
+                minWidth = dp(64f).toInt()
                 isSingleLine = true
-                if (bgRes != 0) setBackgroundResource(bgRes)
                 setOnClickListener { toolbarListener?.onSuggestionClicked(text.toString()) }
             }
             suggestionViews += tv
-            suggestionContainer.addView(
-                tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
-            )
+            suggestionContainer.addView(tv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(34f).toInt()
+            ).apply { marginEnd = dp(6f).toInt() })
         }
+        styleSuggestions()
     }
 
+    /** Gợi ý là các viên bo tròn (kiểu iOS); viên đầu tô màu nhấn. */
     private fun styleSuggestions() {
         suggestionViews.forEachIndexed { i, tv ->
-            tv.setTextColor(if (i == 0 && highlightFirst) theme.glowColor else theme.textColor)
+            tv.setTextColor(if (i == 0) theme.glowColor else theme.textColor)
+            tv.background = pill(theme.pillColor, 17f)
         }
-        dividerViews.forEach { it.setBackgroundColor(ColorUtils.setAlphaComponent(theme.toolbarColor, 60)) }
     }
 
     /** [words] trống → ẩn thanh gợi ý. [correction] = từ đầu là bản sửa lỗi (in đậm). */
@@ -469,9 +556,7 @@ class KeyboardRootView @JvmOverloads constructor(
                 tv.visibility = View.VISIBLE
             }
             if (i == 0) { tv.paint.isFakeBoldText = correction; tv.invalidate() }
-            if (i > 0) dividerViews[i - 1].visibility = if (word == null) View.GONE else View.VISIBLE
         }
-        styleSuggestions()
         if (suggestionScroll.scrollX != 0) suggestionScroll.scrollTo(0, 0)
     }
 
@@ -482,25 +567,25 @@ class KeyboardRootView @JvmOverloads constructor(
         val h = height
         if (w <= 0 || h <= keyboardTop) return
         val floating = mode == LayoutMode.FLOATING
-        val radius = dp(22f)
-        if (floating) {
-            bgRect.set(
-                content.left.toFloat(), floatBar.top.toFloat(),
-                content.right.toFloat(), content.bottom.toFloat()
-            )
-            // bóng đổ mềm dưới bàn phím nổi
-            for (i in 8 downTo 1) {
-                shadowPaint.color = Color.argb(10, 0, 0, 0)
-                val sp = dp(1.5f) * i
-                canvas.drawRoundRect(bgRect.left - sp, bgRect.top - sp / 2, bgRect.right + sp,
-                    bgRect.bottom + sp * 1.5f, radius + sp, radius + sp, shadowPaint)
+        val rounded = floating || theme.iosPanel
+        val radius = panelRadius
+        when {
+            floating -> bgRect.set(content.left.toFloat(), floatBar.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
+            theme.iosPanel -> bgRect.set(content.left.toFloat(), content.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
+            else -> bgRect.set(0f, content.top.toFloat(), w.toFloat(), h.toFloat())
+        }
+        if (rounded) {
+            // bóng đổ mềm dưới tấm kính
+            for (i in 6 downTo 1) {
+                shadowPaint.color = Color.argb(if (theme.isDark) 14 else 8, 0, 0, 0)
+                val sp = dp(1.2f) * i
+                canvas.drawRoundRect(bgRect.left - sp, bgRect.top - sp / 3, bgRect.right + sp,
+                    bgRect.bottom + sp, radius + sp, radius + sp, shadowPaint)
             }
             clipPath.reset()
             clipPath.addRoundRect(bgRect, radius, radius, Path.Direction.CW)
             canvas.save()
             canvas.clipPath(clipPath)
-        } else {
-            bgRect.set(0f, keyboardTop.toFloat(), w.toFloat(), h.toFloat())
         }
         val bw = bgRect.width().toInt()
         val bh = bgRect.height().toInt()
@@ -516,38 +601,32 @@ class KeyboardRootView @JvmOverloads constructor(
         } else {
             val key = "${bgRect.top}-${bgRect.bottom}-${theme.id}"
             if (bgShader == null || bgShaderKey != key) {
-                bgShader = LinearGradient(
-                    0f, bgRect.top, 0f, bgRect.bottom,
-                    theme.backgroundTop, theme.backgroundBottom, Shader.TileMode.CLAMP
-                )
+                bgShader = LinearGradient(0f, bgRect.top, 0f, bgRect.bottom,
+                    theme.backgroundTop, theme.backgroundBottom, Shader.TileMode.CLAMP)
                 bgShaderKey = key
             }
             bgPaint.shader = bgShader
             canvas.drawRect(bgRect, bgPaint)
             bgPaint.shader = null
         }
-        if (floating) canvas.restore()
-
-        // Viền kính: sáng mép trên (theme kính) hoặc viền cong 3D quanh bàn phím nổi
-        if (theme.glassHighlight || floating) {
-            if (floating) {
-                linePaint.style = Paint.Style.STROKE
-                linePaint.strokeWidth = dp(1f)
-                linePaint.color = Color.WHITE
-                linePaint.shader = LinearGradient(
-                    0f, bgRect.top, 0f, bgRect.bottom,
-                    intArrayOf(Color.argb(200, 255, 255, 255), Color.argb(30, 255, 255, 255),
-                        ColorUtils.setAlphaComponent(theme.glowColor, 150)),
-                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-                )
-                bgRect.inset(dp(0.5f), dp(0.5f))
-                canvas.drawRoundRect(bgRect, radius, radius, linePaint)
-                linePaint.shader = null
-            } else {
-                linePaint.style = Paint.Style.FILL
-                linePaint.color = ColorUtils.setAlphaComponent(theme.glowColor, 90)
-                canvas.drawRect(0f, bgRect.top, w.toFloat(), bgRect.top + dp(1f), linePaint)
-            }
+        if (rounded) {
+            canvas.restore()
+            // viền kính lỏng quanh tấm bàn phím: sáng đỉnh → mờ → ánh màu nhấn ở đáy
+            linePaint.style = Paint.Style.STROKE
+            linePaint.strokeWidth = dp(0.8f)
+            linePaint.color = Color.WHITE
+            linePaint.shader = LinearGradient(0f, bgRect.top, 0f, bgRect.bottom,
+                intArrayOf(Color.argb(if (theme.isDark) 170 else 230, 255, 255, 255), Color.argb(26, 255, 255, 255),
+                    ColorUtils.setAlphaComponent(theme.glowColor, if (theme.isDark) 110 else 60)),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            bgRect.inset(dp(0.4f), dp(0.4f))
+            canvas.drawRoundRect(bgRect, radius, radius, linePaint)
+            linePaint.shader = null
+        } else if (theme.glassHighlight) {
+            linePaint.style = Paint.Style.FILL
+            linePaint.shader = null
+            linePaint.color = ColorUtils.setAlphaComponent(theme.glowColor, 90)
+            canvas.drawRect(0f, bgRect.top, w.toFloat(), bgRect.top + dp(1f), linePaint)
         }
     }
 
@@ -556,7 +635,6 @@ class KeyboardRootView @JvmOverloads constructor(
         /** Bàn phím thả nổi rộng 84% màn hình → còn chỗ để kéo sang hai bên. */
         private const val FLOAT_WIDTH = 0.84f
 
-        /** Một luồng nền dùng chung để giải mã ảnh, không tạo thread mới mỗi lần. */
         private val BG_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r ->
             Thread(r, "vietkey-bg").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }
         }

@@ -1,10 +1,13 @@
 package com.vietkey.keyboard.theme
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
+import com.vietkey.keyboard.prefs.KeyboardSettings
 
 /**
  * Bộ màu & hiệu ứng của một chủ đề bàn phím.
- * Màu dạng ARGB (Int). Độ trong suốt mặt phím của người dùng được nhân thêm khi vẽ.
+ * Màu dạng ARGB (Int).
  */
 data class KeyboardTheme(
     val id: String,
@@ -14,9 +17,9 @@ data class KeyboardTheme(
     val backgroundBottom: Int,
     /** Phím ký tự thường & phím Space. */
     val keyColor: Int,
-    /** Phím chức năng (Shift, Xóa, ?123...). */
+    /** Phím chức năng (Shift, Xóa, 123...). */
     val specialKeyColor: Int,
-    /** Phím Enter (nhấn mạnh). */
+    /** Phím Enter. */
     val accentKeyColor: Int,
     /** Màu phím khi đang nhấn. */
     val pressedKeyColor: Int,
@@ -25,12 +28,12 @@ data class KeyboardTheme(
     val accentTextColor: Int,
     /** Ký tự phụ nhỏ ở góc phím. */
     val hintColor: Int,
-    /** Viền phím thường trực (null = không viền). */
+    /** Viền phím phẳng (null = không viền). Theme kính dùng viền cong 3D thay thế. */
     val borderColor: Int?,
     val borderWidthDp: Float,
-    /** Màu phát sáng khi chạm phím. */
+    /** Màu nhấn: phát sáng khi chạm, Shift đang bật, gợi ý đầu tiên, VI/EN. */
     val glowColor: Int,
-    /** Vệt sáng mặt kính ở nửa trên phím. */
+    /** Theme kính: mặt phím trong suốt (theo thanh "Độ trong suốt kính") + viền kính lỏng 4 lớp. */
     val glassHighlight: Boolean,
     /** Bóng đổ phía dưới phím (null = không bóng). */
     val keyShadowColor: Int?,
@@ -40,19 +43,78 @@ data class KeyboardTheme(
     val previewBackground: Int,
     val previewTextColor: Int,
     val previewBorderColor: Int?,
-    /** Nền mặc định có tối hay không (ảnh hưởng ripple, divider). */
     val isDark: Boolean,
+    /** Kiểu iOS: bàn phím là tấm kính bo góc lớn lùi khỏi mép màn hình, phím không phát sáng khi chạm. */
+    val iosPanel: Boolean = false,
+    /** Màu viên gợi ý từ trên thanh công cụ. */
+    val pillColor: Int = 0x1AFFFFFF,
 )
 
 object ThemePresets {
+
+    /** Mặc định – giống bàn phím iOS 26 bản sáng: phím trắng đặc trên tấm kính xám nhạt. */
+    val DEFAULT = KeyboardTheme(
+        id = "default",
+        name = "Mặc định",
+        backgroundTop = Color.parseColor("#DCDDE2"),
+        backgroundBottom = Color.parseColor("#D2D4D9"),
+        keyColor = Color.parseColor("#FFFFFF"),
+        specialKeyColor = Color.parseColor("#FFFFFF"),
+        accentKeyColor = Color.parseColor("#BDBFC6"),
+        pressedKeyColor = Color.parseColor("#C9CCD3"),
+        textColor = Color.parseColor("#0D0D12"),
+        specialTextColor = Color.parseColor("#1C1F24"),
+        accentTextColor = Color.parseColor("#5E616A"),
+        hintColor = Color.parseColor("#8A8F99"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#2F6BFF"),
+        glassHighlight = false,
+        keyShadowColor = Color.parseColor("#3A000000"),
+        toolbarColor = Color.parseColor("#3C3F46"),
+        previewBackground = Color.parseColor("#FFFFFFFF"),
+        previewTextColor = Color.parseColor("#0D0D12"),
+        previewBorderColor = Color.parseColor("#22000000"),
+        isDark = false,
+        iosPanel = true,
+        pillColor = Color.parseColor("#B3FFFFFF"),
+    )
+
+    /** Glass Tối – iOS 26 bản tối: phím kính trong suốt, viền kính lỏng cong 3D. */
+    val GLASS_DARK = KeyboardTheme(
+        id = "glass_dark",
+        name = "Glass Tối",
+        backgroundTop = Color.parseColor("#23252C"),
+        backgroundBottom = Color.parseColor("#1A1C21"),
+        keyColor = Color.parseColor("#40FFFFFF"),
+        specialKeyColor = Color.parseColor("#33FFFFFF"),
+        accentKeyColor = Color.parseColor("#4D66BFFF"),
+        pressedKeyColor = Color.parseColor("#66FFFFFF"),
+        textColor = Color.parseColor("#FFFFFF"),
+        specialTextColor = Color.parseColor("#F0F2F5"),
+        accentTextColor = Color.parseColor("#9FD6FF"),
+        hintColor = Color.parseColor("#9AA0AA"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#66BFFF"),
+        glassHighlight = true,
+        keyShadowColor = Color.parseColor("#33000000"),
+        toolbarColor = Color.parseColor("#DDE3EA"),
+        previewBackground = Color.parseColor("#F02A2D35"),
+        previewTextColor = Color.parseColor("#FFFFFF"),
+        previewBorderColor = Color.parseColor("#80FFFFFF"),
+        isDark = true,
+        iosPanel = true,
+        pillColor = Color.parseColor("#1FFFFFFF"),
+    )
 
     val NEON = KeyboardTheme(
         id = "neon",
         name = "Liquid Glass",
         backgroundTop = Color.parseColor("#0B1020"),
         backgroundBottom = Color.parseColor("#141C38"),
-        keyColor = Color.parseColor("#26FFFFFF"),
-        specialKeyColor = Color.parseColor("#3DFFFFFF"),
+        keyColor = Color.parseColor("#40FFFFFF"),
+        specialKeyColor = Color.parseColor("#55FFFFFF"),
         accentKeyColor = Color.parseColor("#6600E5FF"),
         pressedKeyColor = Color.parseColor("#7300E5FF"),
         textColor = Color.parseColor("#EFFFFF"),
@@ -69,11 +131,12 @@ object ThemePresets {
         previewTextColor = Color.parseColor("#FFFFFF"),
         previewBorderColor = Color.parseColor("#00E5FF"),
         isDark = true,
+        pillColor = Color.parseColor("#1AFFFFFF"),
     )
 
     val OBSIDIAN = KeyboardTheme(
         id = "obsidian",
-        name = "Obsidian Matte",
+        name = "Obsidian",
         backgroundTop = Color.parseColor("#000000"),
         backgroundBottom = Color.parseColor("#000000"),
         keyColor = Color.parseColor("#161616"),
@@ -94,11 +157,12 @@ object ThemePresets {
         previewTextColor = Color.parseColor("#FFFFFF"),
         previewBorderColor = Color.parseColor("#80FFB300"),
         isDark = true,
+        pillColor = Color.parseColor("#1FFFFFFF"),
     )
 
     val LIGHT = KeyboardTheme(
         id = "light",
-        name = "Light Minimal",
+        name = "Light",
         backgroundTop = Color.parseColor("#EEF1F5"),
         backgroundBottom = Color.parseColor("#E4E8EE"),
         keyColor = Color.parseColor("#FFFFFF"),
@@ -119,9 +183,18 @@ object ThemePresets {
         previewTextColor = Color.parseColor("#1C1F24"),
         previewBorderColor = Color.parseColor("#22000000"),
         isDark = false,
+        pillColor = Color.parseColor("#CCFFFFFF"),
     )
 
-    val ALL = listOf(NEON, OBSIDIAN, LIGHT)
+    val ALL = listOf(DEFAULT, GLASS_DARK, NEON, OBSIDIAN, LIGHT)
 
-    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: NEON
+    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: DEFAULT
+
+    /** Theme thực dùng: nếu bật "Tự động sáng/tối" thì theo chế độ tối của máy. */
+    fun resolve(context: Context, settings: KeyboardSettings): KeyboardTheme {
+        if (!settings.autoTheme) return byId(settings.themeId)
+        val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        return if (night) GLASS_DARK else DEFAULT
+    }
 }

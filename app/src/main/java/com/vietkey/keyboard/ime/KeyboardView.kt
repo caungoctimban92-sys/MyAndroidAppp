@@ -136,6 +136,15 @@ class KeyboardView @JvmOverloads constructor(
     private var keyGap = dp(5f)
     private var cornerRadius = dp(8f)
     private var keyOpacity = 1f
+    private var showHints = false
+    private var showSpaceTag = true
+    private val clipPathTmp = android.graphics.Path()
+    private val specPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Chữ nhỏ ở góc phím Space: "VI" khi bật Telex, "EN" khi tắt. */
+    var languageTag: String = "VI"
+        set(value) { if (field != value) { field = value; invalidateKeyCache() } }
     private var glassClarity = 0.75f
     private val edgeMatrix = Matrix()
     /** Viền cong 3D: sáng ở mép trên, mờ giữa, ánh màu nhấn ở mép dưới (dựng lại khi đổi theme). */
@@ -224,7 +233,11 @@ class KeyboardView @JvmOverloads constructor(
         cornerRadius = dp(settings.cornerRadiusDp.toFloat())
         // Độ trong suốt kính 50–100% → mặt phím trong hơn (hệ số 1.0 → 0.5)
         glassClarity = settings.glassPercent / 100f
-        keyOpacity = settings.keyOpacityPercent / 100f * (1.5f - glassClarity)
+        // Theme kính: mặt phím trong theo thanh "Độ trong suốt kính" (90% → mặt phím chỉ còn ~20% màu gốc).
+        // Theme phím đặc (Mặc định, Obsidian, Light): phím luôn đặc như iOS.
+        keyOpacity = if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f) else 1f
+        showHints = settings.showHints
+        showSpaceTag = settings.iosBottomRow
         popupEnabled = settings.keyPopup
         drawableCache.clear()
         cacheValid = false
@@ -307,7 +320,7 @@ class KeyboardView @JvmOverloads constructor(
             pressedColor, (Color.alpha(pressedColor) * max(keyOpacity, 0.6f) * press).toInt().coerceIn(0, 255)
         )
         canvas.drawRoundRect(r, radius, radius, fillPaint)
-        drawGlow(canvas, r, radius, press)
+        if (!theme.iosPanel) drawGlow(canvas, r, radius, press)
         drawKeyContent(canvas, key, r)
     }
 
@@ -384,6 +397,7 @@ class KeyboardView @JvmOverloads constructor(
             canvas.drawRoundRect(r, radius - dp(1f), radius - dp(1f), strokePaint)
             r.inset(-dp(1f) - sw / 2f, -dp(1f) - sw / 2f)
             strokePaint.alpha = 255
+            drawGlassSpecular(canvas, r, radius)
         } else theme.borderColor?.let { border ->
             val sw = dp(theme.borderWidthDp)
             strokePaint.strokeWidth = sw
@@ -395,7 +409,7 @@ class KeyboardView @JvmOverloads constructor(
         }
 
         // 5. Viền phát sáng khi chạm (Glow)
-        if (press > 0f) drawGlow(canvas, r, radius, press)
+        if (press > 0f && !theme.iosPanel) drawGlow(canvas, r, radius, press)
 
         // 6. Nội dung phím
         drawKeyContent(canvas, key, r)
@@ -423,6 +437,29 @@ class KeyboardView @JvmOverloads constructor(
 
     private val tmpGlow = RectF()
 
+    /** Vệt phản chiếu cong ở góc trên-trái + dải khúc xạ sáng mờ sát đáy (kính lỏng). */
+    private fun drawGlassSpecular(canvas: Canvas, r: RectF, radius: Float) {
+        clipPathTmp.reset()
+        clipPathTmp.addRoundRect(r, radius, radius, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clipPathTmp)
+        val inset = dp(1.1f)
+        val endX = r.left + r.width() * 0.55f
+        specPaint.strokeWidth = dp(1.1f)
+        specPaint.shader = LinearGradient(r.left, 0f, endX, 0f,
+            intArrayOf(Color.TRANSPARENT, Color.argb(220, 255, 255, 255), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
+        val rr = (radius - inset).coerceAtLeast(0f)
+        tmpGlow.set(r.left + inset, r.top + inset, r.left + inset + 2 * rr, r.top + inset + 2 * rr)
+        canvas.drawArc(tmpGlow, 185f, 85f, false, specPaint)
+        canvas.drawLine(r.left + inset + rr, r.top + inset, endX, r.top + inset, specPaint)
+        val bandH = dp(6f)
+        bandPaint.shader = LinearGradient(0f, r.bottom - bandH, 0f, r.bottom,
+            Color.TRANSPARENT, Color.argb(34, 255, 255, 255), Shader.TileMode.CLAMP)
+        canvas.drawRect(r.left, r.bottom - bandH, r.right, r.bottom, bandPaint)
+        canvas.restore()
+    }
+
     private fun drawKeyContent(canvas: Canvas, key: Key, r: RectF) {
         val color = textColorFor(key)
         val iconRes = iconFor(key)
@@ -431,6 +468,11 @@ class KeyboardView @JvmOverloads constructor(
             return
         }
         val label = displayLabel(key)
+        if (key.type == KeyType.SPACE && showSpaceTag && keyboard?.mode != KeyboardMode.EMOJI) {
+            hintPaint.color = ColorUtils.setAlphaComponent(color, 140)
+            hintPaint.textSize = rowHeight * 0.19f
+            canvas.drawText(languageTag, r.right - dp(8f), r.bottom - dp(7f), hintPaint)
+        }
         if (label.isEmpty()) return
 
         val emoji = keyboard?.mode == KeyboardMode.EMOJI && key.type == KeyType.CHAR
@@ -454,7 +496,7 @@ class KeyboardView @JvmOverloads constructor(
 
         // Ký tự phụ ở góc trên bên phải
         val hint = key.hint
-        if (hint != null && keyboard?.mode == KeyboardMode.ALPHA) {
+        if (hint != null && showHints && keyboard?.mode == KeyboardMode.ALPHA) {
             hintPaint.color = theme.hintColor
             hintPaint.textSize = rowHeight * 0.21f
             canvas.drawText(hint, r.right - dp(4f), r.top + dp(2.5f) + hintPaint.textSize, hintPaint)
@@ -481,6 +523,7 @@ class KeyboardView @JvmOverloads constructor(
             ShiftState.CAPS -> R.drawable.ic_caps_lock
         }
         KeyType.DELETE -> R.drawable.ic_backspace
+        KeyType.EMOJI -> R.drawable.ic_emoji
         KeyType.ENTER -> if (enterAction.label == null) enterAction.iconRes else 0
         else -> 0
     }

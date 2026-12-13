@@ -107,6 +107,23 @@ class MainActivity : AppCompatActivity() {
     // setup
     private var setupRefresh: (() -> Unit)? = null
 
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        Toast.makeText(this,
+            if (granted) "Đã cho phép micro. Quay lại bàn phím và bấm micro để nói." else "Chưa có quyền micro nên chưa gõ bằng giọng nói được",
+            Toast.LENGTH_LONG).show()
+    }
+
+    private fun ensureMicPermission() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_REQUEST_MIC, false)) ensureMicPermission()
+    }
+
     private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) importBackground(uri)
     }
@@ -164,6 +181,8 @@ class MainActivity : AppCompatActivity() {
 
         showTab(1)
         autoCheckUpdate()
+        // bàn phím mở app để xin quyền micro
+        if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) ensureMicPermission()
     }
 
     override fun onResume() {
@@ -248,9 +267,9 @@ class MainActivity : AppCompatActivity() {
     private fun refreshCurrent() = replaceTop(stack.last().rebuild())
 
     private fun padPage(p: Page) {
-        val bottom = if (p.sub || p.preview != null) dpi(24f) else insetBottom + dpi(100f)
+        val bottom = if (p.sub) dpi(24f) else insetBottom + dpi(100f)
         p.body.setPadding(dpi(16f), insetTop + dpi(14f), dpi(16f), max(bottom, insetIme + dpi(16f)))
-        p.preview?.setPadding(0, 0, 0, insetBottom)
+        if (p.sub) p.preview?.setPadding(0, 0, 0, insetBottom)
     }
 
     // ================================================================= building blocks
@@ -635,13 +654,35 @@ class MainActivity : AppCompatActivity() {
         val p = newPage("Chủ đề", "Chọn giao diện cho bàn phím", false, false) { buildThemesPage() }
         val body = p.body
         val st = s
+
+        // chỗ giữ chỗ cho thẻ xem trước (thẻ thật nằm ở lớp phủ để thu gọn & dính khi cuộn)
+        val expandedH = dpi(300f)
+        val placeholder = View(this)
+        body.addView(placeholder, lp(top = 4f, h = expandedH))
+
+        // Tự động sáng / tối
+        val autoCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GlassDrawable(this@MainActivity)
+        }
+        body.addView(autoCard, lp(top = 16f))
+        switchRow(autoCard, R.drawable.ic_palette, "Tự động sáng / tối", "Theo chế độ sáng / tối của máy", st.autoTheme) {
+            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, it); refreshCurrent()
+        }
+
+        // 5 theme + ô ảnh nền
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val cards = ThemePresets.ALL.map { theme ->
-            themeCard(theme.name, theme.id == st.themeId && st.bgImagePath == null, ThemePreviewView(this, theme)) {
+            themeCard(theme.name, !st.autoTheme && theme.id == st.themeId, ThemePreviewView(this, theme), null) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(theme.id)
                 refreshCurrent()
             }
-        } + themeCard(if (st.bgImagePath != null) "Ảnh của bạn ✓" else "Ảnh của bạn", st.bgImagePath != null, photoTile(st)) {
+        } + themeCard("Ảnh nền của bạn", false, photoTile(st), if (st.bgImagePath != null) ({
+            st.bgImagePath?.let { File(it).delete() }
+            prefs.setBackgroundImage(null)
+            refreshCurrent()
+        }) else null) {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         cards.chunked(2).forEach { pair ->
@@ -651,29 +692,99 @@ class MainActivity : AppCompatActivity() {
             }
             grid.addView(r, lp(bottom = 14f))
         }
-        body.addView(grid, lp(top = 4f))
-        if (st.bgImagePath != null) {
-            body.addView(glassButton("Bỏ ảnh nền", false) {
-                st.bgImagePath?.let { File(it).delete() }
-                prefs.setBackgroundImage(null)
-                refreshCurrent()
-            }, lp(bottom = 4f))
-        }
+        body.addView(grid, lp(top = 16f))
+        body.addView(label("Ảnh nền đặt chồng lên theme đang chọn", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(14f), 0, 0, 0)
+        })
 
+        // Tùy chỉnh kính & nền
         val card = section(body, "Tùy chỉnh kính & nền")
         sliderRow(card, "Độ trong suốt kính", 50, 100, 5, st.glassPercent, "%",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GLASS, it) }) {
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GLASS, it); updatePreview() }) {
             GlassStyle.clarity = it / 100f
             GlassStyle.invalidateTree(rootFrame)
         }
-        sliderRow(card, "Độ tối lớp phủ ảnh", 0, 90, 5, st.dimPercent, "%",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_DIM, it) }) {}
-        sliderRow(card, "Độ đục mặt phím", 10, 100, 5, st.keyOpacityPercent, "%",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_OPACITY, it) }) {}
-        return p
+        card.addView(label("Áp dụng cho cả bàn phím và app", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(18f), 0, 0, dpi(10f))
+        })
+        if (st.bgImagePath != null) {
+            sliderRow(card, "Độ tối ảnh nền", 0, 90, 5, st.dimPercent, "%",
+                onRelease = { prefs.putInt(KeyboardPrefs.KEY_DIM, it); updatePreview() }) {}
+        }
+        return withCollapsingPreview(p, placeholder, expandedH)
     }
 
-    private fun themeCard(name: String, selected: Boolean, preview: View, onClick: () -> Unit): View {
+    /**
+     * Thẻ xem trước ở đầu trang. Khi cuộn xuống: thẻ co dần (300 → 150dp), dính ở mép trên,
+     * nền kính đậm dần, chữ "Chủ đề" nhỏ hiện trong thẻ (giống hiệu ứng app thời tiết).
+     */
+    private fun withCollapsingPreview(p: Page, placeholder: View, expandedH: Int): Page {
+        val collapsedH = dpi(150f)
+        val frame = FrameLayout(this)
+        frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
+
+        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(Color.argb(225, 10, 13, 28)) }
+        backing.alpha = 0
+        // thẻ chặn chạm: bàn phím bên trong chỉ để xem
+        val card = object : FrameLayout(this) {
+            override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = true
+        }.apply {
+            background = LayerDrawable(arrayOf(backing, GlassDrawable(this@MainActivity, 28f, 0, 1.2f)))
+            clipChildren = true
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(28f))
+            }
+        }
+        val st = s
+        val theme = ThemePresets.resolve(this, st)
+        val smallTitle = label("Chủ đề", 14f, bold = true).apply { alpha = 0f }
+        val caption = label(if (st.autoTheme) "Tự động · kính ${st.glassPercent}%" else "${theme.name} · kính ${st.glassPercent}%",
+            11.5f, GlassStyle.TEXT_DIM)
+        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(18f), dpi(12f), dpi(18f), 0) }
+        val headTitle = label("XEM TRƯỚC", 10.5f, GlassStyle.CYAN, true).apply { letterSpacing = 0.08f }
+        val titles = FrameLayout(this)
+        titles.addView(headTitle); titles.addView(smallTitle)
+        head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(caption)
+        card.addView(head, FrameLayout.LayoutParams(-1, -2))
+
+        val preview = buildPreviewKeyboard()
+        preview.pivotY = 0f
+        card.addView(preview, FrameLayout.LayoutParams(-1, -2).apply { topMargin = dpi(36f) })
+        frame.addView(card, FrameLayout.LayoutParams(-1, expandedH).apply {
+            leftMargin = dpi(12f); rightMargin = dpi(12f)
+        })
+
+        val range = (expandedH - collapsedH).toFloat()
+        fun sync() {
+            val sy = p.scroll.scrollY.toFloat()
+            val t = (sy / range).coerceIn(0f, 1f)
+            val pinTop = (insetTop + dpi(8f)).toFloat()
+            val natural = placeholder.top - sy
+            card.translationY = max(natural, pinTop)
+            val h = (expandedH - (expandedH - collapsedH) * t).toInt()
+            val lpCard = card.layoutParams
+            if (lpCard.height != h) { lpCard.height = h; card.layoutParams = lpCard }
+            // bàn phím thu nhỏ vừa thẻ
+            val ph = preview.measuredHeight.takeIf { it > 0 } ?: return
+            val avail = h - dpi(42f)
+            val scale = (avail.toFloat() / ph).coerceIn(0.2f, 1f)
+            preview.pivotX = preview.width / 2f
+            preview.scaleX = scale; preview.scaleY = scale
+            backing.alpha = (255 * t).toInt()
+            smallTitle.alpha = t
+            headTitle.alpha = 1f - t
+            card.invalidate()
+        }
+        p.scroll.setOnScrollChangeListener { _, _, _, _, _ -> sync() }
+        placeholder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
+        preview.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
+        return Page(frame, p.scroll, p.body, p.sub, p.rebuild, preview)
+    }
+
+    private fun themeCard(name: String, selected: Boolean, preview: View, onRemove: (() -> Unit)?, onClick: () -> Unit): View {
         val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GlassDrawable(this@MainActivity, 22f,
@@ -681,7 +792,22 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(12f))
             setOnClickListener { onClick() }
         }
-        c.addView(preview, lp())
+        val holder = FrameLayout(this)
+        holder.addView(preview, FrameLayout.LayoutParams(-1, -2))
+        if (onRemove != null) {
+            // nút ✕ bỏ ảnh nền
+            holder.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                background = LayerDrawable(arrayOf(
+                    GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(120, 0, 0, 0)) },
+                    GlassDrawable(this@MainActivity, 13f, 0, 1.3f),
+                ))
+                setPadding(dpi(5f), dpi(5f), dpi(5f), dpi(5f))
+                setOnClickListener { onRemove() }
+            }, FrameLayout.LayoutParams(dpi(26f), dpi(26f), Gravity.TOP or Gravity.END).apply { setMargins(0, dpi(6f), dpi(6f), 0) })
+        }
+        c.addView(holder, lp())
         val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(4f), dpi(10f), dpi(2f), 0) }
         r.addView(label(name, 14.5f, bold = selected), LinearLayout.LayoutParams(0, -2, 1f))
         if (selected) r.addView(ImageView(this).apply {
@@ -777,8 +903,22 @@ class MainActivity : AppCompatActivity() {
         switchRow(card, null, "Bong bóng phóng to ký tự", "Hiện ký tự phía trên ngón tay", st.keyPopup) {
             prefs.putBool(KeyboardPrefs.KEY_POPUP, it); updatePreview()
         }
+        switchRow(card, null, "Hiện ký tự phụ trên phím", "Số, ký hiệu nhỏ ở góc phím (nhấn giữ vẫn gõ được khi ẩn)", st.showHints) {
+            prefs.putBool(KeyboardPrefs.KEY_SHOW_HINTS, it); updatePreview()
+        }
+        val tools = section(p.body, "Bố cục kiểu iOS")
+        switchRow(tools, null, "Hàng dưới kiểu iOS", "123 · ☺ · Space · Enter, quả địa cầu đổi VI/EN", st.iosBottomRow) {
+            prefs.putBool(KeyboardPrefs.KEY_IOS_ROW, it); updatePreview()
+        }
+        switchRow(tools, null, "Nút micro", "Gõ bằng giọng nói ở góc phải dưới", st.showMic) {
+            prefs.putBool(KeyboardPrefs.KEY_SHOW_MIC, it); updatePreview()
+            if (it) ensureMicPermission()
+        }
+        switchRow(tools, null, "Thanh tìm kiếm", "Viên kính tìm Google nổi phía trên bàn phím", st.searchBar) {
+            prefs.putBool(KeyboardPrefs.KEY_SEARCH_BAR, it)
+        }
         section(p.body, "Chữ trên phím Space").let { c ->
-            c.addView(glassField("Tiếng Việt", st.spaceLabel, false) {
+            c.addView(glassField("Để trống như iOS", st.spaceLabel, false) {
                 prefs.putString(KeyboardPrefs.KEY_SPACE_LABEL, it); updatePreview()
             }, lp(top = 6f, bottom = 6f).apply { marginStart = dpi(10f); marginEnd = dpi(10f) })
         }
@@ -838,6 +978,10 @@ class MainActivity : AppCompatActivity() {
                         }
                         renderPreview(preview)
                     }
+                    KeyType.EMOJI -> {
+                        previewMode = if (previewMode == KeyboardMode.EMOJI) KeyboardMode.ALPHA else KeyboardMode.EMOJI
+                        renderPreview(preview)
+                    }
                     KeyType.EMOJI_NAV -> {
                         val n = KeyboardLayouts.EMOJI_PAGES.size
                         previewEmojiPage = (previewEmojiPage + if (key.code == KeyCodes.EMOJI_NEXT) 1 else n - 1) % n
@@ -867,7 +1011,7 @@ class MainActivity : AppCompatActivity() {
         val st = s
         feedback.hapticEnabled = st.haptic
         feedback.soundEnabled = st.sound
-        preview.applySettings(ThemePresets.byId(st.themeId), st)
+        preview.applySettings(ThemePresets.resolve(this, st), st)
         preview.setTelexState(st.telex)
         preview.setSuggestions(listOf("Tiếng", "Việt", "tiếp"))
         renderPreview(preview)
@@ -875,11 +1019,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderPreview(preview: KeyboardRootView) {
         val st = s
-        val label = st.spaceLabel.ifBlank { "Tiếng Việt" }
+        val label = st.spaceLabel
+        val ios = st.iosBottomRow
         preview.keyboardView.keyboard = when (previewMode) {
-            KeyboardMode.ALPHA -> KeyboardLayouts.alpha(st.numberRow, label)
-            KeyboardMode.SYMBOLS -> KeyboardLayouts.symbols(label)
-            KeyboardMode.SYMBOLS2 -> KeyboardLayouts.symbols2(label)
+            KeyboardMode.ALPHA -> KeyboardLayouts.alpha(st.numberRow, label, ios)
+            KeyboardMode.SYMBOLS -> KeyboardLayouts.symbols(label, ios)
+            KeyboardMode.SYMBOLS2 -> KeyboardLayouts.symbols2(label, ios)
             KeyboardMode.EMOJI -> KeyboardLayouts.emoji(previewEmojiPage)
         }
         preview.keyboardView.shiftState = if (previewMode == KeyboardMode.ALPHA) previewShift else ShiftState.OFF
@@ -1057,5 +1202,10 @@ class MainActivity : AppCompatActivity() {
                 canvas.drawRoundRect(r, h / 2, h / 2, paint)
             }
         }
+    }
+
+    companion object {
+        /** Bàn phím mở app kèm cờ này khi cần xin quyền micro. */
+        const val EXTRA_REQUEST_MIC = "request_mic"
     }
 }

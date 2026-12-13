@@ -35,6 +35,16 @@ data class KeyboardSettings(
     /** Vị trí bàn phím thả nổi: lệch ngang (dp, 0 = giữa) và khoảng cách tới đáy (dp). */
     val floatOffsetXDp: Int,
     val floatBottomDp: Int,
+    /** Tự dùng Mặc định (sáng) / Glass Tối theo chế độ tối của máy. */
+    val autoTheme: Boolean,
+    /** Thanh tìm kiếm kính nổi phía trên bàn phím. */
+    val searchBar: Boolean,
+    /** Hàng dưới kiểu iOS: 123 · ☺ · Space · Enter (thay cho ?123 , Space . Enter). */
+    val iosBottomRow: Boolean,
+    /** Hiện ký tự phụ nhỏ ở góc phím (nhấn giữ vẫn gõ được khi ẩn). */
+    val showHints: Boolean,
+    /** Nút micro gõ bằng giọng nói ở góc phải dưới. */
+    val showMic: Boolean,
 )
 
 /**
@@ -69,6 +79,11 @@ class KeyboardPrefs(context: Context) {
             .getOrDefault(LayoutMode.NORMAL),
         floatOffsetXDp = sp.getInt(KEY_FLOAT_X, 0),
         floatBottomDp = sp.getInt(KEY_FLOAT_BOTTOM, 120).coerceAtLeast(0),
+        autoTheme = sp.getBoolean(KEY_AUTO_THEME, false),
+        searchBar = sp.getBoolean(KEY_SEARCH_BAR, true),
+        iosBottomRow = sp.getBoolean(KEY_IOS_ROW, true),
+        showHints = sp.getBoolean(KEY_SHOW_HINTS, false),
+        showMic = sp.getBoolean(KEY_SHOW_MIC, true),
     )
 
     fun putInt(key: String, v: Int) = sp.edit { putInt(key, v) }
@@ -91,7 +106,7 @@ class KeyboardPrefs(context: Context) {
         for (k in listOf(
             KEY_THEME, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
             KEY_NUMBER_ROW, KEY_POPUP, KEY_SPACE_LABEL, KEY_LAYOUT_MODE,
-            KEY_FLOAT_X, KEY_FLOAT_BOTTOM,
+            KEY_FLOAT_X, KEY_FLOAT_BOTTOM, KEY_AUTO_THEME, KEY_SEARCH_BAR, KEY_IOS_ROW, KEY_SHOW_HINTS,
         )) remove(k)
         putLong(KEY_BG_STAMP, System.currentTimeMillis())
     }
@@ -121,17 +136,22 @@ class KeyboardPrefs(context: Context) {
         const val KEY_LAYOUT_MODE = "layout_mode"
         const val KEY_FLOAT_X = "float_x_dp"
         const val KEY_FLOAT_BOTTOM = "float_bottom_dp"
+        const val KEY_AUTO_THEME = "auto_theme"
+        const val KEY_SEARCH_BAR = "search_bar"
+        const val KEY_IOS_ROW = "ios_bottom_row"
+        const val KEY_SHOW_HINTS = "show_hints"
+        const val KEY_SHOW_MIC = "show_mic"
 
-        const val DEF_THEME = "neon"
+        const val DEF_THEME = "default"
         const val DEF_DIM = 40
         const val DEF_OPACITY = 70
-        const val DEF_GLASS = 75
+        const val DEF_GLASS = 90
         const val DEF_HEIGHT = 110
-        const val DEF_CORNER = 10
+        const val DEF_CORNER = 9
         const val DEF_GAP = 5
         const val DEF_NUMBER_ROW = false
         const val DEF_POPUP = true
-        const val DEF_SPACE_LABEL = "Tiếng Việt"
+        const val DEF_SPACE_LABEL = ""
         const val DEF_HAPTIC = true
         const val DEF_SOUND = false
         const val DEF_TELEX = true
