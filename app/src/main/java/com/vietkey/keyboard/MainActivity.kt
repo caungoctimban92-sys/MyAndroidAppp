@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootFrame: FrameLayout
     private lateinit var pageHost: FrameLayout
     private lateinit var nav: LinearLayout
+    private lateinit var navFade: View
     private val navItems = ArrayList<Pair<ImageView, TextView>>()
 
     private class Page(
@@ -131,6 +132,13 @@ class MainActivity : AppCompatActivity() {
         rootFrame = FrameLayout(this).apply { background = LiquidBackgroundDrawable() }
         pageHost = FrameLayout(this)
         rootFrame.addView(pageHost, FrameLayout.LayoutParams(-1, -1))
+        // lớp mờ dần ở đáy: nội dung cuộn chìm dần trước khi tới thanh tab
+        navFade = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(0, 9, 11, 26), Color.argb(235, 9, 11, 26)))
+            isClickable = false
+        }
+        rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(150f), Gravity.BOTTOM))
         nav = buildBottomNav()
         rootFrame.addView(nav, FrameLayout.LayoutParams(dpi(300f), dpi(64f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setContentView(rootFrame)
@@ -142,6 +150,7 @@ class MainActivity : AppCompatActivity() {
             insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             (nav.layoutParams as FrameLayout.LayoutParams).bottomMargin = insetBottom + dpi(14f)
             nav.visibility = if (insetIme > 0 || stack.lastOrNull()?.sub == true) View.GONE else View.VISIBLE
+            navFade.visibility = nav.visibility
             nav.requestLayout()
             stack.lastOrNull()?.let { padPage(it) }
             WindowInsetsCompat.CONSUMED
@@ -198,6 +207,7 @@ class MainActivity : AppCompatActivity() {
                 GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f) else null
         }
         nav.visibility = if (insetIme > 0) View.GONE else View.VISIBLE
+        navFade.visibility = nav.visibility
     }
 
     private fun pushPage(page: Page) {
@@ -206,6 +216,7 @@ class MainActivity : AppCompatActivity() {
         pageHost.addView(page.root, FrameLayout.LayoutParams(-1, -1))
         padPage(page)
         nav.visibility = View.GONE
+        navFade.visibility = View.GONE
         page.root.alpha = 0f
         page.root.translationX = dp(40f)
         page.root.animate().alpha(1f).translationX(0f).setDuration(180).start()
@@ -219,6 +230,7 @@ class MainActivity : AppCompatActivity() {
         // trang trước có thể cần làm mới (vd. phụ đề "Telex · kiểu mới")
         replaceTop(prev.rebuild())
         nav.visibility = if (stack.size == 1 && insetIme == 0) View.VISIBLE else View.GONE
+        navFade.visibility = nav.visibility
     }
 
     /** Dựng lại trang trên cùng (giữ vị trí cuộn). */
@@ -447,7 +459,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildBottomNav(): LinearLayout {
         val bar = LinearLayout(this).apply {
             background = LayerDrawable(arrayOf(
-                GradientDrawable().apply { cornerRadius = dp(32f); setColor(Color.argb(110, 10, 14, 30)) },
+                GradientDrawable().apply { cornerRadius = dp(32f); setColor(Color.argb(205, 10, 14, 30)) },
                 GlassDrawable(this@MainActivity, 32f, 0, 1.3f),
             ))
             setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f))
@@ -517,8 +529,10 @@ class MainActivity : AppCompatActivity() {
         }
         setupRefresh?.invoke()
 
-        // Ô gõ thử
-        body.addView(glassField("Gõ thử tại đây…", "", true, null), lp(top = 12f))
+        // Ô gõ thử: chỗ giữ chỗ trong danh sách; ô thật nằm trên lớp phủ để có thể "dính" ở mép trên
+        val testHeight = dpi(64f)
+        val placeholder = View(this)
+        body.addView(placeholder, lp(top = 12f, h = testHeight))
 
         var card = section(body, "Bàn phím")
         navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chiều cao, một tay, thả nổi") { pushPage(buildLayoutPage()) }
@@ -556,7 +570,55 @@ class MainActivity : AppCompatActivity() {
             GlassStyle.invalidateTree(rootFrame)
             Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
         }
-        return p
+        return withStickyTestField(p, placeholder, testHeight)
+    }
+
+    /**
+     * Ô "Gõ thử" trôi theo danh sách; khi cuộn tới mép trên thì dính lại ở đó
+     * (nền kính đậm dần + hiệu ứng nảy nhẹ), cuộn ngược lại thì trả về chỗ cũ.
+     */
+    private fun withStickyTestField(p: Page, placeholder: View, height: Int): Page {
+        val frame = FrameLayout(this)
+        frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
+
+        // nền đậm dần khi dính (để chữ không lẫn với nội dung cuộn phía dưới)
+        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(Color.argb(215, 10, 14, 30)) }
+        backing.alpha = 0
+        val field = glassField("Gõ thử tại đây…", "", true, null).apply {
+            minLines = 1
+            background = LayerDrawable(arrayOf(backing, GlassDrawable(this@MainActivity, 18f)))
+            pivotY = 0f
+        }
+        frame.addView(field, FrameLayout.LayoutParams(-1, height).apply {
+            leftMargin = dpi(16f); rightMargin = dpi(16f)
+        })
+
+        var pinned = false
+        var backingAnim: android.animation.ValueAnimator? = null
+        fun sync() {
+            val natural = (placeholder.top - p.scroll.scrollY).toFloat()
+            val pinTop = (insetTop + dpi(8f)).toFloat()
+            field.translationY = max(natural, pinTop)
+            val nowPinned = natural < pinTop
+            if (nowPinned == pinned) return
+            pinned = nowPinned
+            // hiệu ứng: nảy nhẹ khi dính, viền/nền kính đậm dần
+            field.animate().cancel()
+            if (nowPinned) {
+                field.scaleX = 0.96f; field.scaleY = 0.96f
+                field.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+            }
+            backingAnim?.cancel()
+            backingAnim = android.animation.ValueAnimator.ofInt(backing.alpha, if (nowPinned) 255 else 0).apply {
+                duration = 220
+                addUpdateListener { backing.alpha = it.animatedValue as Int; field.invalidate() }
+                start()
+            }
+        }
+        p.scroll.setOnScrollChangeListener { _, _, _, _, _ -> sync() }
+        placeholder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
+        return Page(frame, p.scroll, p.body, p.sub, p.rebuild, p.preview)
     }
 
     private fun isKeyboardEnabled(): Boolean =
