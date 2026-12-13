@@ -242,7 +242,8 @@ class KeyboardView @JvmOverloads constructor(
         glassClarity = settings.glassPercent / 100f
         // Theme kính: mặt phím trong theo thanh "Độ trong suốt kính" (90% → mặt phím chỉ còn ~20% màu gốc).
         // Theme phím đặc (Mặc định, Obsidian, Light): phím luôn đặc như iOS.
-        keyOpacity = if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f)
+        keyOpacity = if (theme.id == ThemePresets.CLEAR.id) 1f   // Trong suốt: dùng thẳng độ trong của màu phím
+        else if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f)
         // Theme phím đặc (Mặc định…): phím gần như đục như iPhone (80–100%) để chữ luôn rõ;
         // phần trong suốt nằm ở tấm nền phía sau phím
         else 1f
@@ -527,7 +528,10 @@ class KeyboardView @JvmOverloads constructor(
 
         textPaint.color = color
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
-        if (theme.id.endsWith("_img")) {
+        // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
+        textPaint.isFakeBoldText = theme.id == ThemePresets.CLEAR.id
+        if (theme.id == ThemePresets.CLEAR.id) textPaint.setShadowLayer(dp(2.5f), 0f, dp(0.6f), 0x80000000.toInt())
+        else if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
             else textPaint.setShadowLayer(dp(2.5f), 0f, 0f, 0xCCFFFFFF.toInt())
         }

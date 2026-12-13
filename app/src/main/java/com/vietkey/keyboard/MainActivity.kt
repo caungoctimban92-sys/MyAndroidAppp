@@ -451,6 +451,7 @@ class MainActivity : AppCompatActivity() {
             val active = i == selected
             val tv = label(text, 14f, if (active) GlassStyle.TEXT else GlassStyle.TEXT_DIM, active).apply {
                 gravity = Gravity.CENTER
+                maxLines = 1
                 setPadding(0, dpi(12f), 0, dpi(12f))
                 if (active) background = GlassDrawable(this@MainActivity, 16f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 46), 1.2f)
                 setOnClickListener { if (!active) onSelect(i) }
@@ -738,10 +739,12 @@ class MainActivity : AppCompatActivity() {
 
         // Giao diện: Sáng · Tối · Tự động (như iPhone)
         val card = section(body, "Giao diện")
-        val appearance = if (st.autoTheme) 2 else if (ThemePresets.byId(st.themeId) == ThemePresets.GLASS_DARK) 1 else 0
-        segmented(card, listOf("☀  Sáng", "☾  Tối", "◐  Tự động"), appearance) { i ->
-            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, i == 2)
-            if (i < 2) prefs.setTheme(if (i == 0) ThemePresets.DEFAULT.id else ThemePresets.GLASS_DARK.id)
+        val appearance = if (st.autoTheme) 3 else when (ThemePresets.byId(st.themeId)) {
+            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; else -> 0
+        }
+        segmented(card, listOf("Sáng", "Tối", "Trong suốt", "Tự động"), appearance) { i ->
+            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, i == 3)
+            if (i < 3) prefs.setTheme(listOf(ThemePresets.DEFAULT, ThemePresets.GLASS_DARK, ThemePresets.CLEAR)[i].id)
             refreshCurrent()
         }
         body.addView(label("Tự động: theo chế độ sáng / tối của máy", 11.5f, GlassStyle.TEXT_DIM).apply {

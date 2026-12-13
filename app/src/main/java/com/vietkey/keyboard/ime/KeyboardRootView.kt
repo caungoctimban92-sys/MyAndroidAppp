@@ -839,7 +839,7 @@ class KeyboardRootView @JvmOverloads constructor(
      * Tấm nền khi không có hình nền: mờ đục như iPhone (≈93%) → nội dung app phía sau không lộ qua
      * khe phím, chữ luôn rõ. (Android không cho bàn phím làm nhòe màn hình phía sau.)
      */
-    private fun panelAlpha(): Int = 252
+    private fun panelAlpha(): Int = if (theme.id == ThemePresets.CLEAR.id) 150 else 252
 
 
 

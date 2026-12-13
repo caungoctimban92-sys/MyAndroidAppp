@@ -108,6 +108,34 @@ object ThemePresets {
         pillColor = Color.parseColor("#1FFFFFFF"),
     )
 
+    /** Trong suốt (như chế độ "Clear" của iPhone): tấm nền trong mờ, phím kính trắng, chữ trắng đậm. */
+    val CLEAR = KeyboardTheme(
+        id = "clear",
+        name = "Trong suốt",
+        backgroundTop = Color.parseColor("#8E8A9A"),
+        backgroundBottom = Color.parseColor("#7A7688"),
+        keyColor = Color.parseColor("#8CFFFFFF"),
+        specialKeyColor = Color.parseColor("#66FFFFFF"),
+        accentKeyColor = Color.parseColor("#A6FFFFFF"),
+        pressedKeyColor = Color.parseColor("#D9FFFFFF"),
+        textColor = Color.parseColor("#FFFFFF"),
+        specialTextColor = Color.parseColor("#FFFFFF"),
+        accentTextColor = Color.parseColor("#FFFFFF"),
+        hintColor = Color.parseColor("#CCFFFFFF"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#FFFFFF"),
+        glassHighlight = true,
+        keyShadowColor = Color.parseColor("#26000000"),
+        toolbarColor = Color.parseColor("#FFFFFF"),
+        previewBackground = Color.parseColor("#F2EDEBF2"),
+        previewTextColor = Color.parseColor("#1C1F24"),
+        previewBorderColor = Color.parseColor("#80FFFFFF"),
+        isDark = true,
+        iosPanel = true,
+        pillColor = Color.parseColor("#33FFFFFF"),
+    )
+
     val NEON = KeyboardTheme(
         id = "neon",
         name = "Liquid Glass",
@@ -187,11 +215,12 @@ object ThemePresets {
     )
 
     /** Chỉ còn 2 giao diện như iPhone: Sáng & Tối (+ Tự động theo máy). */
-    val ALL = listOf(DEFAULT, GLASS_DARK)
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
         GLASS_DARK.id, NEON.id, OBSIDIAN.id -> GLASS_DARK
+        CLEAR.id -> CLEAR
         else -> DEFAULT
     }
 
