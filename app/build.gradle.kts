@@ -26,6 +26,13 @@ android {
     val keystoreFile = rootProject.file("keystore/vietkey.jks")
     val hasReleaseKey = !keyPassword.isNullOrEmpty() && keystoreFile.exists()
     signingConfigs {
+        // Khóa thử cố định trong repo → các bản thử (test-build) cài đè lên nhau được.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (hasReleaseKey) {
             create("vietkey") {
                 storeFile = keystoreFile

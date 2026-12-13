@@ -84,9 +84,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: test-build
-          name: Vie-KeyBoard bản thử ${{ env.APP_VERSION }} (chưa có khóa ký cố định)
+          name: Vie-KeyBoard bản thử ${{ env.APP_VERSION }} (khóa thử)
           body: |
-            Bản thử ${{ env.APP_VERSION }} – ký bằng khóa debug tạm thời, cần gỡ bản cũ trước khi cài.
+            Bản thử ${{ env.APP_VERSION }} – ký bằng khóa thử cố định – từ bản này trở đi cài đè được.
             Thêm secret VIETKEY_KEY_PASSWORD để có bản phát hành chính thức cập nhật đè được.
           prerelease: true
           make_latest: false
