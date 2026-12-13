@@ -177,7 +177,7 @@ class KeyboardView @JvmOverloads constructor(
     private var popupEnabled = true
     private val padTop get() = dp(6f)
     private val padBottom get() = dp(4f)
-    private val padSide get() = dp(1.5f)
+    private val padSide get() = dp(0.5f)
 
     val currentRowHeight: Float get() = rowHeight
 
@@ -821,7 +821,7 @@ class KeyboardView @JvmOverloads constructor(
     companion object {
         const val BASE_ROW_HEIGHT_DP = 56f
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
-        private const val KEY_ASPECT = 1.42f
+        private const val KEY_ASPECT = 1.32f
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L

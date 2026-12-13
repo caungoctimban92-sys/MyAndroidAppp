@@ -123,7 +123,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val searchHeight get() = dp(46f).toInt()
     private val searchGap get() = dp(8f).toInt()
     /** Lề tấm kính kiểu iOS so với mép màn hình. */
-    private val panelInset: Int get() = if (theme.iosPanel && mode == LayoutMode.NORMAL) dp(3f).toInt() else 0
+    private val panelInset: Int get() = if (theme.iosPanel && mode == LayoutMode.NORMAL) dp(1.5f).toInt() else 0
     private val panelRadius get() = if (theme.iosPanel) dp(30f) else dp(22f)
 
     // vị trí thả nổi (dp)
@@ -221,7 +221,8 @@ class KeyboardRootView @JvmOverloads constructor(
         ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             if (!previewMode) {
                 val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-                v.setPadding(nav.left, 0, nav.right, nav.bottom)
+                // hàng địa cầu / micro hạ xuống gần thanh vuốt (như iPhone): chỉ chừa một nửa vùng điều hướng
+                v.setPadding(nav.left, 0, nav.right, nav.bottom / 2)
             }
             insets
         }
