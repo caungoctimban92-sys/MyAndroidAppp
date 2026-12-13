@@ -57,7 +57,7 @@ private fun Context.dp(v: Float) = v * resources.displayMetrics.density
 class ImageBackgroundDrawable(private val bitmap: android.graphics.Bitmap) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val matrix = android.graphics.Matrix()
-    private val shade = Paint().apply { color = Color.argb(100, 30, 0, 0) }
+    private val shade = Paint().apply { color = Color.argb(72, 30, 0, 0) }
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         val s = max(bounds.width() / bitmap.width.toFloat(), bounds.height() / bitmap.height.toFloat())
