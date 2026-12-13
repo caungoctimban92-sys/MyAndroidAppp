@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 /**
  * Khung chứa toàn bộ bàn phím: vẽ nền (gradient hoặc ảnh + lớp phủ tối),
  * chứa thanh công cụ, KeyboardView, lớp bong bóng preview;
- * điều khiển 3 chế độ Thường / Một tay / Thả nổi.
+ * điều khiển 2 chế độ Thường / Thả nổi.
  * Dùng chung cho InputMethodService và phần xem trước trong app cài đặt.
  */
 class KeyboardRootView @JvmOverloads constructor(
@@ -56,7 +56,6 @@ class KeyboardRootView @JvmOverloads constructor(
         fun onEmojiClicked()
         fun onTelexClicked()
         fun onSuggestionClicked(text: String)
-        fun onOneHandSwitchSide() {}
         fun onExitSpecialMode() {}
         fun onFloatMoved(xDp: Int, bottomDp: Int) {}
     }
@@ -65,15 +64,12 @@ class KeyboardRootView @JvmOverloads constructor(
         private set
     private lateinit var content: LinearLayout
     private lateinit var keyboardRow: FrameLayout
-    private lateinit var sidePanel: LinearLayout
     private lateinit var floatBar: FrameLayout
     private lateinit var floatGrip: View
     private lateinit var overlay: KeyPreviewOverlay
     private lateinit var btnSettings: ImageButton
     private lateinit var btnEmoji: ImageButton
     private lateinit var btnTelex: TextView
-    private lateinit var btnSideSwitch: ImageButton
-    private lateinit var btnSideFull: ImageButton
     private lateinit var btnFloatDock: ImageButton
     private lateinit var suggestionScroll: HorizontalScrollView
     private lateinit var suggestionContainer: LinearLayout
@@ -126,15 +122,12 @@ class KeyboardRootView @JvmOverloads constructor(
         content = findViewById(R.id.keyboard_content)
         keyboardRow = findViewById(R.id.keyboard_row)
         keyboardView = findViewById(R.id.keyboard_view)
-        sidePanel = findViewById(R.id.side_panel)
         floatBar = findViewById(R.id.float_bar)
         floatGrip = findViewById(R.id.float_grip)
         overlay = findViewById(R.id.key_preview_overlay)
         btnSettings = findViewById(R.id.btn_settings)
         btnEmoji = findViewById(R.id.btn_emoji)
         btnTelex = findViewById(R.id.btn_telex)
-        btnSideSwitch = findViewById(R.id.btn_side_switch)
-        btnSideFull = findViewById(R.id.btn_side_full)
         btnFloatDock = findViewById(R.id.btn_float_dock)
         suggestionScroll = findViewById(R.id.suggestion_scroll)
         suggestionContainer = findViewById(R.id.suggestion_container)
@@ -142,8 +135,6 @@ class KeyboardRootView @JvmOverloads constructor(
         btnSettings.setOnClickListener { toolbarListener?.onSettingsClicked() }
         btnEmoji.setOnClickListener { toolbarListener?.onEmojiClicked() }
         btnTelex.setOnClickListener { toolbarListener?.onTelexClicked() }
-        btnSideSwitch.setOnClickListener { toolbarListener?.onOneHandSwitchSide() }
-        btnSideFull.setOnClickListener { toolbarListener?.onExitSpecialMode() }
         btnFloatDock.setOnClickListener { toolbarListener?.onExitSpecialMode() }
         setupFloatDrag()
 
@@ -194,7 +185,6 @@ class KeyboardRootView @JvmOverloads constructor(
         val s = settings
         val clLp = content.layoutParams as LayoutParams
         val kbLp = keyboardView.layoutParams as LayoutParams
-        val spLp = sidePanel.layoutParams as LayoutParams
 
         when (mode) {
             LayoutMode.NORMAL -> {
@@ -203,17 +193,6 @@ class KeyboardRootView @JvmOverloads constructor(
                 clLp.topMargin = keyboardTop
                 kbLp.width = ViewGroup.LayoutParams.MATCH_PARENT
                 kbLp.gravity = Gravity.TOP or Gravity.START
-            }
-            LayoutMode.ONE_HAND -> {
-                val right = s?.oneHandRight ?: true
-                val kbW = innerW * (s?.oneHandWidthPercent ?: 80) / 100
-                clLp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                clLp.leftMargin = 0
-                clLp.topMargin = keyboardTop
-                kbLp.width = kbW
-                kbLp.gravity = Gravity.TOP or (if (right) Gravity.END else Gravity.START)
-                spLp.width = innerW - kbW
-                spLp.gravity = if (right) Gravity.START else Gravity.END
             }
             LayoutMode.FLOATING -> {
                 val fw = (innerW * 0.9f).toInt()
@@ -313,7 +292,6 @@ class KeyboardRootView @JvmOverloads constructor(
         val needed = keyboardView.currentRowHeight * 1.25f - toolbarH - dp(4f) - dp(6f) + dp(4f)
         keyboardTop = if (settings.keyPopup) max(0f, needed).toInt() else 0
 
-        sidePanel.visibility = if (settings.layoutMode == LayoutMode.ONE_HAND) View.VISIBLE else View.GONE
         floatBar.visibility = if (settings.layoutMode == LayoutMode.FLOATING) View.VISIBLE else View.GONE
         bgBaked = null
         styleToolbar()
@@ -389,14 +367,6 @@ class KeyboardRootView @JvmOverloads constructor(
         btnSettings.imageTintList = tint
         btnEmoji.imageTintList = tint
         btnFloatDock.imageTintList = tint
-        for (b in listOf(btnSideSwitch, btnSideFull)) {
-            b.imageTintList = ColorStateList.valueOf(theme.glowColor)
-            b.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(ColorUtils.setAlphaComponent(theme.glowColor, 40))
-                setStroke(dp(1f).toInt(), ColorUtils.setAlphaComponent(theme.glowColor, 170))
-            }
-        }
         floatGrip.background = GradientDrawable().apply {
             cornerRadius = dp(3f)
             setColor(ColorUtils.setAlphaComponent(theme.toolbarColor, 200))

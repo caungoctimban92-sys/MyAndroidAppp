@@ -509,11 +509,7 @@ class VietKeyIME : InputMethodService(),
         updateSuggestions()
     }
 
-    // ---- một tay / thả nổi
-    override fun onOneHandSwitchSide() {
-        prefs.setOneHandRight(!settings.oneHandRight)
-    }
-
+    // ---- thả nổi
     override fun onExitSpecialMode() {
         prefs.setLayoutMode(LayoutMode.NORMAL)
     }

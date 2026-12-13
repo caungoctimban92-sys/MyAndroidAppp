@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /** Chế độ hiển thị bàn phím. */
-enum class LayoutMode { NORMAL, ONE_HAND, FLOATING }
+enum class LayoutMode { NORMAL, FLOATING }
 
 /**
  * Ảnh chụp (snapshot) toàn bộ cấu hình bàn phím tại một thời điểm.
@@ -32,8 +32,6 @@ data class KeyboardSettings(
     val autoCorrect: Boolean,
     val restoreEnglish: Boolean,
     val layoutMode: LayoutMode,
-    val oneHandRight: Boolean,
-    val oneHandWidthPercent: Int,
     /** Vị trí bàn phím thả nổi: lệch ngang (dp, 0 = giữa) và khoảng cách tới đáy (dp). */
     val floatOffsetXDp: Int,
     val floatBottomDp: Int,
@@ -69,8 +67,6 @@ class KeyboardPrefs(context: Context) {
         restoreEnglish = sp.getBoolean(KEY_RESTORE_EN, true),
         layoutMode = runCatching { LayoutMode.valueOf(sp.getString(KEY_LAYOUT_MODE, null) ?: "") }
             .getOrDefault(LayoutMode.NORMAL),
-        oneHandRight = sp.getBoolean(KEY_ONE_HAND_RIGHT, true),
-        oneHandWidthPercent = snap(sp.getInt(KEY_ONE_HAND_WIDTH, 80), 60, 90, 5),
         floatOffsetXDp = sp.getInt(KEY_FLOAT_X, 0),
         floatBottomDp = sp.getInt(KEY_FLOAT_BOTTOM, 120).coerceAtLeast(0),
     )
@@ -86,7 +82,6 @@ class KeyboardPrefs(context: Context) {
     }
     fun setTelex(v: Boolean) = putBool(KEY_TELEX, v)
     fun setLayoutMode(m: LayoutMode) = putString(KEY_LAYOUT_MODE, m.name)
-    fun setOneHandRight(v: Boolean) = putBool(KEY_ONE_HAND_RIGHT, v)
     fun setFloatPosition(xDp: Int, bottomDp: Int) = sp.edit {
         putInt(KEY_FLOAT_X, xDp); putInt(KEY_FLOAT_BOTTOM, bottomDp)
     }
@@ -95,8 +90,8 @@ class KeyboardPrefs(context: Context) {
     fun resetAppearance() = sp.edit {
         for (k in listOf(
             KEY_THEME, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
-            KEY_NUMBER_ROW, KEY_POPUP, KEY_SPACE_LABEL, KEY_LAYOUT_MODE, KEY_ONE_HAND_RIGHT,
-            KEY_ONE_HAND_WIDTH, KEY_FLOAT_X, KEY_FLOAT_BOTTOM,
+            KEY_NUMBER_ROW, KEY_POPUP, KEY_SPACE_LABEL, KEY_LAYOUT_MODE,
+            KEY_FLOAT_X, KEY_FLOAT_BOTTOM,
         )) remove(k)
         putLong(KEY_BG_STAMP, System.currentTimeMillis())
     }
@@ -124,8 +119,6 @@ class KeyboardPrefs(context: Context) {
         const val KEY_AUTOCORRECT = "autocorrect"
         const val KEY_RESTORE_EN = "restore_english"
         const val KEY_LAYOUT_MODE = "layout_mode"
-        const val KEY_ONE_HAND_RIGHT = "one_hand_right"
-        const val KEY_ONE_HAND_WIDTH = "one_hand_width"
         const val KEY_FLOAT_X = "float_x_dp"
         const val KEY_FLOAT_BOTTOM = "float_bottom_dp"
 

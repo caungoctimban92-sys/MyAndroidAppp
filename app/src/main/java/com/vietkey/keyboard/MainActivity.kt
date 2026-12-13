@@ -535,7 +535,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(placeholder, lp(top = 12f, h = testHeight))
 
         var card = section(body, "Bàn phím")
-        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chiều cao, một tay, thả nổi") { pushPage(buildLayoutPage()) }
+        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chiều cao, bo góc, thả nổi") { pushPage(buildLayoutPage()) }
         navRow(card, R.drawable.ic_text_format, "Phím", "Hàng số, bong bóng phím, phím Space") { pushPage(buildKeysPage()) }
         navRow(card, R.drawable.ic_music, "Âm thanh và hiệu ứng", "Âm thanh, rung") { pushPage(buildSoundPage()) }
 
@@ -742,18 +742,10 @@ class MainActivity : AppCompatActivity() {
         val p = newPage("Bố cục bàn phím", null, true, true) { buildLayoutPage() }
         val st = s
         var card = section(p.body, "Chế độ")
-        segmented(card, listOf("Thường", "Một tay", "Thả nổi"), st.layoutMode.ordinal) {
+        segmented(card, listOf("Thường", "Thả nổi"), st.layoutMode.ordinal) {
             prefs.setLayoutMode(LayoutMode.entries[it]); refreshCurrent()
         }
         when (st.layoutMode) {
-            LayoutMode.ONE_HAND -> {
-                card = section(p.body, "Một tay")
-                segmented(card, listOf("Tay trái", "Tay phải"), if (st.oneHandRight) 1 else 0) {
-                    prefs.setOneHandRight(it == 1); refreshCurrent()
-                }
-                sliderRow(card, "Độ rộng bàn phím", 60, 90, 5, st.oneHandWidthPercent, "%",
-                    onRelease = { prefs.putInt(KeyboardPrefs.KEY_ONE_HAND_WIDTH, it); updatePreview() }) {}
-            }
             LayoutMode.FLOATING -> {
                 card = section(p.body, "Thả nổi")
                 card.addView(label("Kéo thanh phía trên bàn phím để di chuyển. Bấm nút ⤓ trên thanh để ghim bàn phím lại.",
