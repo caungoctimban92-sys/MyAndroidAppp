@@ -56,6 +56,14 @@
             android:src="@drawable/ic_close" />
     </LinearLayout>
 
+    <!-- Hàng gợi ý từ: nổi phía trên tấm phím, cùng chỗ với thanh tìm kiếm (hiện khi đang gõ) -->
+    <include
+        android:id="@+id/keyboard_toolbar"
+        layout="@layout/keyboard_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:visibility="invisible" />
+
     <!-- Thanh kéo của chế độ thả nổi -->
     <FrameLayout
         android:id="@+id/float_bar"
@@ -86,10 +94,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
-
-        <include
-            android:id="@+id/keyboard_toolbar"
-            layout="@layout/keyboard_toolbar" />
 
         <FrameLayout
             android:id="@+id/keyboard_row"

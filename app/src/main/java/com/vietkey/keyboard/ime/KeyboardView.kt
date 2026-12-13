@@ -56,6 +56,8 @@ class KeyboardView @JvmOverloads constructor(
         fun onSpaceLongPress()
         /** Vuốt ngang trên Space: số bước di chuyển con trỏ (âm = sang trái). */
         fun onCursorMove(steps: Int)
+        /** Nhấn giữ phím ☺: mở cài đặt. */
+        fun onEmojiLongPress() {}
     }
 
     interface PreviewListener {
@@ -133,7 +135,9 @@ class KeyboardView @JvmOverloads constructor(
     private fun dp(v: Float) = v * density
 
     private var rowHeight = dp(BASE_ROW_HEIGHT_DP)
-    private var keyGap = dp(5f)
+    private var keyGap = dp(6f)
+    /** Khe dọc giữa các hàng rộng hơn khe ngang (như iPhone) → ít bấm nhầm hàng trên/dưới. */
+    private var keyGapY = dp(10f)
     private var cornerRadius = dp(8f)
     private var keyOpacity = 1f
     private var showHints = false
@@ -171,7 +175,7 @@ class KeyboardView @JvmOverloads constructor(
         return shader
     }
     private var popupEnabled = true
-    private val padTop get() = dp(4f)
+    private val padTop get() = dp(6f)
     private val padBottom get() = dp(6f)
     private val padSide get() = dp(3f)
 
@@ -230,12 +234,15 @@ class KeyboardView @JvmOverloads constructor(
         val orientationScale = if (landscape) 0.72f else 1f
         rowHeight = dp(BASE_ROW_HEIGHT_DP) * settings.heightPercent / 100f * orientationScale
         keyGap = dp(settings.keyGapDp.toFloat())
+        keyGapY = dp(10f) * orientationScale
         cornerRadius = dp(settings.cornerRadiusDp.toFloat())
         // Độ trong suốt kính 50–100% → mặt phím trong hơn (hệ số 1.0 → 0.5)
         glassClarity = settings.glassPercent / 100f
         // Theme kính: mặt phím trong theo thanh "Độ trong suốt kính" (90% → mặt phím chỉ còn ~20% màu gốc).
         // Theme phím đặc (Mặc định, Obsidian, Light): phím luôn đặc như iOS.
-        keyOpacity = if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f) else 1f
+        keyOpacity = if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f)
+        // Theme phím đặc (Mặc định…): phím thành kính mờ theo thanh trượt (90% → ~50% độ đục), chữ vẫn rõ
+        else (1f - (glassClarity - 0.5f) * 1.25f).coerceIn(0.4f, 1f)
         showHints = settings.showHints
         showSpaceTag = settings.iosBottomRow
         popupEnabled = settings.keyPopup
@@ -310,7 +317,7 @@ class KeyboardView @JvmOverloads constructor(
         if (key.type == KeyType.SPACER) return
         val r = tmpRect
         r.set(key.bounds)
-        r.inset(keyGap / 2f, keyGap / 2f)
+        r.inset(keyGap / 2f, keyGapY / 2f)
         if (r.width() <= 0f || r.height() <= 0f) return
         val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
         val pressedColor = if (key.type == KeyType.ENTER)
@@ -345,7 +352,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun drawKey(canvas: Canvas, key: Key, press: Float) {
         val r = tmpRect
         r.set(key.bounds)
-        r.inset(keyGap / 2f, keyGap / 2f)
+        r.inset(keyGap / 2f, keyGapY / 2f)
         if (r.width() <= 0f || r.height() <= 0f) return
         val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
 
@@ -667,7 +674,7 @@ class KeyboardView @JvmOverloads constructor(
                 listener?.onKey(key)
                 uiHandler.postDelayed(repeatRunnable, REPEAT_START_DELAY_MS)
             }
-        } else if (key.hint != null || key.type == KeyType.SPACE || accentVariantsFor(key).isNotEmpty()) {
+        } else if (key.hint != null || key.type == KeyType.SPACE || key.type == KeyType.EMOJI || accentVariantsFor(key).isNotEmpty()) {
             uiHandler.postDelayed(longPressRunnable, LONG_PRESS_MS)
         }
         invalidate()
@@ -683,6 +690,10 @@ class KeyboardView @JvmOverloads constructor(
                 longPressFired = true
                 listener?.onLongPressText(key.hint)
                 if (popupEnabled) previewListener?.showPreview(key.hint, key.bounds)
+            }
+            key.type == KeyType.EMOJI -> {
+                longPressFired = true
+                listener?.onEmojiLongPress()
             }
             key.type == KeyType.SPACE -> {
                 longPressFired = true

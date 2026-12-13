@@ -26,9 +26,11 @@ object KeyboardLayouts {
         val r3 = listOf("z", "x", "c", "v", "b", "n", "m")
         val r3Hints = listOf("*", "\"", "'", ":", ";", "!", "?")
         rows.add(buildList<Key> {
-            add(Key(KeyCodes.SHIFT, "", KeyType.SHIFT, 1.5f))
+            add(Key(KeyCodes.SHIFT, "", KeyType.SHIFT, 1.3f))
+            add(Key.spacer(0.2f))
             r3.forEachIndexed { i, c -> add(Key.char(c, hint = r3Hints[i])) }
-            add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
+            add(Key.spacer(0.2f))
+            add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.3f))
         })
 
         rows += if (iosRow) iosBottomRow("123", KeyCodes.MODE_SYMBOLS, spaceLabel)

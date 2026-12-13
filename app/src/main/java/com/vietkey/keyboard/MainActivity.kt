@@ -554,8 +554,8 @@ class MainActivity : AppCompatActivity() {
         body.addView(placeholder, lp(top = 12f, h = testHeight))
 
         var card = section(body, "Bàn phím")
-        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chiều cao, bo góc, thả nổi") { pushPage(buildLayoutPage()) }
-        navRow(card, R.drawable.ic_text_format, "Phím", "Hàng số, bong bóng phím, phím Space") { pushPage(buildKeysPage()) }
+        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Thường / Thả nổi") { pushPage(buildLayoutPage()) }
+        navRow(card, R.drawable.ic_text_format, "Phím", "Micro, thanh tìm kiếm, bong bóng phím") { pushPage(buildKeysPage()) }
         navRow(card, R.drawable.ic_music, "Âm thanh và hiệu ứng", "Rung Nhẹ · Vừa · Mạnh, tiếng gõ phím") { pushPage(buildSoundPage()) }
 
         card = section(body, "Kiểu gõ")
@@ -903,45 +903,30 @@ class MainActivity : AppCompatActivity() {
             }
             LayoutMode.NORMAL -> Unit
         }
-        card = section(p.body, "Kích cỡ")
-        sliderRow(card, "Chiều cao bàn phím", 70, 150, 5, st.heightPercent, "%",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_HEIGHT, it); updatePreview() }) {}
-        sliderRow(card, "Bo góc phím", 0, 20, 1, st.cornerRadiusDp, " dp",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_CORNER, it); updatePreview() }) {}
-        sliderRow(card, "Khoảng cách phím", 0, 12, 1, st.keyGapDp, " dp",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GAP, it); updatePreview() }) {}
+        p.body.addView(label("Kích thước và khoảng cách phím được đặt cố định theo iPhone để dễ bấm, ít bấm nhầm.",
+            12.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(14f), dpi(14f), 0) })
         return p
     }
 
     private fun buildKeysPage(): Page {
         val p = newPage("Phím", null, true, true) { buildKeysPage() }
         val st = s
-        val card = section(p.body, "Hiển thị")
-        switchRow(card, null, "Hàng phím số", "Thêm hàng 1–0 trên cùng", st.numberRow) {
-            prefs.putBool(KeyboardPrefs.KEY_NUMBER_ROW, it); updatePreview()
-        }
-        switchRow(card, null, "Bong bóng phóng to ký tự", "Hiện ký tự phía trên ngón tay", st.keyPopup) {
+        val card = section(p.body, "Bàn phím")
+        switchRow(card, null, "Bong bóng phóng to ký tự", "Hiện ký tự phía trên ngón tay khi bấm", st.keyPopup) {
             prefs.putBool(KeyboardPrefs.KEY_POPUP, it); updatePreview()
         }
-        switchRow(card, null, "Hiện ký tự phụ trên phím", "Số, ký hiệu nhỏ ở góc phím (nhấn giữ vẫn gõ được khi ẩn)", st.showHints) {
-            prefs.putBool(KeyboardPrefs.KEY_SHOW_HINTS, it); updatePreview()
-        }
-        val tools = section(p.body, "Bố cục kiểu iOS")
-        switchRow(tools, null, "Hàng dưới kiểu iOS", "123 · ☺ · Space · Enter, quả địa cầu đổi VI/EN", st.iosBottomRow) {
-            prefs.putBool(KeyboardPrefs.KEY_IOS_ROW, it); updatePreview()
-        }
-        switchRow(tools, null, "Nút micro", "Gõ bằng giọng nói ở góc phải dưới", st.showMic) {
+        switchRow(card, null, "Nút micro", "Gõ bằng giọng nói ở góc phải dưới", st.showMic) {
             prefs.putBool(KeyboardPrefs.KEY_SHOW_MIC, it); updatePreview()
             if (it) ensureMicPermission()
         }
-        switchRow(tools, null, "Thanh tìm kiếm", "Viên kính tìm Google nổi phía trên bàn phím", st.searchBar) {
+        switchRow(card, null, "Thanh tìm kiếm", "Viên kính tìm Google nổi phía trên bàn phím", st.searchBar) {
             prefs.putBool(KeyboardPrefs.KEY_SEARCH_BAR, it)
         }
-        section(p.body, "Chữ trên phím Space").let { c ->
-            c.addView(glassField("Để trống như iOS", st.spaceLabel, false) {
-                prefs.putString(KeyboardPrefs.KEY_SPACE_LABEL, it); updatePreview()
-            }, lp(top = 6f, bottom = 6f).apply { marginStart = dpi(10f); marginEnd = dpi(10f) })
-        }
+        section(p.body, "Mẹo").addView(label(
+            "• Nhấn giữ phím chữ để gõ số / ký hiệu, nhấn giữ a e o u i y d để chọn dấu\n" +
+                "• Nhấn giữ ☺ để mở cài đặt · Bấm quả địa cầu để đổi VI / EN\n" +
+                "• Vuốt ngang trên Space để di con trỏ · Nhấn đúp Space để chèn \". \"",
+            13f, GlassStyle.TEXT_DIM).apply { setLineSpacing(0f, 1.35f); setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(12f)) })
         return p
     }
 
