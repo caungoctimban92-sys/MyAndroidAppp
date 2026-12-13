@@ -143,6 +143,25 @@ class KeyboardRootView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Chiều cao = thanh công cụ + phím (+ vùng trong suốt cho bong bóng + đệm thanh điều hướng).
+     * Lớp overlay (match_parent) KHÔNG được quyết định chiều cao, nếu không nó sẽ chiếm cả màn hình.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        measureChildWithMargins(
+            content, widthMeasureSpec, 0,
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0
+        )
+        val lp = content.layoutParams as LayoutParams
+        val height = content.measuredHeight + lp.topMargin + lp.bottomMargin + paddingTop + paddingBottom
+        overlay.measure(
+            MeasureSpec.makeMeasureSpec((width - paddingLeft - paddingRight).coerceAtLeast(0), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec((height - paddingTop - paddingBottom).coerceAtLeast(0), MeasureSpec.EXACTLY)
+        )
+        setMeasuredDimension(width, height)
+    }
+
     /** Dùng trong Activity xem trước: không áp dụng insets điều hướng. */
     fun setPreviewMode(enabled: Boolean) {
         previewMode = enabled
