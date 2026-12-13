@@ -92,7 +92,7 @@ class LiquidBackgroundDrawable : Drawable() {
 class GlassDrawable(
     private val ctx: Context,
     var radiusDp: Float = 22f,
-    var tint: Int = 0,
+    var tintColor: Int = 0,
     var strength: Float = 1f,
 ) : Drawable() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -110,9 +110,9 @@ class GlassDrawable(
             Color.argb((33 * f).toInt().coerceIn(0, 255), 255, 255, 255),
             Color.argb((10 * f).toInt().coerceIn(0, 255), 255, 255, 255), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect, r, r, fill)
-        if (tint != 0) {
+        if (tintColor != 0) {
             fill.shader = null
-            fill.color = tint
+            fill.color = tintColor
             canvas.drawRoundRect(rect, r, r, fill)
         }
         // vệt phản chiếu
