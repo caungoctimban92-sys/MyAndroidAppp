@@ -118,6 +118,8 @@ class KeyboardRootView @JvmOverloads constructor(
     private val suggestInPanel: Boolean
         get() = !previewMode && settings?.suggestions == true
     private val suggestRowH get() = dp(42f).toInt()
+    /** Khi tắt văn bản dự đoán: chừa khoảng trên để hàng phím đầu không chạm góc bo của tấm phím. */
+    private val noRowGap get() = dp(10f).toInt()
     /** Mép trên tấm bàn phím (gồm cả hàng gợi ý bên trong). */
     private var panelTop = 0
     private val searchHeight get() = dp(46f).toInt()
@@ -309,6 +311,8 @@ class KeyboardRootView @JvmOverloads constructor(
                 lpRow.rightMargin = inset + dp(8f).toInt()
                 measureChildWithMargins(suggestRow, widthMeasureSpec, 0, unspecified, 0)
                 top += suggestRowH
+            } else {
+                top += noRowGap
             }
             clLp.width = ViewGroup.LayoutParams.MATCH_PARENT
             clLp.leftMargin = inset
@@ -394,7 +398,7 @@ class KeyboardRootView @JvmOverloads constructor(
         var needed = keyboardView.currentRowHeight * 1.25f - toolbarH - dp(4f) - dp(6f) + dp(4f)
         if (!previewMode) {
             if (searchVisible) needed -= searchHeight + searchGap
-            if (suggestInPanel) needed -= suggestRowH
+            if (suggestInPanel) needed -= suggestRowH else needed -= noRowGap
         }
         keyboardTop = if (settings.keyPopup) max(0f, needed).toInt() else 0
 
