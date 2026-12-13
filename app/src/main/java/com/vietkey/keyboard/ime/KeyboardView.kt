@@ -241,8 +241,9 @@ class KeyboardView @JvmOverloads constructor(
         // Theme kính: mặt phím trong theo thanh "Độ trong suốt kính" (90% → mặt phím chỉ còn ~20% màu gốc).
         // Theme phím đặc (Mặc định, Obsidian, Light): phím luôn đặc như iOS.
         keyOpacity = if (theme.glassHighlight) ((1f - glassClarity) * 2f).coerceIn(0.08f, 1f)
-        // Theme phím đặc (Mặc định…): phím thành kính mờ theo thanh trượt (90% → ~50% độ đục), chữ vẫn rõ
-        else (1f - (glassClarity - 0.5f) * 1.25f).coerceIn(0.4f, 1f)
+        // Theme phím đặc (Mặc định…): phím gần như đục như iPhone (80–100%) để chữ luôn rõ;
+        // phần trong suốt nằm ở tấm nền phía sau phím
+        else (1f - (glassClarity - 0.5f) * 0.4f).coerceIn(0.8f, 1f)
         showHints = settings.showHints
         showSpaceTag = settings.iosBottomRow
         popupEnabled = settings.keyPopup
@@ -496,7 +497,12 @@ class KeyboardView @JvmOverloads constructor(
             textPaint.color = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * 0.75f).toInt())
         }
         val maxWidth = r.width() - dp(6f)
-        val text = ellipsize(label, maxWidth)
+        // Một ký tự (m, w…) không vừa phím hẹp (bàn phím xem trước) → thu nhỏ chữ, không thêm "…"
+        if (label.length <= 2 && maxWidth > 0f) {
+            val w = textPaint.measureText(label)
+            if (w > maxWidth) textPaint.textSize = textPaint.textSize * maxWidth / w
+        }
+        val text = if (label.length <= 2) label else ellipsize(label, maxWidth)
         val cx = r.centerX()
         val cy = r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(text, cx, cy, textPaint)

@@ -693,18 +693,13 @@ class VietKeyIME : InputMethodService(),
 
     // ---- làm nhòe nội dung phía sau bàn phím (Android 12+, máy hỗ trợ) → kính thật
 
+    /**
+     * Không làm nhòe phía sau bàn phím: FLAG_BLUR_BEHIND của Android làm nhòe & tối TOÀN BỘ
+     * màn hình phía sau cửa sổ bàn phím (cả nội dung app phía trên) → tắt hẳn, chỉ dọn cờ cũ.
+     */
     private fun applyWindowBlur() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val w = window?.window ?: return
-        val wm = getSystemService(WindowManager::class.java) ?: return
-        // Chế độ thả nổi: cửa sổ phủ cả màn hình → không làm nhòe (sẽ nhòe toàn màn hình)
-        val want = settings.layoutMode == LayoutMode.NORMAL && settings.glassPercent >= 60 && wm.isCrossWindowBlurEnabled
-        if (want) {
-            w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            w.attributes = w.attributes.apply { blurBehindRadius = (40 * resources.displayMetrics.density).toInt() }
-        } else {
-            w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        }
+        window?.window?.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
     }
 
     // ---- quả địa cầu: nhấn giữ để chọn bàn phím khác

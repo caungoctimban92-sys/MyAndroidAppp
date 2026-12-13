@@ -170,7 +170,7 @@ class MainActivity : AppCompatActivity() {
         // lớp mờ dưới thanh trạng thái: nội dung cuộn lên không đè lên giờ / pin
         statusFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(250, 45, 4, 6), Color.argb(200, 45, 4, 6), Color.argb(0, 45, 4, 6)))
+                intArrayOf(Color.argb(252, 45, 4, 6), Color.argb(245, 45, 4, 6), Color.argb(170, 45, 4, 6), Color.argb(0, 45, 4, 6)))
             isClickable = false
         }
         rootFrame.addView(statusFade, FrameLayout.LayoutParams(-1, dpi(40f), Gravity.TOP))
@@ -187,7 +187,7 @@ class MainActivity : AppCompatActivity() {
             nav.visibility = if (insetIme > 0 || stack.lastOrNull()?.sub == true) View.GONE else View.VISIBLE
             navFade.visibility = nav.visibility
             nav.requestLayout()
-            statusFade.layoutParams.height = insetTop + dpi(18f)
+            statusFade.layoutParams.height = insetTop * 2 + dpi(10f)
             statusFade.requestLayout()
             stack.lastOrNull()?.let { padPage(it) }
             WindowInsetsCompat.CONSUMED
