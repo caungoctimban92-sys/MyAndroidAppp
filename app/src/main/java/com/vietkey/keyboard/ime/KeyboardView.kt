@@ -527,7 +527,10 @@ class KeyboardView @JvmOverloads constructor(
 
         textPaint.color = color
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
-        if (theme.id.endsWith("_img")) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
+        if (theme.id.endsWith("_img")) {
+            if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
+            else textPaint.setShadowLayer(dp(2.5f), 0f, 0f, 0xCCFFFFFF.toInt())
+        }
         else textPaint.clearShadowLayer()
         textPaint.textSize = when {
             emoji -> rowHeight * 0.46f

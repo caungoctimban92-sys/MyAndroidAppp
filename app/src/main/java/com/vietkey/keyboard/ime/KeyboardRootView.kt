@@ -464,16 +464,15 @@ class KeyboardRootView @JvmOverloads constructor(
         val probePx = IntArray(48 * 48).also { probe.getPixels(it, 0, 48, 0, 0, 48, 48) }
         if (probe !== out) probe.recycle()
         val mean = GlassRefraction.meanLuminance(probePx, 1)
-        val dim = GlassRefraction.dimFor(mean, if (dark) 0.22f else 0.34f, if (dark) 0.22f else 0.08f)
+        // chỉ làm tối nhẹ: ảnh vẫn rõ (phím tự có kính đục để chữ rõ)
+        val dim = GlassRefraction.dimFor(mean, if (dark) 0.34f else 0.62f, if (dark) 0.12f else 0f)
         c.drawColor(ColorUtils.setAlphaComponent(Color.BLACK, (255 * dim).toInt()))
-        // mặt tấm kính: nhòe nhẹ (kính mờ) ; nguồn khúc xạ cho phím: nhòe mạnh hơn
-        val frosted = blurredCopy(out, 2, 2)
+        // tấm nền: ảnh rõ nét ; chỉ bên trong phím mới nhòe kiểu kính (nguồn khúc xạ)
         lensSource = blurredCopy(out, 4, 3).let { b ->
             IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h); b.recycle() }
         }
         lensSourceW = w; lensSourceH = h
-        out.recycle()
-        return frosted
+        return out
     }
 
     /** Thu nhỏ [div] lần → làm nhòe hộp → phóng lại: nhòe mượt mà rẻ. */
@@ -518,8 +517,9 @@ class KeyboardRootView @JvmOverloads constructor(
         val d = resources.displayMetrics.density
         val params = GlassRefraction.Params(
             radius = keyboardView.keyCornerRadius, edge = 7f * d, magnitude = 9.5f * d, rim = 2.4f * d,
-            tint = if (theme.id.startsWith(ThemePresets.GLASS_DARK.id)) 0.30f else 0.16f,
-            tintWhite = !theme.id.startsWith(ThemePresets.GLASS_DARK.id),
+            // Sáng: kính trắng sữa (chữ đen) ; Tối: kính đen trong (chữ trắng)
+            tint = if (theme.isDark) 0.42f else 0.58f,
+            tintWhite = !theme.isDark,
             rimLight = 0.95f, shadow = 3.5f * d,
         )
         BG_EXECUTOR.execute {

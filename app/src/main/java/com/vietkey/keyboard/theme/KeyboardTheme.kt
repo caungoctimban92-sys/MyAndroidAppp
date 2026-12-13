@@ -209,24 +209,30 @@ object ThemePresets {
         return if (settings.bgKind == KeyboardSettings.BG_NONE) base else imageGlass(base)
     }
 
-    /** Biến thể "kính trên hình nền": thân phím trong suốt (mặt kính vẽ riêng), chữ & biểu tượng trắng. */
-    fun imageGlass(base: KeyboardTheme): KeyboardTheme = base.copy(
-        id = base.id + "_img",
-        keyColor = Color.TRANSPARENT,
-        specialKeyColor = Color.TRANSPARENT,
-        accentKeyColor = Color.TRANSPARENT,
-        pressedKeyColor = Color.argb(90, 255, 255, 255),
-        textColor = Color.WHITE,
-        specialTextColor = Color.WHITE,
-        accentTextColor = Color.WHITE,
-        hintColor = Color.argb(190, 255, 255, 255),
-        borderColor = null,
-        borderWidthDp = 0f,
-        glassHighlight = false,
-        keyShadowColor = null,
-        toolbarColor = Color.WHITE,
-        isDark = true,
-        iosPanel = true,
-        pillColor = Color.argb(51, 255, 255, 255),
-    )
+    /**
+     * Biến thể "kính trên hình nền": thân phím trong suốt (mặt kính khúc xạ vẽ riêng).
+     * Sáng: kính trắng sữa + chữ đen (như iPhone). Tối: kính đen trong + chữ trắng.
+     */
+    fun imageGlass(base: KeyboardTheme): KeyboardTheme {
+        val dark = base.isDark
+        val text = if (dark) Color.WHITE else base.textColor
+        return base.copy(
+            id = base.id + "_img",
+            keyColor = Color.TRANSPARENT,
+            specialKeyColor = Color.TRANSPARENT,
+            accentKeyColor = Color.TRANSPARENT,
+            pressedKeyColor = if (dark) Color.argb(90, 255, 255, 255) else Color.argb(70, 0, 0, 0),
+            textColor = text,
+            specialTextColor = text,
+            accentTextColor = text,
+            hintColor = if (dark) Color.argb(190, 255, 255, 255) else Color.argb(170, 40, 40, 48),
+            borderColor = null,
+            borderWidthDp = 0f,
+            glassHighlight = false,
+            keyShadowColor = null,
+            toolbarColor = if (dark) Color.WHITE else Color.parseColor("#1C1F24"),
+            iosPanel = true,
+            pillColor = if (dark) Color.argb(51, 255, 255, 255) else Color.argb(150, 255, 255, 255),
+        )
+    }
 }
