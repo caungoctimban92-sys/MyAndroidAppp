@@ -123,7 +123,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val searchHeight get() = dp(46f).toInt()
     private val searchGap get() = dp(8f).toInt()
     /** Lề tấm kính kiểu iOS so với mép màn hình. */
-    private val panelInset: Int get() = if (theme.iosPanel && mode == LayoutMode.NORMAL) dp(1.5f).toInt() else 0
+    private val panelInset: Int get() = 0
     private val panelRadius get() = if (theme.iosPanel) dp(30f) else dp(22f)
 
     // vị trí thả nổi (dp)
@@ -769,23 +769,32 @@ class KeyboardRootView @JvmOverloads constructor(
         if (w <= 0 || h <= keyboardTop) return
         val floating = mode == LayoutMode.FLOATING
         val rounded = floating || theme.iosPanel
+        // Chế độ thường: tấm kính tràn hết 2 bên & xuống đáy màn hình, chỉ bo & có viền ở mép trên (như iPhone)
+        val edge = !floating && theme.iosPanel && !previewMode
         val radius = panelRadius
         when {
             floating -> bgRect.set(content.left.toFloat(), floatBar.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
+            edge -> bgRect.set(0f, min(panelTop, content.top).toFloat(), w.toFloat(), h.toFloat())
             theme.iosPanel -> bgRect.set(content.left.toFloat(), min(panelTop, content.top).toFloat(), content.right.toFloat(),
-                if (previewMode) content.bottom.toFloat() else (h - panelInset).toFloat())
+                content.bottom.toFloat())
             else -> bgRect.set(0f, min(panelTop, content.top).toFloat(), w.toFloat(), h.toFloat())
         }
         if (rounded) {
-            // bóng đổ mềm dưới tấm kính
-            for (i in 6 downTo 1) {
+            // bóng đổ mềm dưới tấm kính (tấm tràn mép thì chỉ có bóng phía trên)
+            if (edge) for (i in 4 downTo 1) {
+                shadowPaint.color = Color.argb(if (theme.isDark) 16 else 9, 0, 0, 0)
+                val sp = dp(1.2f) * i
+                canvas.drawRoundRect(bgRect.left, bgRect.top - sp, bgRect.right, bgRect.top + radius * 2,
+                    radius + sp, radius + sp, shadowPaint)
+            } else for (i in 6 downTo 1) {
                 shadowPaint.color = Color.argb(if (theme.isDark) 14 else 8, 0, 0, 0)
                 val sp = dp(1.2f) * i
                 canvas.drawRoundRect(bgRect.left - sp, bgRect.top - sp / 3, bgRect.right + sp,
                     bgRect.bottom + sp, radius + sp, radius + sp, shadowPaint)
             }
             clipPath.reset()
-            clipPath.addRoundRect(bgRect, radius, radius, Path.Direction.CW)
+            if (edge) clipPath.addRoundRect(bgRect, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f), Path.Direction.CW)
+            else clipPath.addRoundRect(bgRect, radius, radius, Path.Direction.CW)
             canvas.save()
             canvas.clipPath(clipPath)
         }
@@ -822,12 +831,39 @@ class KeyboardRootView @JvmOverloads constructor(
             linePaint.shader = LinearGradient(0f, bgRect.top, 0f, bgRect.top + dp(22f),
                 Color.argb(if (theme.isDark) 34 else 60, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
             canvas.drawRect(bgRect.left, bgRect.top, bgRect.right, bgRect.top + dp(22f), linePaint)
-            // bóng trong ở mép dưới → cảm giác tấm kính có độ dày, mép cong xuống
-            linePaint.shader = LinearGradient(0f, bgRect.bottom - dp(16f), 0f, bgRect.bottom,
-                Color.argb(0, 0, 0, 0), Color.argb(if (theme.isDark) 60 else 28, 0, 0, 0), Shader.TileMode.CLAMP)
-            canvas.drawRect(bgRect.left, bgRect.bottom - dp(16f), bgRect.right, bgRect.bottom, linePaint)
+            // bóng trong ở mép dưới → cảm giác tấm kính có độ dày, mép cong xuống (không cần khi tràn đáy)
+            if (!edge) {
+                linePaint.shader = LinearGradient(0f, bgRect.bottom - dp(16f), 0f, bgRect.bottom,
+                    Color.argb(0, 0, 0, 0), Color.argb(if (theme.isDark) 60 else 28, 0, 0, 0), Shader.TileMode.CLAMP)
+                canvas.drawRect(bgRect.left, bgRect.bottom - dp(16f), bgRect.right, bgRect.bottom, linePaint)
+            }
             linePaint.shader = null
             canvas.restore()
+
+            if (edge) {
+                // chỉ viền cong ở mép trên, tan dần xuống 2 bên (không viền ở 2 cạnh & đáy)
+                val fadeTo = bgRect.top + radius + dp(4f)
+                canvas.save()
+                canvas.clipRect(bgRect.left, bgRect.top - dp(2f), bgRect.right, fadeTo)
+                linePaint.style = Paint.Style.STROKE
+                linePaint.color = Color.WHITE
+                val bevel = dp(1.6f)
+                linePaint.strokeWidth = bevel
+                linePaint.shader = LinearGradient(0f, bgRect.top, 0f, fadeTo,
+                    Color.argb(if (theme.isDark) 70 else 120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+                innerRect.set(bgRect.left + dp(1f) + bevel / 2f, bgRect.top + dp(1f) + bevel / 2f,
+                    bgRect.right - dp(1f) - bevel / 2f, bgRect.bottom + radius)
+                val ir = (radius - dp(1f) - bevel / 2f).coerceAtLeast(0f)
+                canvas.drawRoundRect(innerRect, ir, ir, linePaint)
+                linePaint.strokeWidth = dp(1f)
+                linePaint.shader = LinearGradient(0f, bgRect.top, 0f, fadeTo,
+                    Color.argb(if (theme.isDark) 190 else 240, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+                innerRect.set(bgRect.left + dp(0.5f), bgRect.top + dp(0.5f), bgRect.right - dp(0.5f), bgRect.bottom + radius)
+                canvas.drawRoundRect(innerRect, radius, radius, linePaint)
+                linePaint.shader = null
+                canvas.restore()
+                return
+            }
 
             linePaint.style = Paint.Style.STROKE
             linePaint.color = Color.WHITE
