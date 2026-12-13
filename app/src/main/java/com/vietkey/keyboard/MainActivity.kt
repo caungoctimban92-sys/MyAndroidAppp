@@ -589,6 +589,23 @@ class MainActivity : AppCompatActivity() {
             GlassStyle.invalidateTree(rootFrame)
             Toast.makeText(this, "Đã khôi phục mặc định", Toast.LENGTH_SHORT).show()
         }
+        // Dòng bản quyền cuối trang
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dpi(28f), 0, dpi(8f))
+        }
+        footer.addView(label("Vie-KeyBoard · phiên bản ${UpdateChecker.currentVersionName(this)}", 12.5f, GlassStyle.TEXT_DIM).apply {
+            gravity = Gravity.CENTER
+        })
+        footer.addView(label("Thiết kế & phát triển bởi Thưởng Bắc Bling", 13.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 220), bold = true).apply {
+            gravity = Gravity.CENTER
+        }, lp(top = 4f, w = -2))
+        footer.addView(label("© 2026 Thưởng Bắc Bling. Bảo lưu mọi quyền.", 11.5f, GlassStyle.TEXT_DIM).apply {
+            gravity = Gravity.CENTER
+        }, lp(top = 2f, w = -2))
+        body.addView(footer, lp())
+
         return withStickyTestField(p, placeholder, testHeight)
     }
 
