@@ -42,6 +42,7 @@ import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -113,6 +114,12 @@ class KeyboardRootView @JvmOverloads constructor(
     private val rowVisible: Boolean
         get() = !previewMode && (searchVisible || settings?.suggestions == true)
     private var hasSuggestions = false
+    /** Kiểu iPhone: hàng gợi ý nằm BÊN TRONG tấm bàn phím (chế độ thường). */
+    private val suggestInPanel: Boolean
+        get() = mode == LayoutMode.NORMAL && !previewMode && settings?.suggestions == true
+    private val suggestRowH get() = dp(42f).toInt()
+    /** Mép trên tấm bàn phím (gồm cả hàng gợi ý bên trong). */
+    private var panelTop = 0
     private val searchHeight get() = dp(46f).toInt()
     private val searchGap get() = dp(8f).toInt()
     /** Lề tấm kính kiểu iOS so với mép màn hình. */
@@ -274,16 +281,27 @@ class KeyboardRootView @JvmOverloads constructor(
         } else {
             val inset = panelInset
             var top = keyboardTop
-            if (rowVisible) {
-                for (v in listOf(searchBar, suggestRow)) {
-                    val lpRow = v.layoutParams as LayoutParams
-                    lpRow.width = ViewGroup.LayoutParams.MATCH_PARENT
-                    lpRow.topMargin = top
-                    lpRow.leftMargin = dp(10f).toInt()
-                    lpRow.rightMargin = dp(10f).toInt()
-                    measureChildWithMargins(v, widthMeasureSpec, 0, unspecified, 0)
-                }
+            // thanh tìm kiếm: viên kính nổi phía trên tấm bàn phím
+            if (searchVisible) {
+                val lpRow = searchBar.layoutParams as LayoutParams
+                lpRow.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lpRow.topMargin = top
+                lpRow.leftMargin = dp(10f).toInt()
+                lpRow.rightMargin = dp(10f).toInt()
+                measureChildWithMargins(searchBar, widthMeasureSpec, 0, unspecified, 0)
                 top += searchHeight + searchGap
+            }
+            panelTop = top
+            // hàng gợi ý: nằm trong tấm bàn phím, ngay trên hàng phím đầu (như iPhone)
+            if (suggestInPanel) {
+                val lpRow = suggestRow.layoutParams as LayoutParams
+                lpRow.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lpRow.height = suggestRowH - dp(4f).toInt()
+                lpRow.topMargin = top + dp(4f).toInt()
+                lpRow.leftMargin = inset + dp(8f).toInt()
+                lpRow.rightMargin = inset + dp(8f).toInt()
+                measureChildWithMargins(suggestRow, widthMeasureSpec, 0, unspecified, 0)
+                top += suggestRowH
             }
             clLp.width = ViewGroup.LayoutParams.MATCH_PARENT
             clLp.leftMargin = inset
@@ -367,7 +385,10 @@ class KeyboardRootView @JvmOverloads constructor(
         // Vùng trong suốt phía trên cho bong bóng của hàng phím đầu (thanh tìm kiếm cũng tính là chỗ trống)
         val toolbarH = dp(44f)
         var needed = keyboardView.currentRowHeight * 1.25f - toolbarH - dp(4f) - dp(6f) + dp(4f)
-        if (rowVisible) needed -= searchHeight + searchGap
+        if (settings.layoutMode == LayoutMode.NORMAL && !previewMode) {
+            if (searchVisible) needed -= searchHeight + searchGap
+            if (suggestInPanel) needed -= suggestRowH
+        } else if (rowVisible) needed -= searchHeight + searchGap
         keyboardTop = if (settings.keyPopup) max(0f, needed).toInt() else 0
 
         floatBar.visibility = if (settings.layoutMode == LayoutMode.FLOATING) View.VISIBLE else View.GONE
@@ -551,17 +572,27 @@ class KeyboardRootView @JvmOverloads constructor(
             }
             suggestionViews += tv
             suggestionContainer.addView(tv, LinearLayout.LayoutParams(0, dp(36f).toInt(), 1f).apply {
-                marginStart = dp(3f).toInt(); marginEnd = dp(3f).toInt()
+                marginStart = 0; marginEnd = 0
             })
         }
         styleSuggestions()
     }
 
-    /** Gợi ý là các viên bo tròn (kiểu iOS); viên đầu tô màu nhấn. */
+    /** Kiểu iPhone: chữ trơn trên nền tấm phím, ngăn cách bằng vạch mảnh; chạm thì sáng nhẹ. */
     private fun styleSuggestions() {
         suggestionViews.forEachIndexed { i, tv ->
-            tv.setTextColor(theme.textColor)
-            tv.background = pill(theme.pillColor, 17f)
+            tv.setTextColor(if (i == 0) ColorUtils.setAlphaComponent(theme.textColor, 190) else theme.textColor)
+            tv.background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), pill(ColorUtils.setAlphaComponent(theme.textColor, 30), 10f))
+            }
+        }
+        suggestionContainer.apply {
+            dividerDrawable = GradientDrawable().apply {
+                setColor(ColorUtils.setAlphaComponent(theme.textColor, 45))
+                setSize(dp(1f).toInt().coerceAtLeast(1), dp(22f).toInt())
+            }
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            dividerPadding = dp(7f).toInt()
         }
     }
 
@@ -593,6 +624,13 @@ class KeyboardRootView @JvmOverloads constructor(
 
     /** Đang gõ → hiện gợi ý; không gõ → hiện thanh tìm kiếm (nếu bật). Chuyển mờ dần 150ms. */
     private fun updateRowVisibility(animate: Boolean) {
+        if (mode == LayoutMode.NORMAL && !previewMode) {
+            // cố định như iPhone: thanh tìm kiếm phía trên, hàng gợi ý luôn giữ chỗ trong tấm phím
+            searchBar.alpha = 1f; suggestRow.alpha = 1f
+            searchBar.visibility = if (searchVisible) View.VISIBLE else View.GONE
+            suggestRow.visibility = if (suggestInPanel) View.VISIBLE else View.GONE
+            return
+        }
         if (!rowVisible) {
             searchBar.visibility = View.GONE
             suggestRow.visibility = View.GONE
@@ -625,8 +663,8 @@ class KeyboardRootView @JvmOverloads constructor(
         val radius = panelRadius
         when {
             floating -> bgRect.set(content.left.toFloat(), floatBar.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
-            theme.iosPanel -> bgRect.set(content.left.toFloat(), content.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
-            else -> bgRect.set(0f, content.top.toFloat(), w.toFloat(), h.toFloat())
+            theme.iosPanel -> bgRect.set(content.left.toFloat(), min(panelTop, content.top).toFloat(), content.right.toFloat(), content.bottom.toFloat())
+            else -> bgRect.set(0f, min(panelTop, content.top).toFloat(), w.toFloat(), h.toFloat())
         }
         if (rounded) {
             // bóng đổ mềm dưới tấm kính
