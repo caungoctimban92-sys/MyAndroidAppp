@@ -106,6 +106,7 @@ class GlassDrawable(
         val f = GlassStyle.fillFactor * strength
         rect.set(b)
 
+        fill.color = Color.WHITE   // alpha 255: shader không bị làm mờ bởi alpha cũ của Paint
         fill.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.3f, rect.bottom,
             Color.argb((33 * f).toInt().coerceIn(0, 255), 255, 255, 255),
             Color.argb((10 * f).toInt().coerceIn(0, 255), 255, 255, 255), Shader.TileMode.CLAMP)
@@ -117,6 +118,7 @@ class GlassDrawable(
         }
         // vệt phản chiếu
         val hh = min(rect.height(), ctx.dp(60f))
+        fill.color = Color.WHITE
         fill.shader = LinearGradient(0f, rect.top, 0f, rect.top + hh,
             Color.argb((26 * f).toInt().coerceIn(0, 255), 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect, r, r, fill)
@@ -125,6 +127,7 @@ class GlassDrawable(
         // viền cong 3D
         val sw = ctx.dp(1f)
         stroke.strokeWidth = sw
+        stroke.color = Color.WHITE
         stroke.shader = LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.25f, rect.bottom,
             intArrayOf(
                 Color.argb((190 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
@@ -184,31 +187,38 @@ class GlassSwitch(context: Context) : View(context) {
         val r = rect.height() / 2
         paint.style = Paint.Style.FILL
         paint.shader = null
-        paint.color = Color.argb(20, 255, 255, 255)
+        // rãnh TẮT: xám mờ
+        paint.color = Color.argb(38, 255, 255, 255)
         canvas.drawRoundRect(rect, r, r, paint)
+        // rãnh BẬT: gradient cyan → tím đậm, hiện dần theo pos
         if (pos > 0f) {
+            paint.color = Color.WHITE
+            paint.alpha = (255 * pos).toInt()
             paint.shader = LinearGradient(rect.left, 0f, rect.right, 0f,
-                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (140 * pos).toInt()),
-                ColorUtils.setAlphaComponent(GlassStyle.VIOLET, (140 * pos).toInt()), Shader.TileMode.CLAMP)
+                ColorUtils.setAlphaComponent(GlassStyle.CYAN, 235),
+                ColorUtils.setAlphaComponent(GlassStyle.VIOLET, 220), Shader.TileMode.CLAMP)
             canvas.drawRoundRect(rect, r, r, paint)
         }
+        // viền kính
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 0.8f * d
+        paint.color = Color.WHITE
         paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom,
-            Color.argb(150, 255, 255, 255), Color.argb(25, 255, 255, 255), Shader.TileMode.CLAMP)
+            Color.argb(170, 255, 255, 255), Color.argb(30, 255, 255, 255), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect, r, r, paint)
+        // núm: TẮT = xám nhạt bên trái, BẬT = trắng sáng bên phải + quầng cyan
         val kx = rect.left + r + (rect.width() - 2 * r) * pos
         val ky = rect.centerY()
         paint.style = Paint.Style.FILL
         if (pos > 0f) {
+            paint.color = Color.WHITE
             paint.shader = RadialGradient(kx, ky, r * 2f,
-                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (110 * pos).toInt()), 0, Shader.TileMode.CLAMP)
+                ColorUtils.setAlphaComponent(GlassStyle.CYAN, (130 * pos).toInt()), 0, Shader.TileMode.CLAMP)
             canvas.drawCircle(kx, ky, r * 2f, paint)
         }
-        paint.shader = RadialGradient(kx - r * 0.3f, ky - r * 0.4f, r,
-            Color.WHITE, 0xFFD6E8FF.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawCircle(kx, ky, r - 2.5f * d, paint)
         paint.shader = null
+        paint.color = ColorUtils.blendARGB(0xFF8A93A6.toInt(), Color.WHITE, pos)
+        canvas.drawCircle(kx, ky, r - 3f * d, paint)
     }
 }
 
@@ -257,6 +267,7 @@ class GlassSlider(context: Context, val min: Int, val max: Int, val step: Int) :
         paint.color = Color.argb(26, 255, 255, 255)
         canvas.drawRoundRect(rect, 3 * d, 3 * d, paint)
         rect.set(left, cy - 3 * d, kx, cy + 3 * d)
+        paint.color = Color.WHITE
         paint.shader = LinearGradient(left, 0f, max(kx, left + 1), 0f, GlassStyle.VIOLET, GlassStyle.CYAN, Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect, 3 * d, 3 * d, paint)
         paint.shader = RadialGradient(kx, cy, 22 * d, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 110), 0, Shader.TileMode.CLAMP)

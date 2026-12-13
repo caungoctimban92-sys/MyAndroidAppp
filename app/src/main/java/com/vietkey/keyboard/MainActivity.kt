@@ -998,6 +998,7 @@ class MainActivity : AppCompatActivity() {
             canvas.drawRoundRect(r, h / 2, h / 2, paint)
             if (progress > 0f) {
                 r.right = width * progress
+                paint.color = Color.WHITE
                 paint.shader = LinearGradient(0f, 0f, r.right, 0f, GlassStyle.VIOLET, GlassStyle.CYAN, Shader.TileMode.CLAMP)
                 canvas.drawRoundRect(r, h / 2, h / 2, paint)
             }

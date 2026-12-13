@@ -551,6 +551,7 @@ class KeyboardRootView @JvmOverloads constructor(
             if (floating) {
                 linePaint.style = Paint.Style.STROKE
                 linePaint.strokeWidth = dp(1f)
+                linePaint.color = Color.WHITE
                 linePaint.shader = LinearGradient(
                     0f, bgRect.top, 0f, bgRect.bottom,
                     intArrayOf(Color.argb(200, 255, 255, 255), Color.argb(30, 255, 255, 255),
