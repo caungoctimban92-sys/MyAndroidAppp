@@ -17,19 +17,19 @@ object KeyboardLayouts {
 
         val r2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
         val r2Hints = listOf("@", "#", "$", "%", "&", "-", "+", "(", ")")
-        rows += buildList {
+        rows.add(buildList<Key> {
             add(Key.spacer(0.5f))
             r2.forEachIndexed { i, c -> add(Key.char(c, hint = r2Hints[i])) }
             add(Key.spacer(0.5f))
-        }
+        })
 
         val r3 = listOf("z", "x", "c", "v", "b", "n", "m")
         val r3Hints = listOf("*", "\"", "'", ":", ";", "!", "?")
-        rows += buildList {
+        rows.add(buildList<Key> {
             add(Key(KeyCodes.SHIFT, "", KeyType.SHIFT, 1.5f))
             r3.forEachIndexed { i, c -> add(Key.char(c, hint = r3Hints[i])) }
             add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
-        }
+        })
 
         rows += bottomRow("?123", KeyCodes.MODE_SYMBOLS, spaceLabel)
         return Keyboard(KeyboardMode.ALPHA, rows)
