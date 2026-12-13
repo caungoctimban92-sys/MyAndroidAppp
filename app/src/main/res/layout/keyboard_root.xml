@@ -110,7 +110,7 @@
         <LinearLayout
             android:id="@+id/bottom_bar"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="38dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="10dp"
@@ -118,8 +118,8 @@
 
             <ImageButton
                 android:id="@+id/btn_globe"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="38dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Đổi tiếng Việt / tiếng Anh"
                 android:padding="10dp"
@@ -133,8 +133,8 @@
 
             <ImageButton
                 android:id="@+id/btn_mic"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="38dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Gõ bằng giọng nói"
                 android:padding="10dp"

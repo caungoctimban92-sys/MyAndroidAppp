@@ -123,7 +123,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val searchHeight get() = dp(46f).toInt()
     private val searchGap get() = dp(8f).toInt()
     /** Lề tấm kính kiểu iOS so với mép màn hình. */
-    private val panelInset: Int get() = if (theme.iosPanel && mode == LayoutMode.NORMAL) dp(6f).toInt() else 0
+    private val panelInset: Int get() = if (theme.iosPanel && mode == LayoutMode.NORMAL) dp(3f).toInt() else 0
     private val panelRadius get() = if (theme.iosPanel) dp(30f) else dp(22f)
 
     // vị trí thả nổi (dp)
@@ -742,7 +742,8 @@ class KeyboardRootView @JvmOverloads constructor(
         val radius = panelRadius
         when {
             floating -> bgRect.set(content.left.toFloat(), floatBar.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
-            theme.iosPanel -> bgRect.set(content.left.toFloat(), min(panelTop, content.top).toFloat(), content.right.toFloat(), content.bottom.toFloat())
+            theme.iosPanel -> bgRect.set(content.left.toFloat(), min(panelTop, content.top).toFloat(), content.right.toFloat(),
+                if (previewMode) content.bottom.toFloat() else (h - panelInset).toFloat())
             else -> bgRect.set(0f, min(panelTop, content.top).toFloat(), w.toFloat(), h.toFloat())
         }
         if (rounded) {
