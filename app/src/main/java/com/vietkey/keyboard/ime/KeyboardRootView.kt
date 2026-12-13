@@ -618,6 +618,23 @@ class KeyboardRootView @JvmOverloads constructor(
     }
 
     /** Micro đang nghe: biểu tượng chuyển màu nhấn và nhấp nháy. */
+    private val noticeRestore = Runnable { val w = shownSuggestions; shownSuggestions = emptyList(); setSuggestions(w) }
+
+    /**
+     * Thông báo ngắn ngay trên hàng gợi ý (≈3 giây) – thay cho Toast (nhiều máy Oppo/Realme ẩn Toast của app).
+     */
+    fun showNotice(text: String) {
+        ensureSuggestionPool()
+        removeCallbacks(noticeRestore)
+        suggestionViews.forEachIndexed { i, tv ->
+            tv.tag = null
+            if (i == 1) { tv.text = text; tv.paint.isFakeBoldText = false; tv.visibility = View.VISIBLE }
+            else tv.visibility = View.INVISIBLE
+        }
+        if (!hasSuggestions) { hasSuggestions = true; updateRowVisibility(animate = false) }
+        postDelayed(noticeRestore, 3200)
+    }
+
     fun setMicListening(listening: Boolean) {
         micAnim?.cancel()
         btnMic.alpha = 1f

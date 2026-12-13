@@ -166,6 +166,7 @@ class VietKeyIME : InputMethodService(),
         selStart = info.initialSelStart.coerceAtLeast(0)
         selEnd = info.initialSelEnd.coerceAtLeast(0)
         lastSpaceTime = 0L
+        mainHandler.post { deliverPendingVoice() }
 
         mode = when (info.inputType and InputType.TYPE_MASK_CLASS) {
             InputType.TYPE_CLASS_NUMBER,
@@ -606,9 +607,7 @@ class VietKeyIME : InputMethodService(),
         telex = !telex
         prefs.setTelex(telex)
         root?.setTelexState(telex)
-        Toast.makeText(
-            this, if (telex) R.string.telex_on else R.string.telex_off, Toast.LENGTH_SHORT
-        ).show()
+        notice(getString(if (telex) R.string.telex_on else R.string.telex_off))
         updateSuggestions()
     }
 
@@ -717,12 +716,13 @@ class VietKeyIME : InputMethodService(),
             requestHideSelf(0)
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Máy chưa có dịch vụ nhận giọng nói (cần ứng dụng Google)", Toast.LENGTH_LONG).show()
-            return
-        }
         commitComposing()
-        val rec = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
+        // Mỗi lần nói: phiên mới (phiên cũ có thể kẹt ở trạng thái "bận" → lỗi ở lần bấm sau)
+        recognizer?.destroy()
+        recognizer = null
+        val rec = createRecognizer()
+        if (rec == null) { openVoiceDialog(); return }
+        recognizer = rec
         rec.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
@@ -738,6 +738,7 @@ class VietKeyIME : InputMethodService(),
             }
 
             override fun onResults(results: Bundle?) {
+                recognizer?.let { r -> mainHandler.post { r.destroy(); if (recognizer === r) recognizer = null } }
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!text.isNullOrBlank()) {
                     if (searchActive) { searchBuffer.append(text).append(' '); refreshSearch() }
@@ -753,24 +754,78 @@ class VietKeyIME : InputMethodService(),
                 ic?.finishComposingText()
                 listening = false
                 root?.setMicListening(false)
-                val msg = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Không nghe rõ, hãy thử lại"
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Cần kết nối mạng để nhận giọng nói"
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Chưa cấp quyền micro cho Vie-KeyBoard"
-                    else -> "Không nhận được giọng nói (mã $error)"
+                recognizer?.destroy(); recognizer = null
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        notice("Không nghe rõ, hãy thử lại")
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        notice("Chưa cấp quyền micro cho Vie-KeyBoard")
+                    // dịch vụ của máy không chạy được (không hỗ trợ tiếng Việt, bận, mất kết nối…)
+                    // → mở hộp thoại nói của Google
+                    else -> openVoiceDialog()
                 }
-                Toast.makeText(this@VietKeyIME, msg, Toast.LENGTH_SHORT).show()
             }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (telex) "vi-VN" else "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (telex) "vi-VN" else "en-US")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
-        rec.startListening(intent)
+        if (runCatching { rec.startListening(intent) }.isFailure) { openVoiceDialog(); return }
         listening = true
         root?.setMicListening(true)
+    }
+
+    /** Thông báo trên hàng gợi ý của bàn phím (luôn thấy được, kể cả khi máy ẩn Toast). */
+    private fun notice(text: String) {
+        val r = root
+        if (r != null && isInputViewShown) r.showNotice(text) else Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /**
+     * Ưu tiên dịch vụ nhận giọng nói của Google (nhận tiếng Việt tốt, Gboard cũng dùng);
+     * máy không có thì dùng dịch vụ mặc định; không có dịch vụ nào → null.
+     */
+    private fun createRecognizer(): SpeechRecognizer? {
+        val services = runCatching {
+            packageManager.queryIntentServices(Intent(android.speech.RecognitionService.SERVICE_INTERFACE), 0)
+        }.getOrNull().orEmpty()
+        val google = services.firstOrNull { it.serviceInfo.packageName == "com.google.android.googlequicksearchbox" }
+            ?: services.firstOrNull { it.serviceInfo.packageName.startsWith("com.google.android") }
+        return runCatching {
+            if (google != null) SpeechRecognizer.createSpeechRecognizer(this,
+                android.content.ComponentName(google.serviceInfo.packageName, google.serviceInfo.name))
+            else if (SpeechRecognizer.isRecognitionAvailable(this)) SpeechRecognizer.createSpeechRecognizer(this)
+            else null
+        }.getOrNull()
+    }
+
+    /** Dự phòng: hộp thoại "Hãy nói…" của Google; chữ được chèn khi ô nhập nhận lại bàn phím. */
+    private fun openVoiceDialog() {
+        listening = false
+        root?.setMicListening(false)
+        val ok = runCatching {
+            startActivity(Intent(this, VoiceInputActivity::class.java)
+                .putExtra(VoiceInputActivity.EXTRA_LANG, if (telex) "vi-VN" else "en-US")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }.isSuccess
+        if (!ok) notice("Cần ứng dụng Google để gõ bằng giọng nói")
+    }
+
+    /** Chèn chữ từ hộp thoại nói (nếu có) khi ô nhập nhận lại bàn phím. */
+    private fun deliverPendingVoice() {
+        val text = pendingVoiceText
+        if (pendingVoiceError) {
+            pendingVoiceError = false
+            notice("Cần ứng dụng Google để gõ bằng giọng nói")
+        }
+        if (text.isNullOrBlank()) return
+        pendingVoiceText = null
+        ic?.commitText("$text ", 1)
     }
 
     private fun stopListening() {
@@ -790,6 +845,9 @@ class VietKeyIME : InputMethodService(),
     }
 
     companion object {
+        /** Chữ nhận từ hộp thoại nói (VoiceInputActivity), chờ chèn vào ô nhập. */
+        @Volatile @JvmStatic var pendingVoiceText: String? = null
+        @Volatile @JvmStatic var pendingVoiceError = false
         private const val DOUBLE_TAP_MS = 350L
         private const val SMART_PUNCT = ".,?!:;"
         private const val DOUBLE_SPACE_MS = 400L

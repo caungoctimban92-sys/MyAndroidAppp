@@ -15,6 +15,11 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- hộp thoại nói của Google (dự phòng khi dịch vụ nhận giọng nói của máy không chạy) -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
 
     <application
@@ -24,6 +29,15 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.VietKey">
+
+        <!-- Trung gian mở hộp thoại nói của Google rồi trả chữ về bàn phím -->
+        <activity
+            android:name=".ime.VoiceInputActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".MainActivity"
