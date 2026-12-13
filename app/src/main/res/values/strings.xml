@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VietKey</string>
+    <string name="ime_name">VietKey – Tiếng Việt</string>
+    <string name="subtype_vi">Tiếng Việt (Telex)</string>
+
+    <!-- MainActivity -->
+    <string name="main_subtitle">Bàn phím tiếng Việt Telex, giao diện tùy biến cao. Hoàn tất 2 bước dưới đây để bắt đầu.</string>
+    <string name="step1_title">Bước 1 · Bật bàn phím</string>
+    <string name="step1_desc">Mở cài đặt hệ thống và bật “VietKey – Tiếng Việt” trong danh sách bàn phím.</string>
+    <string name="step1_button">Mở cài đặt bàn phím</string>
+    <string name="step2_title">Bước 2 · Chọn làm mặc định</string>
+    <string name="step2_desc">Chọn VietKey làm bàn phím đang dùng.</string>
+    <string name="step2_button">Chọn bàn phím</string>
+    <string name="status_done">✓ Đã hoàn tất</string>
+    <string name="status_pending">Chưa hoàn tất</string>
+    <string name="step2_need_step1">Hãy hoàn tất Bước 1 trước.</string>
+    <string name="test_label">Gõ thử</string>
+    <string name="test_hint">Gõ thử tại đây</string>
+    <string name="open_customizer">Tùy chỉnh giao diện bàn phím</string>
+
+    <!-- Customizer -->
+    <string name="customizer_title">Tùy chỉnh giao diện</string>
+    <string name="section_theme">Chủ đề có sẵn</string>
+    <string name="theme_neon">Liquid Glass Neon</string>
+    <string name="theme_neon_desc">Nền kính tối, viền phát sáng Cyan</string>
+    <string name="theme_obsidian">Obsidian Matte</string>
+    <string name="theme_obsidian_desc">Đen nhám AMOLED, ký tự phụ vàng hổ phách</string>
+    <string name="theme_light">Light Minimal</string>
+    <string name="theme_light_desc">Sáng, tối giản</string>
+    <string name="section_background">Ảnh nền</string>
+    <string name="pick_image">Chọn ảnh từ thư viện</string>
+    <string name="clear_image">Xóa ảnh nền</string>
+    <string name="image_none">Chưa có ảnh nền</string>
+    <string name="image_set">Đang dùng ảnh nền tùy chỉnh</string>
+    <string name="image_error">Không đọc được ảnh này</string>
+    <string name="label_dim">Độ tối lớp phủ: %1$d%%</string>
+    <string name="label_opacity">Độ đục mặt phím: %1$d%%</string>
+    <string name="section_layout">Bố cục phím</string>
+    <string name="label_height">Chiều cao bàn phím: %1$d%%</string>
+    <string name="label_corner">Bo góc phím: %1$d dp</string>
+    <string name="label_gap">Khoảng cách phím: %1$d dp</string>
+    <string name="section_behavior">Hiển thị &amp; phản hồi</string>
+    <string name="switch_number_row">Hàng số trên cùng</string>
+    <string name="switch_popup">Bong bóng phóng to ký tự (Key Popup)</string>
+    <string name="switch_haptic">Rung khi chạm phím</string>
+    <string name="switch_modern_tone">Đặt dấu kiểu mới (oà, uý thay vì òa, úy)</string>
+    <string name="switch_sound">Âm thanh gõ phím</string>
+    <string name="space_label_hint">Chữ trên phím Space</string>
+    <string name="reset_defaults">Khôi phục mặc định</string>
+    <string name="preview_label">Xem trước</string>
+    <string name="default_space_label">Tiếng Việt</string>
+
+    <!-- IME -->
+    <string name="telex_on">Telex: BẬT</string>
+    <string name="telex_off">Telex: TẮT</string>
+</resources>

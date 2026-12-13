@@ -1,0 +1,673 @@
+package com.vietkey.keyboard.ime
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.View
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import com.vietkey.keyboard.R
+import com.vietkey.keyboard.prefs.KeyboardSettings
+import com.vietkey.keyboard.theme.KeyboardTheme
+import com.vietkey.keyboard.theme.ThemePresets
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Nhãn/biểu tượng cho phím Enter theo imeOptions của ô nhập. */
+data class EnterAction(val iconRes: Int, val label: String? = null) {
+    companion object {
+        val DEFAULT = EnterAction(R.drawable.ic_enter)
+    }
+}
+
+/**
+ * View tự vẽ toàn bộ phím bằng Canvas: nhanh, mượt, dễ tùy biến theme.
+ * Nền (màu/ảnh) do KeyboardRootView vẽ; view này trong suốt.
+ */
+class KeyboardView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs) {
+
+    interface Listener {
+        /** Rung/âm thanh ngay khi ngón tay chạm xuống. */
+        fun onKeyDown(key: Key)
+        /** Phím được "gõ" (khi nhấc tay, hoặc lặp với phím Xóa). */
+        fun onKey(key: Key)
+        /** Nhấn giữ phím có ký tự phụ. */
+        fun onLongPressText(text: String)
+        /** Nhấn giữ phím Space. */
+        fun onSpaceLongPress()
+        /** Vuốt ngang trên Space: số bước di chuyển con trỏ (âm = sang trái). */
+        fun onCursorMove(steps: Int)
+    }
+
+    interface PreviewListener {
+        fun showPreview(label: String, keyRect: RectF)
+        fun hidePreview()
+        /** Menu chọn dấu khi nhấn giữ nguyên âm. [panelRect] theo tọa độ KeyboardView. */
+        fun showAccentPanel(items: List<String>, selected: Int, panelRect: RectF)
+        fun hideAccentPanel()
+    }
+
+    var listener: Listener? = null
+    var previewListener: PreviewListener? = null
+
+    var keyboard: Keyboard? = null
+        set(value) {
+            cancelAllTouches()
+            field = value
+            cacheValid = false
+            requestLayout()
+            invalidate()
+        }
+
+    var theme: KeyboardTheme = ThemePresets.NEON
+        private set
+    private var settings: KeyboardSettings? = null
+
+    // Chỉ dựng lại lớp phím tĩnh khi giá trị thực sự thay đổi
+    var shiftState: ShiftState = ShiftState.OFF
+        set(value) { if (field != value) { field = value; invalidateKeyCache() } }
+
+    var enterAction: EnterAction = EnterAction.DEFAULT
+        set(value) { if (field != value) { field = value; invalidateKeyCache() } }
+
+    // ---------------------------------------------------------------- static key layer cache
+    /**
+     * Toàn bộ phím ở trạng thái "không nhấn" được vẽ sẵn vào một Bitmap.
+     * Mỗi lần chạm chỉ cần vẽ bitmap này (GPU dùng lại texture) + 1–2 phím đang nhấn,
+     * thay vì vẽ lại ~35 phím mỗi khung hình.
+     */
+    private var keyCache: Bitmap? = null
+    private var cacheValid = false
+
+    private fun invalidateKeyCache() {
+        cacheValid = false
+        invalidate()
+    }
+
+    /** Giải phóng bộ nhớ đệm khi hệ thống thiếu RAM (gọi từ onTrimMemory). */
+    fun releaseCaches() {
+        keyCache = null // không recycle(): RenderThread có thể còn giữ khung hình trước
+        cacheValid = false
+        drawableCache.clear()
+    }
+
+    private fun ensureKeyCache(kb: Keyboard): Bitmap? {
+        if (width <= 0 || height <= 0) return null
+        var bmp = keyCache
+        if (cacheValid && bmp != null && bmp.width == width && bmp.height == height) return bmp
+        if (bmp == null || bmp.width != width || bmp.height != height) {
+            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            keyCache = bmp
+        } else {
+            bmp.eraseColor(Color.TRANSPARENT)
+        }
+        val c = Canvas(bmp)
+        for (row in kb.rows) for (key in row) {
+            if (key.type != KeyType.SPACER) drawKey(c, key, 0f)
+        }
+        cacheValid = true
+        return bmp
+    }
+
+    // ---------------------------------------------------------------- metrics
+    private val density = resources.displayMetrics.density
+    private fun dp(v: Float) = v * density
+
+    private var rowHeight = dp(BASE_ROW_HEIGHT_DP)
+    private var keyGap = dp(5f)
+    private var cornerRadius = dp(8f)
+    private var keyOpacity = 1f
+    private var popupEnabled = true
+    private val padTop get() = dp(4f)
+    private val padBottom get() = dp(6f)
+    private val padSide get() = dp(3f)
+
+    val currentRowHeight: Float get() = rowHeight
+
+    // ---------------------------------------------------------------- paints
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.RIGHT
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val highlightShader = LinearGradient(
+        0f, 0f, 0f, 1f,
+        Color.argb(56, 255, 255, 255), Color.argb(0, 255, 255, 255),
+        Shader.TileMode.CLAMP
+    )
+    private val shaderMatrix = Matrix()
+    private val tmpRect = RectF()
+    private val drawableCache = HashMap<Int, Drawable>()
+
+    // ---------------------------------------------------------------- touch state
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var activePointerId = -1
+    private var activeKey: Key? = null
+    private var longPressFired = false
+    private val releaseTimes = HashMap<Key, Long>()
+
+    private val longPressRunnable = Runnable { onLongPress() }
+    private val repeatRunnable = object : Runnable {
+        override fun run() {
+            val key = activeKey ?: return
+            listener?.onKey(key)
+            uiHandler.postDelayed(this, REPEAT_INTERVAL_MS)
+        }
+    }
+    private val hidePreviewRunnable = Runnable { previewListener?.hidePreview() }
+
+    init {
+        isHapticFeedbackEnabled = false
+        isSoundEffectsEnabled = false
+    }
+
+    // ================================================================= config
+
+    fun applySettings(theme: KeyboardTheme, settings: KeyboardSettings) {
+        this.theme = theme
+        this.settings = settings
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val orientationScale = if (landscape) 0.72f else 1f
+        rowHeight = dp(BASE_ROW_HEIGHT_DP) * settings.heightPercent / 100f * orientationScale
+        keyGap = dp(settings.keyGapDp.toFloat())
+        cornerRadius = dp(settings.cornerRadiusDp.toFloat())
+        keyOpacity = settings.keyOpacityPercent / 100f
+        popupEnabled = settings.keyPopup
+        drawableCache.clear()
+        cacheValid = false
+        requestLayout()
+        invalidate()
+    }
+
+    // ================================================================= layout
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val rows = keyboard?.rows?.size ?: 4
+        val height = (rows * rowHeight + padTop + padBottom).toInt()
+        setMeasuredDimension(width, height)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        layoutKeys()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        layoutKeys()
+    }
+
+    private fun layoutKeys() {
+        val kb = keyboard ?: return
+        if (width == 0) return
+        val unit = (width - padSide * 2) / kb.maxRowWeight
+        var y = padTop
+        for (row in kb.rows) {
+            val rowWeight = row.sumOf { it.width.toDouble() }.toFloat()
+            var x = padSide + (kb.maxRowWeight - rowWeight) * unit / 2f
+            for (key in row) {
+                val w = key.width * unit
+                key.bounds.set(x, y, x + w, y + rowHeight)
+                cacheValid = false
+                x += w
+            }
+            y += rowHeight
+        }
+    }
+
+    // ================================================================= drawing
+
+    override fun onDraw(canvas: Canvas) {
+        val kb = keyboard ?: return
+        // 1. Lớp phím tĩnh (chỉ dựng lại khi layout/theme/shift đổi)
+        ensureKeyCache(kb)?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+
+        // 2. Chỉ vẽ thêm các phím đang nhấn / đang mờ dần (100ms)
+        val now = SystemClock.uptimeMillis()
+        var animating = false
+        val iter = releaseTimes.entries.iterator()
+        while (iter.hasNext()) {
+            val (key, t) = iter.next()
+            if (key === activeKey) continue
+            val p = 1f - (now - t) / PRESS_FADE_MS.toFloat()
+            if (p <= 0f) { iter.remove(); continue }
+            animating = true
+            drawPressOverlay(canvas, key, p)
+        }
+        activeKey?.let { k -> drawPressOverlay(canvas, k, 1f) }
+        if (animating) postInvalidateOnAnimation()
+    }
+
+    /** Vẽ hiệu ứng nhấn chồng lên phím đã có sẵn trong cache. */
+    private fun drawPressOverlay(canvas: Canvas, key: Key, press: Float) {
+        if (key.type == KeyType.SPACER) return
+        val r = tmpRect
+        r.set(key.bounds)
+        r.inset(keyGap / 2f, keyGap / 2f)
+        if (r.width() <= 0f || r.height() <= 0f) return
+        val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
+        val pressedColor = if (key.type == KeyType.ENTER)
+            ColorUtils.blendARGB(theme.accentKeyColor, Color.WHITE, 0.25f) else theme.pressedKeyColor
+        fillPaint.shader = null
+        fillPaint.color = ColorUtils.setAlphaComponent(
+            pressedColor, (Color.alpha(pressedColor) * max(keyOpacity, 0.6f) * press).toInt().coerceIn(0, 255)
+        )
+        canvas.drawRoundRect(r, radius, radius, fillPaint)
+        drawGlow(canvas, r, radius, press)
+        drawKeyContent(canvas, key, r)
+    }
+
+    private fun baseColorFor(key: Key): Int = when (key.type) {
+        KeyType.CHAR, KeyType.SPACE -> theme.keyColor
+        KeyType.ENTER -> theme.accentKeyColor
+        else -> theme.specialKeyColor
+    }
+
+    private fun textColorFor(key: Key): Int = when (key.type) {
+        KeyType.CHAR, KeyType.SPACE -> theme.textColor
+        KeyType.ENTER -> theme.accentTextColor
+        KeyType.SHIFT -> if (shiftState != ShiftState.OFF) theme.glowColor else theme.specialTextColor
+        else -> theme.specialTextColor
+    }
+
+    private fun withOpacity(color: Int, factor: Float): Int {
+        val a = (Color.alpha(color) * factor).toInt().coerceIn(0, 255)
+        return ColorUtils.setAlphaComponent(color, a)
+    }
+
+    private fun drawKey(canvas: Canvas, key: Key, press: Float) {
+        val r = tmpRect
+        r.set(key.bounds)
+        r.inset(keyGap / 2f, keyGap / 2f)
+        if (r.width() <= 0f || r.height() <= 0f) return
+        val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
+
+        // 1. Bóng đổ
+        theme.keyShadowColor?.let { shadow ->
+            fillPaint.shader = null
+            fillPaint.color = withOpacity(shadow, keyOpacity)
+            r.offset(0f, dp(1.2f))
+            canvas.drawRoundRect(r, radius, radius, fillPaint)
+            r.offset(0f, -dp(1.2f))
+        }
+
+        // 2. Mặt phím (pha màu nhấn theo tiến độ animation 100ms)
+        val base = baseColorFor(key)
+        val pressedColor = if (key.type == KeyType.ENTER)
+            ColorUtils.blendARGB(base, Color.WHITE, 0.25f) else theme.pressedKeyColor
+        val fill = if (press > 0f) ColorUtils.blendARGB(base, pressedColor, press) else base
+        fillPaint.shader = null
+        fillPaint.color = withOpacity(fill, keyOpacity)
+        canvas.drawRoundRect(r, radius, radius, fillPaint)
+
+        // 3. Vệt sáng mặt kính
+        if (theme.glassHighlight) {
+            shaderMatrix.setScale(1f, r.height() * 0.65f)
+            shaderMatrix.postTranslate(0f, r.top)
+            highlightShader.setLocalMatrix(shaderMatrix)
+            highlightPaint.shader = highlightShader
+            highlightPaint.alpha = (255 * keyOpacity).toInt().coerceIn(40, 255)
+            canvas.drawRoundRect(r, radius, radius, highlightPaint)
+        }
+
+        // 4. Viền thường trực
+        theme.borderColor?.let { border ->
+            val sw = dp(theme.borderWidthDp)
+            strokePaint.strokeWidth = sw
+            strokePaint.color = withOpacity(border, max(keyOpacity, 0.5f))
+            r.inset(sw / 2f, sw / 2f)
+            canvas.drawRoundRect(r, radius, radius, strokePaint)
+            r.inset(-sw / 2f, -sw / 2f)
+        }
+
+        // 5. Viền phát sáng khi chạm (Glow)
+        if (press > 0f) drawGlow(canvas, r, radius, press)
+
+        // 6. Nội dung phím
+        drawKeyContent(canvas, key, r)
+    }
+
+    private fun drawGlow(canvas: Canvas, r: RectF, radius: Float, press: Float) {
+        run {
+            for (i in 3 downTo 1) {
+                val spread = dp(1.6f) * i
+                glowPaint.strokeWidth = spread
+                glowPaint.color = ColorUtils.setAlphaComponent(
+                    theme.glowColor, (press * 70f / i).toInt().coerceIn(0, 255)
+                )
+                tmpGlow.set(r)
+                tmpGlow.inset(-spread / 2f, -spread / 2f)
+                canvas.drawRoundRect(tmpGlow, radius + spread / 2f, radius + spread / 2f, glowPaint)
+            }
+            strokePaint.strokeWidth = dp(1.4f)
+            strokePaint.color = ColorUtils.setAlphaComponent(theme.glowColor, (press * 230).toInt())
+            canvas.drawRoundRect(r, radius, radius, strokePaint)
+        }
+
+    }
+
+    private val tmpGlow = RectF()
+
+    private fun drawKeyContent(canvas: Canvas, key: Key, r: RectF) {
+        val color = textColorFor(key)
+        val iconRes = iconFor(key)
+        if (iconRes != 0) {
+            drawIcon(canvas, iconRes, r, color)
+            return
+        }
+        val label = displayLabel(key)
+        if (label.isEmpty()) return
+
+        val emoji = keyboard?.mode == KeyboardMode.EMOJI && key.type == KeyType.CHAR
+
+        textPaint.color = color
+        textPaint.textSize = when {
+            emoji -> rowHeight * 0.46f
+            key.type == KeyType.SPACE -> rowHeight * 0.27f
+            key.type == KeyType.ENTER -> rowHeight * 0.30f
+            label.length == 1 -> rowHeight * 0.42f
+            else -> rowHeight * 0.29f
+        }
+        if (key.type == KeyType.SPACE) {
+            textPaint.color = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * 0.75f).toInt())
+        }
+        val maxWidth = r.width() - dp(6f)
+        val text = ellipsize(label, maxWidth)
+        val cx = r.centerX()
+        val cy = r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
+        canvas.drawText(text, cx, cy, textPaint)
+
+        // Ký tự phụ ở góc trên bên phải
+        val hint = key.hint
+        if (hint != null && keyboard?.mode == KeyboardMode.ALPHA) {
+            hintPaint.color = theme.hintColor
+            hintPaint.textSize = rowHeight * 0.21f
+            canvas.drawText(hint, r.right - dp(4f), r.top + dp(2.5f) + hintPaint.textSize, hintPaint)
+        }
+    }
+
+    private fun ellipsize(text: String, maxWidth: Float): String {
+        if (textPaint.measureText(text) <= maxWidth) return text
+        var end = text.length
+        while (end > 1 && textPaint.measureText(text, 0, end) + textPaint.measureText("…") > maxWidth) end--
+        return text.substring(0, end) + "…"
+    }
+
+    private fun displayLabel(key: Key): String = when (key.type) {
+        KeyType.CHAR -> if (key.isLetter && shiftState != ShiftState.OFF) key.label.uppercase() else key.label
+        KeyType.ENTER -> enterAction.label ?: ""
+        else -> key.label
+    }
+
+    private fun iconFor(key: Key): Int = when (key.type) {
+        KeyType.SHIFT -> when (shiftState) {
+            ShiftState.OFF -> R.drawable.ic_shift
+            ShiftState.SHIFT -> R.drawable.ic_shift_on
+            ShiftState.CAPS -> R.drawable.ic_caps_lock
+        }
+        KeyType.DELETE -> R.drawable.ic_backspace
+        KeyType.ENTER -> if (enterAction.label == null) enterAction.iconRes else 0
+        else -> 0
+    }
+
+    private fun drawIcon(canvas: Canvas, res: Int, r: RectF, color: Int) {
+        val d = drawableCache.getOrPut(res) {
+            ContextCompat.getDrawable(context, res)!!.mutate()
+        }
+        d.setTint(color)
+        val size = (min(r.height(), r.width()) * 0.48f).toInt()
+        val left = (r.centerX() - size / 2f).toInt()
+        val top = (r.centerY() - size / 2f).toInt()
+        d.setBounds(left, top, left + size, top + size)
+        d.draw(canvas)
+    }
+
+    // ================================================================= touch
+
+    private fun findKey(x: Float, y: Float): Key? {
+        val kb = keyboard ?: return null
+        if (kb.rows.isEmpty()) return null
+        val rowIndex = ((y - padTop) / rowHeight).toInt().coerceIn(0, kb.rows.size - 1)
+        val row = kb.rows[rowIndex]
+        var best: Key? = null
+        var bestDist = Float.MAX_VALUE
+        for (key in row) {
+            if (key.type == KeyType.SPACER) continue
+            if (x >= key.bounds.left && x < key.bounds.right) return key
+            val d = min(abs(x - key.bounds.left), abs(x - key.bounds.right))
+            if (d < bestDist) { bestDist = d; best = key }
+        }
+        return best
+    }
+
+    // ---------------------------------------------------------------- gestures
+    private enum class Gesture { NONE, SPACE_SWIPE, ACCENT_PANEL }
+
+    private var gesture = Gesture.NONE
+    private var downX = 0f
+    private var swipeAnchorX = 0f
+    private var accentItems: List<String> = emptyList()
+    private var accentIndex = 0
+    private var accentItemWidth = 0f
+    private val accentPanelRect = RectF()
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                // Gõ nhanh 2 ngón: ngón trước được "nhả" (commit) ngay khi ngón sau chạm
+                if (activeKey != null) releaseActive(commit = true)
+                val idx = event.actionIndex
+                activePointerId = event.getPointerId(idx)
+                val x = event.getX(idx)
+                findKey(x, event.getY(idx))?.let {
+                    downX = x
+                    swipeAnchorX = x
+                    pressKey(it, fresh = true)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val idx = event.findPointerIndex(activePointerId)
+                if (idx >= 0) onPointerMove(event.getX(idx), event.getY(idx))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == activePointerId) {
+                    releaseActive(commit = true)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> releaseActive(commit = false)
+        }
+        return true
+    }
+
+    private fun onPointerMove(x: Float, y: Float) {
+        val current = activeKey ?: return
+        when (gesture) {
+            Gesture.ACCENT_PANEL -> {
+                // Trượt ngón tay để chọn biến thể dấu
+                val i = ((x - accentPanelRect.left) / accentItemWidth).toInt()
+                    .coerceIn(0, accentItems.size - 1)
+                if (i != accentIndex) {
+                    accentIndex = i
+                    previewListener?.showAccentPanel(accentItems, accentIndex, accentPanelRect)
+                }
+                return
+            }
+            Gesture.SPACE_SWIPE -> {
+                val steps = ((x - swipeAnchorX) / dp(SWIPE_STEP_DP)).toInt()
+                if (steps != 0) {
+                    swipeAnchorX += steps * dp(SWIPE_STEP_DP)
+                    listener?.onCursorMove(steps)
+                }
+                return
+            }
+            Gesture.NONE -> Unit
+        }
+
+        // Bắt đầu vuốt trên phím Space
+        if (current.type == KeyType.SPACE && abs(x - downX) > dp(SWIPE_START_DP)) {
+            gesture = Gesture.SPACE_SWIPE
+            uiHandler.removeCallbacks(longPressRunnable)
+            swipeAnchorX = downX + (if (x > downX) 1 else -1) * dp(SWIPE_START_DP)
+            onPointerMove(x, y)
+            return
+        }
+
+        // Trượt sang phím khác: chuyển highlight + preview, không commit phím cũ
+        if (longPressFired || current.isRepeatable || current.type == KeyType.SPACE) return
+        val key = findKey(x, y)
+        if (key != null && key !== current) {
+            releaseTimes[current] = SystemClock.uptimeMillis()
+            uiHandler.removeCallbacks(longPressRunnable)
+            pressKey(key, fresh = false)
+        }
+    }
+
+    private fun accentVariantsFor(key: Key): List<String> {
+        if (keyboard?.mode != KeyboardMode.ALPHA || !key.isLetter) return emptyList()
+        val upper = shiftState != ShiftState.OFF
+        val items = VietnameseTelexEngine.accentVariants(key.label[0], upper).toMutableList()
+        if (items.isNotEmpty()) key.hint?.let { items += it } // ký tự phụ ở cuối menu
+        return items
+    }
+
+    private fun pressKey(key: Key, fresh: Boolean) {
+        activeKey = key
+        longPressFired = false
+        releaseTimes.remove(key)
+        uiHandler.removeCallbacks(hidePreviewRunnable)
+        if (fresh) listener?.onKeyDown(key)
+
+        if (popupEnabled && key.type == KeyType.CHAR) {
+            previewListener?.showPreview(displayLabel(key), key.bounds)
+        } else {
+            previewListener?.hidePreview()
+        }
+
+        if (key.isRepeatable) {
+            if (fresh) {
+                listener?.onKey(key)
+                uiHandler.postDelayed(repeatRunnable, REPEAT_START_DELAY_MS)
+            }
+        } else if (key.hint != null || key.type == KeyType.SPACE || accentVariantsFor(key).isNotEmpty()) {
+            uiHandler.postDelayed(longPressRunnable, LONG_PRESS_MS)
+        }
+        invalidate()
+    }
+
+    private fun onLongPress() {
+        val key = activeKey ?: return
+        if (gesture != Gesture.NONE) return
+        val variants = accentVariantsFor(key)
+        when {
+            variants.isNotEmpty() -> openAccentPanel(key, variants)
+            keyboard?.mode == KeyboardMode.ALPHA && key.hint != null -> {
+                longPressFired = true
+                listener?.onLongPressText(key.hint)
+                if (popupEnabled) previewListener?.showPreview(key.hint, key.bounds)
+            }
+            key.type == KeyType.SPACE -> {
+                longPressFired = true
+                listener?.onSpaceLongPress()
+            }
+        }
+    }
+
+    private fun openAccentPanel(key: Key, items: List<String>) {
+        longPressFired = true
+        gesture = Gesture.ACCENT_PANEL
+        accentItems = items
+        accentIndex = 0
+        accentItemWidth = max(key.bounds.width() * 0.9f, dp(34f))
+        val panelW = accentItemWidth * items.size
+        var left = key.bounds.centerX() - accentItemWidth / 2f // mục đầu nằm ngay trên phím
+        if (left + panelW > width - dp(2f)) left = width - dp(2f) - panelW
+        if (left < dp(2f)) left = dp(2f)
+        val bottom = key.bounds.top + dp(6f)
+        accentPanelRect.set(left, bottom - rowHeight, left + panelW, bottom)
+        previewListener?.hidePreview()
+        previewListener?.showAccentPanel(accentItems, accentIndex, accentPanelRect)
+        listener?.onKeyDown(key) // rung nhẹ báo menu đã mở
+    }
+
+    private fun releaseActive(commit: Boolean) {
+        uiHandler.removeCallbacks(longPressRunnable)
+        uiHandler.removeCallbacks(repeatRunnable)
+        val key = activeKey
+        activeKey = null
+        activePointerId = -1
+        if (key != null) {
+            when (gesture) {
+                Gesture.ACCENT_PANEL ->
+                    if (commit) accentItems.getOrNull(accentIndex)?.let { listener?.onLongPressText(it) }
+                Gesture.SPACE_SWIPE -> Unit // vuốt xong không gõ dấu cách
+                Gesture.NONE ->
+                    if (commit && !longPressFired && !key.isRepeatable) listener?.onKey(key)
+            }
+            releaseTimes[key] = SystemClock.uptimeMillis()
+        }
+        if (gesture == Gesture.ACCENT_PANEL) previewListener?.hideAccentPanel()
+        gesture = Gesture.NONE
+        longPressFired = false
+        uiHandler.removeCallbacks(hidePreviewRunnable)
+        uiHandler.postDelayed(hidePreviewRunnable, PREVIEW_LINGER_MS)
+        invalidate()
+    }
+
+    fun cancelAllTouches() {
+        uiHandler.removeCallbacks(longPressRunnable)
+        uiHandler.removeCallbacks(repeatRunnable)
+        activeKey = null
+        activePointerId = -1
+        longPressFired = false
+        gesture = Gesture.NONE
+        releaseTimes.clear()
+        previewListener?.hidePreview()
+        previewListener?.hideAccentPanel()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        releaseCaches()
+        cancelAllTouches()
+        uiHandler.removeCallbacksAndMessages(null)
+    }
+
+    companion object {
+        const val BASE_ROW_HEIGHT_DP = 52f
+        private const val PRESS_FADE_MS = 100L
+        private const val LONG_PRESS_MS = 380L
+        private const val REPEAT_START_DELAY_MS = 400L
+        private const val REPEAT_INTERVAL_MS = 50L
+        private const val PREVIEW_LINGER_MS = 70L
+        private const val SWIPE_START_DP = 14f
+        private const val SWIPE_STEP_DP = 11f
+    }
+}

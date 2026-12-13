@@ -1,0 +1,310 @@
+package com.vietkey.keyboard.ime
+
+/**
+ * Bộ gõ Telex xử lý tăng dần trên "từ đang soạn" (composing word).
+ *
+ *  - Dấu thanh: s (sắc) f (huyền) r (hỏi) x (ngã) j (nặng), z (xóa dấu)
+ *  - Dấu mũ/móc/trăng: aa→â ee→ê oo→ô aw→ă ow→ơ uw→ư uow→ươ w→ư dd→đ
+ *  - Gõ lặp phím dấu để hoàn tác: "ass" → "as", "aaa" → "aa"
+ *  - Tự đặt lại vị trí dấu thanh khi từ thay đổi (hóa + n → hoán)
+ *
+ * Lớp thuần Kotlin, không phụ thuộc Android → dễ viết unit test.
+ */
+object VietnameseTelexEngine {
+
+    /** Kiểu đặt dấu: true = kiểu mới (oà, uý — mặc định), false = kiểu cũ (òa, úy). */
+    @JvmStatic
+    var modernToneStyle: Boolean = true
+
+    private val ACCENT_VARIANTS = mapOf(
+        'a' to "áàảãạâă",
+        'e' to "éèẻẽẹê",
+        'o' to "óòỏõọôơ",
+        'u' to "úùủũụư",
+        'i' to "íìỉĩị",
+        'y' to "ýỳỷỹỵ",
+        'd' to "đ",
+    )
+
+    /**
+     * Các biến thể dấu cho menu nhấn giữ phím (a, e, o, u, i, y, d).
+     * Trả về danh sách rỗng nếu phím không có biến thể. Giữ hoa/thường theo [upper].
+     */
+    fun accentVariants(base: Char, upper: Boolean): List<String> {
+        val v = ACCENT_VARIANTS[base.lowercaseChar()] ?: return emptyList()
+        return v.map { (if (upper) it.uppercaseChar() else it).toString() }
+    }
+
+    private const val MARK_NONE = 0
+    private const val MARK_BREVE = 1 // ă
+    private const val MARK_HAT = 2   // â ê ô
+    private const val MARK_HORN = 3  // ơ ư
+    private const val MARK_STROKE = 4 // đ
+
+    private val FAMILIES = arrayOf(
+        "aáàảãạ", "ăắằẳẵặ", "âấầẩẫậ",
+        "eéèẻẽẹ", "êếềểễệ",
+        "iíìỉĩị",
+        "oóòỏõọ", "ôốồổỗộ", "ơớờởỡợ",
+        "uúùủũụ", "ưứừửữự",
+        "yýỳỷỹỵ",
+    )
+
+    private data class VInfo(val base: Char, val mark: Int, val tone: Int)
+
+    private val infoMap = HashMap<Char, VInfo>()
+    private val composeMap = HashMap<Int, Char>()
+
+    private fun keyOf(base: Char, mark: Int, tone: Int) = base.code * 100 + mark * 10 + tone
+
+    init {
+        for (fam in FAMILIES) {
+            val head = fam[0]
+            val (base, mark) = when (head) {
+                'ă' -> 'a' to MARK_BREVE
+                'â' -> 'a' to MARK_HAT
+                'ê' -> 'e' to MARK_HAT
+                'ô' -> 'o' to MARK_HAT
+                'ơ' -> 'o' to MARK_HORN
+                'ư' -> 'u' to MARK_HORN
+                else -> head to MARK_NONE
+            }
+            fam.forEachIndexed { tone, c ->
+                infoMap[c] = VInfo(base, mark, tone)
+                composeMap[keyOf(base, mark, tone)] = c
+            }
+        }
+    }
+
+    private class Ch(
+        var base: Char,
+        var mark: Int,
+        var tone: Int,
+        val upper: Boolean,
+        val vowel: Boolean,
+    )
+
+    private val TONE_KEYS = mapOf('s' to 1, 'f' to 2, 'r' to 3, 'x' to 4, 'j' to 5)
+    private val MODERN_PAIRS = setOf("oa", "oe", "uy")
+    private val VALID_FINALS = setOf("", "c", "ch", "m", "n", "ng", "nh", "p", "t")
+
+    fun isVowel(c: Char): Boolean = infoMap.containsKey(c.lowercaseChar())
+
+    /**
+     * Xử lý một phím chữ cái [key] trên từ [word], trả về từ mới.
+     */
+    fun process(word: String, key: Char): String {
+        val chars = parse(word)
+        val k = key.lowercaseChar()
+        val handled = when {
+            TONE_KEYS.containsKey(k) -> applyTone(chars, TONE_KEYS.getValue(k), key)
+            k == 'z' -> removeTone(chars)
+            k == 'd' -> applyStroke(chars, key)
+            k == 'a' || k == 'e' || k == 'o' -> applyHat(chars, k, key)
+            k == 'w' -> applyHorn(chars, key)
+            else -> false
+        }
+        if (!handled) chars.add(toCh(key))
+        fixUoHorn(chars)
+        normalizeTone(chars)
+        return render(chars)
+    }
+
+    // ------------------------------------------------------------- parsing
+
+    private fun toCh(c: Char): Ch {
+        val lc = c.lowercaseChar()
+        val upper = c.isUpperCase()
+        val info = infoMap[lc]
+        return when {
+            info != null -> Ch(info.base, info.mark, info.tone, upper, true)
+            lc == 'đ' -> Ch('d', MARK_STROKE, 0, upper, false)
+            else -> Ch(lc, MARK_NONE, 0, upper, false)
+        }
+    }
+
+    private fun parse(word: String): MutableList<Ch> = word.map { toCh(it) }.toMutableList()
+
+    private fun render(chars: List<Ch>): String {
+        val sb = StringBuilder(chars.size)
+        for (ch in chars) {
+            val c = when {
+                ch.vowel -> composeMap[keyOf(ch.base, ch.mark, ch.tone)] ?: ch.base
+                ch.base == 'd' && ch.mark == MARK_STROKE -> 'đ'
+                else -> ch.base
+            }
+            sb.append(if (ch.upper) c.uppercaseChar() else c)
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Tách âm tiết: trả về [vStart, vEnd) của cụm nguyên âm, hoặc null nếu không hợp lệ
+     * (không có nguyên âm, hoặc có nguyên âm sau phụ âm cuối).
+     * Xử lý đặc biệt "qu" và "gi" là phụ âm đầu.
+     */
+    private fun structure(chars: List<Ch>): IntArray? {
+        val n = chars.size
+        var i = 0
+        while (i < n && !chars[i].vowel) i++
+        if (i >= n) return null
+        // "qu" + nguyên âm
+        if (i > 0 && chars[i - 1].base == 'q' && chars[i].base == 'u' && i + 1 < n && chars[i + 1].vowel) i++
+        // "gi" + nguyên âm (gia, giữ...)
+        else if (i == 1 && chars[0].base == 'g' && chars[1].base == 'i' && i + 1 < n && chars[i + 1].vowel) i++
+        val vStart = i
+        while (i < n && chars[i].vowel) i++
+        val vEnd = i
+        for (j in vEnd until n) if (chars[j].vowel) return null
+        return intArrayOf(vStart, vEnd)
+    }
+
+    private fun finalOf(chars: List<Ch>, vEnd: Int): String =
+        chars.subList(vEnd, chars.size).joinToString("") { it.base.toString() }
+
+    // ------------------------------------------------------------- rules
+
+    private fun applyTone(chars: MutableList<Ch>, tone: Int, key: Char): Boolean {
+        val s = structure(chars) ?: return false
+        if (finalOf(chars, s[1]) !in VALID_FINALS) return false
+        val existing = (s[0] until s[1]).map { chars[it].tone }.firstOrNull { it != 0 } ?: 0
+        for (i in s[0] until s[1]) chars[i].tone = 0
+        if (existing == tone) {
+            // Gõ lặp phím dấu → hoàn tác và in ký tự gốc
+            chars.add(toCh(key))
+            return true
+        }
+        chars[tonePosition(chars, s[0], s[1])].tone = tone
+        return true
+    }
+
+    private fun removeTone(chars: MutableList<Ch>): Boolean {
+        var removed = false
+        for (ch in chars) if (ch.vowel && ch.tone != 0) { ch.tone = 0; removed = true }
+        return removed
+    }
+
+    private fun applyStroke(chars: MutableList<Ch>, key: Char): Boolean {
+        val first = chars.firstOrNull() ?: return false
+        if (first.vowel || first.base != 'd') return false
+        return if (first.mark == MARK_STROKE) {
+            first.mark = MARK_NONE
+            chars.add(toCh(key))
+            true
+        } else {
+            first.mark = MARK_STROKE
+            true
+        }
+    }
+
+    private fun applyHat(chars: MutableList<Ch>, base: Char, key: Char): Boolean {
+        val s = structure(chars) ?: return false
+        val idx = (s[0] until s[1]).lastOrNull { chars[it].base == base } ?: return false
+        val ch = chars[idx]
+        if (ch.mark == MARK_HAT) {
+            ch.mark = MARK_NONE
+            chars.add(toCh(key))
+        } else {
+            ch.mark = MARK_HAT
+        }
+        return true
+    }
+
+    private fun applyHorn(chars: MutableList<Ch>, key: Char): Boolean {
+        // "ư" đứng một mình + w → "w"
+        if (chars.size == 1 && chars[0].vowel && chars[0].base == 'u' && chars[0].mark == MARK_HORN) {
+            chars.clear()
+            chars.add(toCh(key))
+            return true
+        }
+        val s = structure(chars)
+        if (s == null) {
+            // Chưa có nguyên âm nào → w = ư
+            if (chars.none { it.vowel }) {
+                chars.add(Ch('u', MARK_HORN, 0, key.isUpperCase(), true))
+                return true
+            }
+            return false
+        }
+        val vs = s[0]
+        val ve = s[1]
+        val hasFinal = ve < chars.size
+
+        // ươ
+        for (i in vs until ve - 1) {
+            if (chars[i].base == 'u' && chars[i + 1].base == 'o') {
+                val u = chars[i]
+                val o = chars[i + 1]
+                if (u.mark == MARK_HORN && o.mark == MARK_HORN) {
+                    u.mark = MARK_NONE; o.mark = MARK_NONE
+                    chars.add(toCh(key))
+                } else if (u.mark == MARK_NONE && o.mark == MARK_NONE && i + 1 == chars.size - 1) {
+                    // "uo" ở cuối từ → "uơ" (thuở, huơ); gõ tiếp sẽ tự thành "ươ"
+                    o.mark = MARK_HORN
+                } else {
+                    u.mark = MARK_HORN; o.mark = MARK_HORN
+                }
+                return true
+            }
+        }
+        // ưa (mưa, cửa) — "ua" là cuối cụm và không có phụ âm cuối
+        if (!hasFinal && ve - vs >= 2 && chars[ve - 2].base == 'u' && chars[ve - 1].base == 'a') {
+            return toggleHorn(chars, chars[ve - 2], key)
+        }
+        // ưu (hưu, cứu)
+        if (ve - vs >= 2 && chars[vs].base == 'u' && chars[vs + 1].base == 'u') {
+            return toggleHorn(chars, chars[vs], key)
+        }
+        val idx = (vs until ve).lastOrNull { chars[it].base in "aou" } ?: return false
+        return toggleHorn(chars, chars[idx], key)
+    }
+
+    private fun toggleHorn(chars: MutableList<Ch>, ch: Ch, key: Char): Boolean {
+        val target = if (ch.base == 'a') MARK_BREVE else MARK_HORN
+        if (ch.mark == target) {
+            ch.mark = MARK_NONE
+            chars.add(toCh(key))
+        } else {
+            ch.mark = target
+        }
+        return true
+    }
+
+    // ------------------------------------------------------------- tone placement
+
+    private fun tonePosition(chars: List<Ch>, vs: Int, ve: Int): Int {
+        val marked = (vs until ve).filter { chars[it].mark != MARK_NONE }
+        if (marked.isNotEmpty()) return marked.last()
+        val len = ve - vs
+        val hasFinal = ve < chars.size
+        return when {
+            len == 1 -> vs
+            hasFinal -> ve - 1
+            len >= 3 -> vs + 1
+            else -> {
+                val pair = "${chars[vs].base}${chars[vs + 1].base}"
+                if (modernToneStyle && pair in MODERN_PAIRS) vs + 1 else vs
+            }
+        }
+    }
+
+    /** "uơ" có ký tự phía sau (người, đường, rượu) → "ươ". */
+    private fun fixUoHorn(chars: MutableList<Ch>) {
+        val s = structure(chars) ?: return
+        for (i in s[0] until s[1] - 1) {
+            val u = chars[i]
+            val o = chars[i + 1]
+            if (u.base == 'u' && u.mark == MARK_NONE && o.base == 'o' && o.mark == MARK_HORN &&
+                i + 1 < chars.size - 1
+            ) u.mark = MARK_HORN
+        }
+    }
+
+    /** Đặt lại dấu thanh về đúng vị trí sau khi từ thay đổi. */
+    private fun normalizeTone(chars: MutableList<Ch>) {
+        val s = structure(chars) ?: return
+        val tone = chars.firstOrNull { it.vowel && it.tone != 0 }?.tone ?: return
+        for (ch in chars) if (ch.vowel) ch.tone = 0
+        chars[tonePosition(chars, s[0], s[1])].tone = tone
+    }
+}
