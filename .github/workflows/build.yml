@@ -36,7 +36,16 @@ jobs:
           gradle-version: "8.13"
 
       - name: Build debug & release APK
-        run: gradle assembleDebug assembleRelease --no-daemon --stacktrace
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VIETKEY_KEY_PASSWORD: ${{ secrets.VIETKEY_KEY_PASSWORD }}
+        run: |
+          if [ -z "$VIETKEY_KEY_PASSWORD" ]; then
+            echo "::warning::Chưa có secret VIETKEY_KEY_PASSWORD – APK ký bằng debug key, KHÔNG cài đè được bản cũ."
+          fi
+          gradle assembleDebug assembleRelease --no-daemon --stacktrace
+          VER=$(grep VERSION_BASE gradle.properties | cut -d= -f2).${{ github.run_number }}
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -58,9 +67,11 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}-latest
-          name: VietKey (${{ github.ref_name }}) build ${{ github.run_number }}
-          body: "APK build tự động từ commit ${{ github.sha }}. Tải VietKey-release.apk (nhỏ, tối ưu) hoặc VietKey-debug.apk."
-          prerelease: true
+          tag_name: v${{ env.APP_VERSION }}
+          name: VietKey v${{ env.APP_VERSION }}
+          body: |
+            Phiên bản ${{ env.APP_VERSION }} – cài đè lên bản cũ để cập nhật.
+            Commit: ${{ github.event.head_commit.message }}
+          prerelease: false
           make_latest: true
           files: dist/*.apk

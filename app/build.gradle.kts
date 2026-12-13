@@ -13,11 +13,34 @@ android {
         applicationId = "com.vietkey.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        // Số phiên bản tự tăng theo lần build trên GitHub Actions (github.run_number)
+        val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
+        val baseVersion = project.property("VERSION_BASE") as String
+        versionCode = buildNumber
+        versionName = "$baseVersion.$buildNumber"
+    }
+
+    // Khóa ký cố định → mỗi bản mới cài đè (cập nhật) lên bản cũ được.
+    // File khóa đã mã hóa nằm trong repo; mật khẩu lấy từ GitHub Secret VIETKEY_KEY_PASSWORD.
+    val keyPassword = System.getenv("VIETKEY_KEY_PASSWORD")
+    val keystoreFile = rootProject.file("keystore/vietkey.jks")
+    val hasReleaseKey = !keyPassword.isNullOrEmpty() && keystoreFile.exists()
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("vietkey") {
+                storeFile = keystoreFile
+                storePassword = keyPassword
+                keyAlias = "vietkey"
+                this.keyPassword = keyPassword
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("vietkey")
+        }
         release {
             // R8: thu gọn & tối ưu mã → APK nhỏ hơn, khởi động nhanh hơn
             isMinifyEnabled = true
@@ -26,9 +49,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Ký bằng debug key để APK release cũng cài trực tiếp được.
-            // Khi phát hành thật, thay bằng signingConfig riêng của bạn.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "vietkey" else "debug")
         }
     }
 

@@ -36,6 +36,9 @@ class MainActivity : AppCompatActivity() {
         btnEnable = findViewById(R.id.btn_enable)
         btnSelect = findViewById(R.id.btn_select)
 
+        val versionName = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        findViewById<TextView>(R.id.version_label).text = "Phiên bản ${versionName ?: "?"}"
+
         // Bước 1: mở cài đặt hệ thống để bật bàn phím
         btnEnable.setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
