@@ -579,13 +579,10 @@ class VietKeyIME : InputMethodService(),
             return
         }
         val word = composing.toString()
-        val fix = if (settings.autoCorrect) SpellChecker.suggestion(word, rawKeys.toString()) else null
-        if (fix != null && fix != word) {
-            // Từ đầu (in đậm) là bản sửa sẽ được áp dụng khi bấm Space
-            r.setSuggestions((listOf(fix, word) + Dictionary.suggest(word, 3)).distinct(), correction = true)
-        } else {
-            r.setSuggestions(listOf(word) + Dictionary.suggest(word, 4))
-        }
+        val fix = if (settings.autoCorrect) SpellChecker.suggestion(word, rawKeys.toString())?.takeIf { it != word } else null
+        // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
+        val cands = (listOfNotNull(fix) + Dictionary.suggest(word, 4)).distinct().filter { it != word }
+        r.setSuggestions(listOf(word, cands.getOrElse(0) { "" }, cands.getOrElse(1) { "" }), correction = fix != null)
     }
 
     // ================================================================ ToolbarListener

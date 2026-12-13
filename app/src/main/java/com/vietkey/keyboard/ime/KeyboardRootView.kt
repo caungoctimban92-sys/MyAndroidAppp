@@ -535,20 +535,24 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private fun ensureSuggestionPool() {
         if (suggestionViews.isNotEmpty()) return
-        val pad = dp(14f).toInt()
+        val pad = dp(8f).toInt()
+        // 3 ô bằng nhau phủ kín hàng (kiểu iPhone) – không cuộn
+        suggestionScroll.isFillViewport = true
+        suggestionScroll.isHorizontalScrollBarEnabled = false
         for (i in 0 until MAX_SUGGESTIONS) {
             val tv = TextView(context).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 gravity = Gravity.CENTER
                 setPadding(pad, 0, pad, 0)
-                minWidth = dp(64f).toInt()
                 isSingleLine = true
-                setOnClickListener { toolbarListener?.onSuggestionClicked(text.toString()) }
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                // giá trị thật nằm ở tag (ô trái hiển thị kèm ngoặc kép)
+                setOnClickListener { (tag as? String)?.let { w -> toolbarListener?.onSuggestionClicked(w) } }
             }
             suggestionViews += tv
-            suggestionContainer.addView(tv, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(34f).toInt()
-            ).apply { marginEnd = dp(6f).toInt() })
+            suggestionContainer.addView(tv, LinearLayout.LayoutParams(0, dp(36f).toInt(), 1f).apply {
+                marginStart = dp(3f).toInt(); marginEnd = dp(3f).toInt()
+            })
         }
         styleSuggestions()
     }
@@ -556,28 +560,33 @@ class KeyboardRootView @JvmOverloads constructor(
     /** Gợi ý là các viên bo tròn (kiểu iOS); viên đầu tô màu nhấn. */
     private fun styleSuggestions() {
         suggestionViews.forEachIndexed { i, tv ->
-            tv.setTextColor(if (i == 0) theme.glowColor else theme.textColor)
+            tv.setTextColor(theme.textColor)
             tv.background = pill(theme.pillColor, 17f)
         }
     }
 
-    /** [words] trống → ẩn thanh gợi ý. [correction] = từ đầu là bản sửa lỗi (in đậm). */
+    /**
+     * 3 ô kiểu iPhone: [0] chữ đang gõ (hiện trong ngoặc kép), [1] gợi ý chính, [2] gợi ý phụ.
+     * [words] trống → ẩn thanh gợi ý. [correction] = ô giữa là bản sẽ tự sửa khi bấm Space (in đậm).
+     * Ô không có chữ vẫn giữ chỗ để 3 ô luôn bằng nhau.
+     */
     fun setSuggestions(words: List<String>, correction: Boolean = false) {
-        if (words == shownSuggestions && suggestionViews.firstOrNull()?.paint?.isFakeBoldText == correction) return
+        if (words == shownSuggestions && suggestionViews.getOrNull(1)?.paint?.isFakeBoldText == correction) return
         shownSuggestions = words
         ensureSuggestionPool()
         for (i in 0 until MAX_SUGGESTIONS) {
-            val word = words.getOrNull(i)
+            val word = words.getOrNull(i)?.takeIf { it.isNotEmpty() }
             val tv = suggestionViews[i]
+            tv.tag = word
             if (word == null) {
-                tv.visibility = View.GONE
+                tv.visibility = View.INVISIBLE
             } else {
-                if (tv.text.toString() != word) tv.text = word
+                val shown = if (i == 0) "\u201C$word\u201D" else word
+                if (tv.text.toString() != shown) tv.text = shown
                 tv.visibility = View.VISIBLE
             }
-            if (i == 0) { tv.paint.isFakeBoldText = correction; tv.invalidate() }
+            if (i == 1) { tv.paint.isFakeBoldText = correction; tv.invalidate() }
         }
-        if (suggestionScroll.scrollX != 0) suggestionScroll.scrollTo(0, 0)
         val now = words.isNotEmpty()
         if (now != hasSuggestions) { hasSuggestions = now; updateRowVisibility(animate = true) }
     }
@@ -686,7 +695,7 @@ class KeyboardRootView @JvmOverloads constructor(
     }
 
     companion object {
-        private const val MAX_SUGGESTIONS = 5
+        private const val MAX_SUGGESTIONS = 3
         /** Bàn phím thả nổi rộng 84% màn hình → còn chỗ để kéo sang hai bên. */
         private const val FLOAT_WIDTH = 0.84f
 
