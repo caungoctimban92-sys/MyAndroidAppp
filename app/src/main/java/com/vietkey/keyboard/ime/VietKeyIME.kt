@@ -134,6 +134,9 @@ class VietKeyIME : InputMethodService(),
         VietnameseTelexEngine.modernToneStyle = settings.modernTone
         feedback.hapticEnabled = settings.haptic
         feedback.soundEnabled = settings.sound
+        feedback.hapticStrength = settings.hapticStrength
+        feedback.soundVolume = settings.soundVolume / 100f
+        feedback.warmUp()
         GlassStyle.clarity = settings.glassPercent / 100f
         val r = root ?: return
         r.applySettings(ThemePresets.resolve(this, settings), settings)

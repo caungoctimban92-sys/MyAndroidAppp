@@ -1,7 +1,9 @@
 package com.vietkey.keyboard.ime
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.SoundPool
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -9,13 +11,17 @@ import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.vietkey.keyboard.R
 
 /**
- * Phản hồi khi chạm phím: rung (haptic) và âm thanh gõ nhẹ.
+ * Phản hồi khi chạm phím: rung và tiếng gõ phím.
  *
- * Rung & phát âm là lệnh gọi IPC sang dịch vụ hệ thống, có thể mất vài ms khi máy bận.
- * Vì vậy chúng chạy trên một HandlerThread riêng → luồng UI không bao giờ bị chặn.
- * Luồng này chỉ thức khi có phím được nhấn, không tốn pin lúc rảnh.
+ *  - Rung: 3 mức (Nhẹ/Vừa/Mạnh), đủ dài để mô-tơ tuyến tính (Oppo, Realme, Xiaomi…) cảm nhận được.
+ *    Dùng kiểu rung "âm thanh hệ thống" nên không bị chặn khi người dùng tắt "rung khi chạm" của máy.
+ *  - Âm thanh: tiếng gõ phím riêng của app (phím chữ / Xóa / Space), không phụ thuộc âm hệ thống.
+ *    Tôn trọng chế độ im lặng / rung của máy (giống iOS).
+ *
+ * Mọi lệnh rung & phát âm chạy trên HandlerThread riêng → luồng giao diện không bị chặn.
  */
 class KeyFeedback(context: Context) {
 
@@ -30,15 +36,58 @@ class KeyFeedback(context: Context) {
     }
 
     @Volatile var hapticEnabled = true
-    @Volatile var soundEnabled = false
+    @Volatile var soundEnabled = true
+    /** 0 = Nhẹ, 1 = Vừa, 2 = Mạnh. */
+    @Volatile var hapticStrength = 1
+        set(value) { field = value.coerceIn(0, 2); effectCache = null }
+    /** Âm lượng tiếng gõ 0..1. */
+    @Volatile var soundVolume = 0.6f
 
     private val canVibrate: Boolean = vibrator?.hasVibrator() == true
+    private val hasAmplitude: Boolean = vibrator?.hasAmplitudeControl() == true
 
-    private val tickEffect: VibrationEffect? = vibrator?.let { v ->
-        if (v.hasAmplitudeControl()) VibrationEffect.createOneShot(14, 90)
-        else VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE)
+    @Volatile private var effectCache: VibrationEffect? = null
+
+    private fun effect(): VibrationEffect {
+        effectCache?.let { return it }
+        // (thời lượng ms, cường độ 1–255) cho từng mức
+        val (ms, amp) = when (hapticStrength) {
+            0 -> 14L to 90
+            2 -> 30L to 255
+            else -> 20L to 170
+        }
+        val e = if (hasAmplitude) VibrationEffect.createOneShot(ms, amp)
+        else VibrationEffect.createOneShot(ms + 4, VibrationEffect.DEFAULT_AMPLITUDE)
+        effectCache = e
+        return e
     }
 
+    private val vibAttrs: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    // ---------------------------------------------------------------- âm thanh
+    private var soundPool: SoundPool? = null
+    private var sClick = 0
+    private var sDelete = 0
+    private var sSpace = 0
+    private val loaded = HashSet<Int>()
+
+    private fun ensureSounds() {
+        if (soundPool != null) return
+        val pool = SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(vibAttrs)
+            .build()
+        pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(loaded) { loaded += id } }
+        sClick = pool.load(appContext, R.raw.key_click, 1)
+        sDelete = pool.load(appContext, R.raw.key_delete, 1)
+        sSpace = pool.load(appContext, R.raw.key_space, 1)
+        soundPool = pool
+    }
+
+    // ---------------------------------------------------------------- luồng phản hồi
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
 
@@ -46,8 +95,14 @@ class KeyFeedback(context: Context) {
         handler?.let { return it }
         val t = HandlerThread("vietkey-feedback", Process.THREAD_PRIORITY_DISPLAY).also { it.start() }
         thread = t
-        return Handler(t.looper).also { handler = it }
+        return Handler(t.looper).also { h ->
+            handler = h
+            h.post { ensureSounds() }   // nạp sẵn tiếng gõ
+        }
     }
+
+    /** Gọi trước để lần chạm đầu tiên không bị trễ (nạp tiếng gõ). */
+    fun warmUp() { handler() }
 
     fun onKeyDown(key: Key) {
         val haptic = hapticEnabled && canVibrate
@@ -55,30 +110,54 @@ class KeyFeedback(context: Context) {
         if (!haptic && !sound) return
         val type = key.type
         handler().post {
-            if (haptic) tickEffect?.let { runCatching { vibrator?.vibrate(it) } }
-            if (sound) playSound(type)
+            if (haptic) vibrateNow()
+            if (sound) playNow(type)
         }
     }
 
-    private fun playSound(type: KeyType) {
+    /** Phát thử (dùng trong màn cài đặt khi bật công tắc / đổi mức). */
+    fun preview(haptic: Boolean, sound: Boolean) {
+        handler().post {
+            if (haptic && canVibrate) vibrateNow()
+            if (sound) {
+                ensureSounds()
+                // tiếng vừa nạp có thể chưa sẵn sàng → thử lại sau chút
+                handler?.postDelayed({ playNow(KeyType.CHAR) }, 120)
+            }
+        }
+    }
+
+    private fun vibrateNow() {
+        val v = vibrator ?: return
+        runCatching {
+            @Suppress("DEPRECATION")
+            v.vibrate(effect(), vibAttrs)
+        }
+    }
+
+    private fun playNow(type: KeyType) {
+        // im lặng / rung → không phát tiếng (giống iOS)
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        val effect = when (type) {
-            KeyType.DELETE -> AudioManager.FX_KEYPRESS_DELETE
-            KeyType.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
-            KeyType.ENTER -> AudioManager.FX_KEYPRESS_RETURN
-            else -> AudioManager.FX_KEYPRESS_STANDARD
+        ensureSounds()
+        val pool = soundPool ?: return
+        val id = when (type) {
+            KeyType.DELETE -> sDelete
+            KeyType.SPACE, KeyType.ENTER -> sSpace
+            else -> sClick
         }
-        audio.playSoundEffect(effect, SOUND_VOLUME)
+        val ready = synchronized(loaded) { id in loaded }
+        if (!ready) return
+        val vol = soundVolume.coerceIn(0f, 1f)
+        pool.play(id, vol, vol, 1, 0, 1f)
     }
 
-    /** Dừng luồng phản hồi (gọi khi Service / Activity bị hủy). */
+    /** Dừng luồng phản hồi & giải phóng âm thanh (gọi khi Service / Activity bị hủy). */
     fun release() {
+        val pool = soundPool
+        handler?.post { pool?.release() }
         thread?.quitSafely()
         thread = null
         handler = null
-    }
-
-    companion object {
-        private const val SOUND_VOLUME = 0.25f
+        soundPool = null
     }
 }

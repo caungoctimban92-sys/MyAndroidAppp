@@ -45,6 +45,10 @@ data class KeyboardSettings(
     val showHints: Boolean,
     /** Nút micro gõ bằng giọng nói ở góc phải dưới. */
     val showMic: Boolean,
+    /** Mức rung 0 = Nhẹ, 1 = Vừa, 2 = Mạnh. */
+    val hapticStrength: Int,
+    /** Âm lượng tiếng gõ 0–100. */
+    val soundVolume: Int,
 )
 
 /**
@@ -84,6 +88,8 @@ class KeyboardPrefs(context: Context) {
         iosBottomRow = sp.getBoolean(KEY_IOS_ROW, true),
         showHints = sp.getBoolean(KEY_SHOW_HINTS, false),
         showMic = sp.getBoolean(KEY_SHOW_MIC, true),
+        hapticStrength = sp.getInt(KEY_HAPTIC_STRENGTH, 1).coerceIn(0, 2),
+        soundVolume = snap(sp.getInt(KEY_SOUND_VOLUME, 60), 0, 100, 5),
     )
 
     fun putInt(key: String, v: Int) = sp.edit { putInt(key, v) }
@@ -141,6 +147,8 @@ class KeyboardPrefs(context: Context) {
         const val KEY_IOS_ROW = "ios_bottom_row"
         const val KEY_SHOW_HINTS = "show_hints"
         const val KEY_SHOW_MIC = "show_mic"
+        const val KEY_HAPTIC_STRENGTH = "haptic_strength"
+        const val KEY_SOUND_VOLUME = "sound_volume"
 
         const val DEF_THEME = "default"
         const val DEF_DIM = 40
@@ -153,7 +161,7 @@ class KeyboardPrefs(context: Context) {
         const val DEF_POPUP = true
         const val DEF_SPACE_LABEL = ""
         const val DEF_HAPTIC = true
-        const val DEF_SOUND = false
+        const val DEF_SOUND = true
         const val DEF_TELEX = true
         const val DEF_MODERN_TONE = true
 

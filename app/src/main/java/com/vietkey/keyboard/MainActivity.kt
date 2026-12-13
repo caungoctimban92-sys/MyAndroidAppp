@@ -556,7 +556,7 @@ class MainActivity : AppCompatActivity() {
         var card = section(body, "Bàn phím")
         navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chiều cao, bo góc, thả nổi") { pushPage(buildLayoutPage()) }
         navRow(card, R.drawable.ic_text_format, "Phím", "Hàng số, bong bóng phím, phím Space") { pushPage(buildKeysPage()) }
-        navRow(card, R.drawable.ic_music, "Âm thanh và hiệu ứng", "Âm thanh, rung") { pushPage(buildSoundPage()) }
+        navRow(card, R.drawable.ic_music, "Âm thanh và hiệu ứng", "Rung Nhẹ · Vừa · Mạnh, tiếng gõ phím") { pushPage(buildSoundPage()) }
 
         card = section(body, "Kiểu gõ")
         navRow(card, R.drawable.ic_edit, "Kiểu gõ",
@@ -948,9 +948,35 @@ class MainActivity : AppCompatActivity() {
     private fun buildSoundPage(): Page {
         val p = newPage("Âm thanh và hiệu ứng", null, true, false) { buildSoundPage() }
         val st = s
-        val card = section(p.body, "Phản hồi khi nhấn phím")
-        switchRow(card, null, "Rung khi nhấn phím", null, st.haptic) { prefs.putBool(KeyboardPrefs.KEY_HAPTIC, it) }
-        switchRow(card, null, "Âm thanh khi nhấn phím", null, st.sound) { prefs.putBool(KeyboardPrefs.KEY_SOUND, it) }
+        feedback.hapticStrength = st.hapticStrength
+        feedback.soundVolume = st.soundVolume / 100f
+
+        val vib = section(p.body, "Rung")
+        switchRow(vib, null, "Rung khi nhấn phím", "Vẫn rung kể cả khi tắt rung chạm của máy", st.haptic) {
+            prefs.putBool(KeyboardPrefs.KEY_HAPTIC, it)
+            if (it) feedback.preview(haptic = true, sound = false)
+        }
+        segmented(vib, listOf("Nhẹ", "Vừa", "Mạnh"), st.hapticStrength) {
+            prefs.putInt(KeyboardPrefs.KEY_HAPTIC_STRENGTH, it)
+            feedback.hapticStrength = it
+            feedback.preview(haptic = true, sound = false)
+            refreshCurrent()
+        }
+
+        val snd = section(p.body, "Âm thanh")
+        switchRow(snd, null, "Tiếng gõ phím", "Tiếng riêng cho phím chữ, Xóa và Space", st.sound) {
+            prefs.putBool(KeyboardPrefs.KEY_SOUND, it)
+            if (it) feedback.preview(haptic = false, sound = true)
+        }
+        sliderRow(snd, "Âm lượng", 0, 100, 5, st.soundVolume, "%",
+            onRelease = {
+                prefs.putInt(KeyboardPrefs.KEY_SOUND_VOLUME, it)
+                feedback.soundVolume = it / 100f
+                feedback.preview(haptic = false, sound = true)
+            }) {}
+        snd.addView(label("Máy để im lặng hoặc rung thì không phát tiếng (giống iPhone).", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(18f), 0, dpi(18f), dpi(12f))
+        })
         return p
     }
 
@@ -1031,6 +1057,8 @@ class MainActivity : AppCompatActivity() {
         val st = s
         feedback.hapticEnabled = st.haptic
         feedback.soundEnabled = st.sound
+        feedback.hapticStrength = st.hapticStrength
+        feedback.soundVolume = st.soundVolume / 100f
         preview.applySettings(ThemePresets.resolve(this, st), st)
         preview.setTelexState(st.telex)
         preview.setSuggestions(listOf("Tiếng", "Việt", "tiếp"))
