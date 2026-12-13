@@ -468,7 +468,7 @@ class KeyboardRootView @JvmOverloads constructor(
         }
         btnSearchClose.background = LayerDrawable(arrayOf(
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(searchTint) },
-            GlassDrawable(context, 23f, 0, 1.2f),
+            GlassDrawable(context.applicationContext, 23f, 0, 1.2f),
         ))
         searchIcon.imageTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(theme.textColor, 170))
         btnSearchClose.imageTintList = ColorStateList.valueOf(theme.textColor)
@@ -508,7 +508,7 @@ class KeyboardRootView @JvmOverloads constructor(
         searchText.text = if (active) "$text|" else text
         searchField.background = LayerDrawable(arrayOf(
             pill(searchTint, 23f).apply { if (active) setStroke(dp(1.4f).toInt(), theme.glowColor) },
-            GlassDrawable(context, 23f, 0, 1.2f),
+            GlassDrawable(context.applicationContext, 23f, 0, 1.2f),
         ))
     }
 

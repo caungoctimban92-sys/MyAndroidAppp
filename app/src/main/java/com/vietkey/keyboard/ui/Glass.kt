@@ -24,9 +24,14 @@ import kotlin.math.roundToInt
 
 /** Màu & thông số chung của giao diện Liquid Glass. */
 object GlassStyle {
-    const val CYAN = 0xFF00E5FF.toInt()
-    const val VIOLET = 0xFF7C4DFF.toInt()
-    const val PINK = 0xFFFF40A6.toInt()
+    // Bảng màu app (nền trống đồng): tên giữ như cũ để khỏi sửa nhiều chỗ
+    const val CYAN = 0xFFF2C66D.toInt()      // vàng kim – màu nhấn chính
+    const val VIOLET = 0xFFC9822F.toInt()    // vàng hổ phách
+    const val PINK = 0xFFE0503C.toInt()      // đỏ son
+    /** Lớp ánh đỏ sẫm phủ dưới mặt kính trong app. */
+    const val APP_TINT = 0x5F3C0608
+    /** Ánh khúc xạ ở mép dưới viền kính trong app (vàng nhạt); bàn phím vẫn dùng ánh xanh. */
+    const val APP_EDGE = 0xFFFFD99A.toInt()
     const val TEXT = 0xFFFFFFFF.toInt()
     const val TEXT_DIM = 0x8CFFFFFF.toInt()
 
@@ -45,6 +50,32 @@ object GlassStyle {
 }
 
 private fun Context.dp(v: Float) = v * resources.displayMetrics.density
+
+/**
+ * Nền app: ảnh trống đồng (cắt vừa màn hình, đứng yên khi cuộn) + lớp đỏ sẫm mỏng để chữ dễ đọc.
+ */
+class ImageBackgroundDrawable(private val bitmap: android.graphics.Bitmap) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val matrix = android.graphics.Matrix()
+    private val shade = Paint().apply { color = Color.argb(72, 30, 0, 0) }
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        val s = max(bounds.width() / bitmap.width.toFloat(), bounds.height() / bitmap.height.toFloat())
+        matrix.setScale(s, s)
+        matrix.postTranslate(bounds.left + (bounds.width() - bitmap.width * s) / 2f, bounds.top + (bounds.height() - bitmap.height * s) / 2f)
+    }
+
+    override fun draw(canvas: Canvas) {
+        canvas.drawColor(0xFF3A0508.toInt())
+        canvas.drawBitmap(bitmap, matrix, paint)
+        canvas.drawRect(bounds, shade)
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
+}
 
 /**
  * Nền "chất lỏng": gradient tối + các đốm màu loang (cyan, tím, hồng).
@@ -101,6 +132,9 @@ class GlassDrawable(
 
     private val path = android.graphics.Path()
 
+    /** Trong app (Activity) mặt kính ánh đỏ, viền ánh vàng; trong bàn phím giữ nguyên. */
+    private val appStyle = ctx is android.app.Activity
+
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
@@ -111,6 +145,10 @@ class GlassDrawable(
         fill.shader = null
         fill.color = Color.argb(((1f - GlassStyle.clarity) * 255 * min(strength, 1.3f)).toInt().coerceIn(8, 160), 255, 255, 255)
         canvas.drawRoundRect(rect, r, r, fill)
+        if (appStyle) {
+            fill.color = GlassStyle.APP_TINT
+            canvas.drawRoundRect(rect, r, r, fill)
+        }
         if (tintColor != 0) {
             fill.color = tintColor
             canvas.drawRoundRect(rect, r, r, fill)
@@ -125,7 +163,7 @@ class GlassDrawable(
                 Color.argb((235 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
                 Color.argb((40 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
                 Color.argb((13 * strength).toInt().coerceIn(0, 255), 255, 255, 255),
-                ColorUtils.setAlphaComponent(0xFF8CEBFF.toInt(), (140 * strength).toInt().coerceIn(0, 255)),
+                ColorUtils.setAlphaComponent(if (appStyle) GlassStyle.APP_EDGE else 0xFF8CEBFF.toInt(), (140 * strength).toInt().coerceIn(0, 255)),
             ),
             floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
         rect.inset(sw / 2, sw / 2)

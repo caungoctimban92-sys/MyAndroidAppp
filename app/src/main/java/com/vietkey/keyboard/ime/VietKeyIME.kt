@@ -26,6 +26,7 @@ import com.vietkey.keyboard.prefs.KeyboardPrefs
 import com.vietkey.keyboard.prefs.KeyboardSettings
 import com.vietkey.keyboard.prefs.LayoutMode
 import com.vietkey.keyboard.theme.ThemePresets
+import com.vietkey.keyboard.prefs.TextShortcuts
 import com.vietkey.keyboard.ui.GlassStyle
 import java.net.URLEncoder
 
@@ -311,6 +312,19 @@ class VietKeyIME : InputMethodService(),
         } else {
             commitComposing(correct = true)
             lastAutocorrect = null
+            // Dấu câu thông minh: "chữ ." → "chữ." (bỏ dấu cách thừa trước dấu câu)
+            if (settings.smartPunct && text.length == 1 && text[0] in SMART_PUNCT && !isPasswordField()) {
+                val b = conn.getTextBeforeCursor(2, 0)
+                if (b != null && b.length == 2 && b[1] == ' ' && (b[0].isLetterOrDigit() || b[0] in "\"')")) {
+                    conn.beginBatchEdit()
+                    conn.deleteSurroundingText(1, 0)
+                    conn.commitText(text, 1)
+                    conn.endBatchEdit()
+                    lastSpaceTime = 0L
+                    updateSuggestions()
+                    return
+                }
+            }
             conn.commitText(text, 1)
         }
         updateSuggestions()
@@ -323,10 +337,11 @@ class VietKeyIME : InputMethodService(),
             refreshSearch(); updateSuggestions()
             return
         }
+        if (expandShortcut()) { updateSuggestions(); return }
         commitComposing(correct = true)
         val conn = ic ?: return
         val now = SystemClock.uptimeMillis()
-        if (now - lastSpaceTime < DOUBLE_SPACE_MS && mode == KeyboardMode.ALPHA) {
+        if (settings.doubleSpacePeriod && now - lastSpaceTime < DOUBLE_SPACE_MS && mode == KeyboardMode.ALPHA) {
             // Nhấn đúp Space: "chữ␣" → "chữ. "
             val before = conn.getTextBeforeCursor(2, 0)
             if (before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
@@ -342,6 +357,37 @@ class VietKeyIME : InputMethodService(),
         lastSpaceTime = now
         conn.commitText(" ", 1)
         updateSuggestions()
+    }
+
+    /**
+     * Thay thế văn bản: nếu "từ" ngay trước con trỏ là một gõ tắt ("dc", "my3"...) thì thay bằng
+     * cụm từ + dấu cách. Thử cả phím gốc (trước Telex) lẫn chữ đang hiện. Bấm Xóa ngay sau đó để hoàn tác.
+     */
+    private fun expandShortcut(): Boolean {
+        val map = settings.shortcuts
+        if (map.isEmpty() || isPasswordField()) return false
+        val conn = ic ?: return false
+        val before = conn.getTextBeforeCursor(48, 0)?.toString() ?: return false
+        // phần đã chốt của "từ" (trước đoạn đang soạn), vd. "my" trong "my3"
+        val committedPart = before.dropLast(composing.length.coerceAtMost(before.length))
+            .takeLastWhile { !it.isWhitespace() }
+        val typed = committedPart + composing
+        val raw = committedPart + rawKeys
+        if (typed.isEmpty()) return false
+        val key = if (TextShortcuts.expand(map, raw) != null) raw else typed
+        val expansion = TextShortcuts.expand(map, key) ?: return false
+        conn.beginBatchEdit()
+        if (composing.isNotEmpty()) {
+            conn.setComposingText("", 1)
+            conn.finishComposingText()
+            resetComposing()
+        }
+        if (committedPart.isNotEmpty()) conn.deleteSurroundingText(committedPart.length, 0)
+        conn.commitText("$expansion ", 1)
+        conn.endBatchEdit()
+        lastAutocorrect = typed to expansion
+        lastSpaceTime = 0L
+        return true
     }
 
     /** Vuốt trên Space: di chuyển con trỏ theo từng ký tự (không làm vỡ emoji). */
@@ -456,7 +502,7 @@ class VietKeyIME : InputMethodService(),
         val next = when (shiftState) {
             ShiftState.OFF -> ShiftState.SHIFT
             ShiftState.SHIFT ->
-                if (now - lastShiftTapTime < DOUBLE_TAP_MS) ShiftState.CAPS else ShiftState.OFF
+                if (settings.capsLock && now - lastShiftTapTime < DOUBLE_TAP_MS) ShiftState.CAPS else ShiftState.OFF
             ShiftState.CAPS -> ShiftState.OFF
         }
         lastShiftTapTime = now
@@ -508,6 +554,8 @@ class VietKeyIME : InputMethodService(),
     /** Tự viết hoa đầu câu nếu ô nhập yêu cầu (TYPE_TEXT_FLAG_CAP_SENTENCES...). */
     private fun updateAutoCaps() {
         if (mode != KeyboardMode.ALPHA || shiftState == ShiftState.CAPS || composing.isNotEmpty()) return
+        // tắt tự viết hoa: không tự bật ⇧ (⇧ người dùng tự bấm vẫn giữ nguyên)
+        if (!settings.autoCaps) return
         val info = currentInputEditorInfo ?: return
         // Ô nhập không yêu cầu viết hoa → khỏi gọi IPC getCursorCapsMode
         if (info.inputType and CAP_FLAGS == 0) {
@@ -750,6 +798,7 @@ class VietKeyIME : InputMethodService(),
 
     companion object {
         private const val DOUBLE_TAP_MS = 350L
+        private const val SMART_PUNCT = ".,?!:;"
         private const val DOUBLE_SPACE_MS = 400L
         private const val CAP_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES

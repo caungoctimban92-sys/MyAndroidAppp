@@ -55,6 +55,9 @@ import com.vietkey.keyboard.ime.KeyboardView
 import com.vietkey.keyboard.ime.ShiftState
 import com.vietkey.keyboard.ime.VietKeyIME
 import com.vietkey.keyboard.prefs.KeyboardPrefs
+import android.view.MotionEvent
+import com.vietkey.keyboard.ime.Dictionary
+import com.vietkey.keyboard.prefs.TextShortcuts
 import com.vietkey.keyboard.prefs.KeyboardSettings
 import com.vietkey.keyboard.prefs.LayoutMode
 import com.vietkey.keyboard.theme.ThemePresets
@@ -63,6 +66,7 @@ import com.vietkey.keyboard.ui.GlassSlider
 import com.vietkey.keyboard.ui.GlassStyle
 import com.vietkey.keyboard.ui.GlassSwitch
 import com.vietkey.keyboard.ui.LiquidBackgroundDrawable
+import com.vietkey.keyboard.ui.ImageBackgroundDrawable
 import com.vietkey.keyboard.ui.ThemePreviewView
 import com.vietkey.keyboard.update.UpdateChecker
 import java.io.File
@@ -145,22 +149,28 @@ class MainActivity : AppCompatActivity() {
         prefs = KeyboardPrefs(this)
         feedback = KeyFeedback(this)
         GlassStyle.clarity = s.glassPercent / 100f
-        window.setBackgroundDrawable(ColorDrawable(0xFF080D1C.toInt()))
+        window.setBackgroundDrawable(ColorDrawable(0xFF3A0508.toInt()))
 
-        rootFrame = FrameLayout(this).apply { background = LiquidBackgroundDrawable() }
+        // nền trống đồng: giải mã vừa màn hình để nhẹ bộ nhớ
+        val bgBitmap = runCatching {
+            BitmapFactory.decodeResource(resources, R.drawable.app_bg)
+        }.getOrNull()
+        rootFrame = FrameLayout(this).apply {
+            background = bgBitmap?.let { ImageBackgroundDrawable(it) } ?: LiquidBackgroundDrawable()
+        }
         pageHost = FrameLayout(this)
         rootFrame.addView(pageHost, FrameLayout.LayoutParams(-1, -1))
         // lớp mờ dần ở đáy: nội dung cuộn chìm dần trước khi tới thanh tab
         navFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0, 9, 11, 26), Color.argb(225, 9, 11, 26), Color.argb(252, 9, 11, 26)))
+                intArrayOf(Color.argb(0, 45, 4, 6), Color.argb(225, 45, 4, 6), Color.argb(252, 45, 4, 6)))
             isClickable = false
         }
         rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(170f), Gravity.BOTTOM))
         // lớp mờ dưới thanh trạng thái: nội dung cuộn lên không đè lên giờ / pin
         statusFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(250, 9, 11, 26), Color.argb(200, 9, 11, 26), Color.argb(0, 9, 11, 26)))
+                intArrayOf(Color.argb(250, 45, 4, 6), Color.argb(200, 45, 4, 6), Color.argb(0, 45, 4, 6)))
             isClickable = false
         }
         rootFrame.addView(statusFade, FrameLayout.LayoutParams(-1, dpi(40f), Gravity.TOP))
@@ -335,8 +345,10 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun section(body: LinearLayout, title: String): LinearLayout {
-        body.addView(label(title.uppercase(), 11.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 230), true).apply {
+        body.addView(label(title.uppercase(), 11.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 240), true).apply {
             letterSpacing = 0.08f
+            // bóng mờ để đọc được khi nằm đè lên hoa văn trống đồng
+            setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
             setPadding(dpi(14f), 0, 0, 0)
         }, lp(top = 18f, bottom = 8f))
         val card = LinearLayout(this).apply {
@@ -356,13 +368,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun iconChip(res: Int): ImageView = ImageView(this).apply {
         setImageResource(res)
-        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+        imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.CYAN)
         background = LayerDrawable(arrayOf(
             GradientDrawable().apply {
                 cornerRadius = dp(11f)
                 gradientType = GradientDrawable.RADIAL_GRADIENT
                 gradientRadius = dp(30f)
-                colors = intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.CYAN, 90), ColorUtils.setAlphaComponent(GlassStyle.CYAN, 14))
+                colors = intArrayOf(Color.argb(200, 168, 34, 28), Color.argb(150, 110, 14, 14))
             },
             GlassDrawable(this@MainActivity, 11f, 0, 0.9f),
         ))
@@ -488,7 +500,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildBottomNav(): LinearLayout {
         val bar = LinearLayout(this).apply {
             background = LayerDrawable(arrayOf(
-                GradientDrawable().apply { cornerRadius = dp(32f); setColor(Color.argb(205, 10, 14, 30)) },
+                GradientDrawable().apply { cornerRadius = dp(32f); setColor(Color.argb(215, 58, 7, 9)) },
                 GlassDrawable(this@MainActivity, 32f, 0, 1.3f),
             ))
             setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f))
@@ -564,22 +576,38 @@ class MainActivity : AppCompatActivity() {
         body.addView(placeholder, lp(top = 12f, h = testHeight))
 
         var card = section(body, "Bàn phím")
-        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Thường / Thả nổi") { pushPage(buildLayoutPage()) }
-        navRow(card, R.drawable.ic_text_format, "Phím", "Micro, thanh tìm kiếm, bong bóng phím") { pushPage(buildKeysPage()) }
-        navRow(card, R.drawable.ic_music, "Âm thanh và hiệu ứng", "Rung Nhẹ · Vừa · Mạnh, tiếng gõ phím") { pushPage(buildSoundPage()) }
+        navRow(card, R.drawable.ic_edit, "Kiểu gõ", null, if (st.telex) "Telex" else "Tắt") { pushPage(buildTypingPage()) }
+        val sc = st.shortcuts.entries.take(2).joinToString(", ") { "${it.key} → ${it.value}" }
+        navRow(card, R.drawable.ic_swap, "Thay thế văn bản",
+            if (sc.isEmpty()) "Chưa có gõ tắt nào" else if (st.shortcuts.size > 2) "$sc…" else sc
+        ) { pushPage(buildShortcutsPage()) }
+        navRow(card, R.drawable.ic_keyboard, "Chế độ bàn phím", null,
+            if (st.layoutMode == LayoutMode.FLOATING) "Thả nổi" else "Thường") { pushPage(buildLayoutPage()) }
 
-        card = section(body, "Kiểu gõ")
-        navRow(card, R.drawable.ic_edit, "Kiểu gõ",
-            (if (st.telex) "Telex" else "Tắt gõ tiếng Việt") + " · " + (if (st.modernTone) "dấu kiểu mới (oà, uý)" else "dấu kiểu cũ (òa, úy)")
-        ) { pushPage(buildTypingPage()) }
+        card = section(body, "Phản hồi")
+        switchRow(card, R.drawable.ic_text_format, "Xem trước ký tự", null, st.keyPopup) { prefs.putBool(KeyboardPrefs.KEY_POPUP, it) }
+        val vibText = if (st.haptic) "Rung " + listOf("Nhẹ", "Vừa", "Mạnh")[st.hapticStrength] else "Tắt rung"
+        val sndText = if (st.sound) "tiếng gõ ${st.soundVolume}%" else "tắt tiếng gõ"
+        navRow(card, R.drawable.ic_music, "Âm thanh và rung", "$vibText · $sndText") { pushPage(buildSoundPage()) }
 
-        card = section(body, "Bàn phím thông minh")
-        switchRow(card, R.drawable.ic_sparkle, "Gợi ý từ", null, st.suggestions) { prefs.putBool(KeyboardPrefs.KEY_SUGGESTIONS, it) }
-        switchRow(card, R.drawable.ic_spellcheck, "Tự động sửa lỗi", "Sửa khi bấm Space, bấm Xóa để hoàn tác", st.autoCorrect) {
-            prefs.putBool(KeyboardPrefs.KEY_AUTOCORRECT, it)
+        card = section(body, "Nhập liệu")
+        switchRow(card, null, "Tự động viết hoa", null, st.autoCaps) { prefs.putBool(KeyboardPrefs.KEY_AUTO_CAPS, it) }
+        switchRow(card, null, "Tự động sửa", null, st.autoCorrect) { prefs.putBool(KeyboardPrefs.KEY_AUTOCORRECT, it) }
+        switchRow(card, null, "Văn bản dự đoán", null, st.suggestions) { prefs.putBool(KeyboardPrefs.KEY_SUGGESTIONS, it) }
+        switchRow(card, null, "Khôi phục từ tiếng Anh", null, st.restoreEnglish) { prefs.putBool(KeyboardPrefs.KEY_RESTORE_EN, it) }
+        switchRow(card, null, "Bật Caps Lock", null, st.capsLock) { prefs.putBool(KeyboardPrefs.KEY_CAPS_LOCK, it) }
+        switchRow(card, null, "Dấu câu thông minh", null, st.smartPunct) { prefs.putBool(KeyboardPrefs.KEY_SMART_PUNCT, it) }
+        switchRow(card, null, "Phím tắt \".\"", null, st.doubleSpacePeriod) { prefs.putBool(KeyboardPrefs.KEY_DOUBLE_SPACE, it) }
+        body.addView(label("Chạm vào thanh dấu cách hai lần sẽ chèn một dấu chấm sau đó là một dấu cách.",
+            11.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(6f), dpi(14f), 0) })
+
+        card = section(body, "Khác")
+        switchRow(card, R.drawable.ic_mic, "Đọc chính tả", "Nút micro ở góc phải dưới", st.showMic) {
+            prefs.putBool(KeyboardPrefs.KEY_SHOW_MIC, it)
+            if (it) ensureMicPermission()
         }
-        switchRow(card, R.drawable.ic_translate, "Khôi phục từ tiếng Anh", "facebook, test, email…", st.restoreEnglish) {
-            prefs.putBool(KeyboardPrefs.KEY_RESTORE_EN, it)
+        switchRow(card, R.drawable.ic_search, "Thanh tìm kiếm", "Viên kính tìm Google trên bàn phím", st.searchBar) {
+            prefs.putBool(KeyboardPrefs.KEY_SEARCH_BAR, it)
         }
 
         card = section(body, "Ứng dụng")
@@ -631,7 +659,7 @@ class MainActivity : AppCompatActivity() {
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
         // nền đậm dần khi dính (để chữ không lẫn với nội dung cuộn phía dưới)
-        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(Color.argb(250, 14, 18, 36)) }
+        val backing = GradientDrawable().apply { cornerRadius = dp(18f); setColor(Color.argb(250, 66, 9, 11)) }
         backing.alpha = 0
         // màn che từ mép trên tới dưới ô: chữ cuộn phía sau không lộ qua ô gõ thử
         val scrim = topScrim(frame)
@@ -680,7 +708,7 @@ class MainActivity : AppCompatActivity() {
     private fun topScrim(frame: FrameLayout): View {
         val v = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(252, 9, 11, 26), Color.argb(240, 9, 11, 26), Color.argb(0, 9, 11, 26)))
+                intArrayOf(Color.argb(252, 45, 4, 6), Color.argb(240, 45, 4, 6), Color.argb(0, 45, 4, 6)))
             alpha = 0f
             isClickable = false
         }
@@ -771,7 +799,7 @@ class MainActivity : AppCompatActivity() {
         val frame = FrameLayout(this)
         frame.addView(p.root, FrameLayout.LayoutParams(-1, -1))
 
-        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(Color.argb(248, 12, 15, 32)) }
+        val backing = GradientDrawable().apply { cornerRadius = dp(28f); setColor(Color.argb(248, 62, 8, 10)) }
         backing.alpha = 0
         // thẻ chặn chạm: bàn phím bên trong chỉ để xem
         val card = object : FrameLayout(this) {
@@ -917,7 +945,7 @@ class MainActivity : AppCompatActivity() {
     // ================================================================= trang con
 
     private fun buildLayoutPage(): Page {
-        val p = newPage("Bố cục bàn phím", null, true, true) { buildLayoutPage() }
+        val p = newPage("Chế độ bàn phím", null, true, true) { buildLayoutPage() }
         val st = s
         var card = section(p.body, "Chế độ")
         segmented(card, listOf("Thường", "Thả nổi"), st.layoutMode.ordinal) {
@@ -935,35 +963,192 @@ class MainActivity : AppCompatActivity() {
             }
             LayoutMode.NORMAL -> Unit
         }
-        p.body.addView(label("Kích thước và khoảng cách phím được đặt cố định theo iPhone để dễ bấm, ít bấm nhầm.",
-            12.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(14f), dpi(14f), 0) })
-        return p
-    }
-
-    private fun buildKeysPage(): Page {
-        val p = newPage("Phím", null, true, true) { buildKeysPage() }
-        val st = s
-        val card = section(p.body, "Bàn phím")
-        switchRow(card, null, "Bong bóng phóng to ký tự", "Hiện ký tự phía trên ngón tay khi bấm", st.keyPopup) {
-            prefs.putBool(KeyboardPrefs.KEY_POPUP, it); updatePreview()
-        }
-        switchRow(card, null, "Nút micro", "Gõ bằng giọng nói ở góc phải dưới", st.showMic) {
-            prefs.putBool(KeyboardPrefs.KEY_SHOW_MIC, it); updatePreview()
-            if (it) ensureMicPermission()
-        }
-        switchRow(card, null, "Thanh tìm kiếm", "Viên kính tìm Google nổi phía trên bàn phím", st.searchBar) {
-            prefs.putBool(KeyboardPrefs.KEY_SEARCH_BAR, it)
-        }
         section(p.body, "Mẹo").addView(label(
-            "• Nhấn giữ phím chữ để gõ số / ký hiệu, nhấn giữ a e o u i y d để chọn dấu\n" +
+            "• Kích thước phím cố định theo iPhone để dễ bấm, ít bấm nhầm\n" +
+                "• Nhấn giữ phím chữ để gõ số / ký hiệu, nhấn giữ a e o u i y d để chọn dấu\n" +
                 "• Nhấn giữ ☺ để mở cài đặt · Bấm quả địa cầu để đổi VI / EN\n" +
-                "• Vuốt ngang trên Space để di con trỏ · Nhấn đúp Space để chèn \". \"",
+                "• Vuốt ngang trên Space để di con trỏ",
             13f, GlassStyle.TEXT_DIM).apply { setLineSpacing(0f, 1.35f); setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(12f)) })
         return p
     }
 
+    // ================================================================= Thay thế văn bản
+
+    private var shortcutFilter = ""
+
+    private fun buildShortcutsPage(): Page {
+        val p = newPage("Thay thế văn bản", null, true, false) { buildShortcutsPage() }
+        // nút + vàng ở góc phải tiêu đề
+        (p.body.getChildAt(0) as? LinearLayout)?.let { head ->
+            head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            head.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_add)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(60, 6, 8))
+                background = LayerDrawable(arrayOf(
+                    GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GlassStyle.VIOLET) },
+                    GlassDrawable(this@MainActivity, 21f, 0, 1.2f),
+                ))
+                setPadding(dpi(9f), dpi(9f), dpi(9f), dpi(9f))
+                contentDescription = "Thêm gõ tắt"
+                setOnClickListener { showShortcutEditor(null, null) }
+            }, LinearLayout.LayoutParams(dpi(42f), dpi(42f)))
+        }
+        val search = glassField("Tìm kiếm", shortcutFilter, false, null).apply {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+            compoundDrawablePadding = dpi(10f)
+            compoundDrawablesRelative[0]?.setTint(GlassStyle.TEXT_DIM)
+        }
+        p.body.addView(search, lp(top = 6f, bottom = 4f))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        p.body.addView(list, lp())
+        p.body.addView(label("Gõ phím tắt rồi bấm Space để bung thành cụm từ. Bấm Xóa ngay sau đó để trả lại chữ đã gõ.\n" +
+            "Chạm một dòng để sửa, vuốt sang trái để xoá.", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setLineSpacing(0f, 1.3f); setPadding(dpi(14f), dpi(14f), dpi(14f), 0)
+        })
+        fun render() {
+            list.removeAllViews()
+            val q = Dictionary.removeDiacritics(shortcutFilter.trim())
+            val items = s.shortcuts.entries
+                .filter { q.isEmpty() || Dictionary.removeDiacritics(it.key).contains(q) || Dictionary.removeDiacritics(it.value).contains(q) }
+                .sortedBy { it.key.lowercase() }
+            if (items.isEmpty()) {
+                list.addView(label(if (q.isEmpty()) "Chưa có gõ tắt nào. Bấm + để thêm." else "Không tìm thấy \"$shortcutFilter\"",
+                    14f, GlassStyle.TEXT_DIM).apply { gravity = Gravity.CENTER; setPadding(0, dpi(28f), 0, dpi(10f)) }, lp())
+                return
+            }
+            items.groupBy { Dictionary.removeDiacritics(it.key.take(1)).uppercase().ifEmpty { "#" } }.forEach { (letter, group) ->
+                val card = section(list, letter)
+                group.forEach { (k, v) -> shortcutRow(card, k, v) }
+            }
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(e: Editable?) { shortcutFilter = e?.toString().orEmpty(); render() }
+        })
+        render()
+        return p
+    }
+
+    /** Một dòng gõ tắt: chạm để sửa, vuốt sang trái để xoá (có nút hoàn tác). */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun shortcutRow(card: LinearLayout, key: String, value: String) {
+        divider(card)
+        val r = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dpi(54f)
+            setPadding(dpi(18f), dpi(8f), dpi(18f), dpi(8f))
+        }
+        r.addView(label(key, 15.5f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dpi(16f) })
+        r.addView(label(value, 14.5f, GlassStyle.TEXT_DIM).apply {
+            gravity = Gravity.END; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        var downX = 0f
+        var dragging = false
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        r.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; dragging = false; v.isPressed = true; true }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    if (!dragging && dx < -slop) { dragging = true; v.parent?.requestDisallowInterceptTouchEvent(true) }
+                    if (dragging) { v.translationX = dx.coerceAtMost(0f); v.alpha = 1f + dx.coerceAtMost(0f) / v.width }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    if (dragging) {
+                        if (-v.translationX > v.width * 0.35f && e.actionMasked == MotionEvent.ACTION_UP) {
+                            v.animate().translationX(-v.width.toFloat()).alpha(0f).setDuration(160).withEndAction {
+                                deleteShortcut(key, value)
+                            }.start()
+                        } else v.animate().translationX(0f).alpha(1f).setDuration(160).start()
+                    } else if (e.actionMasked == MotionEvent.ACTION_UP) showShortcutEditor(key, value)
+                    true
+                }
+                else -> false
+            }
+        }
+        card.addView(r, lp())
+    }
+
+    private fun deleteShortcut(key: String, value: String) {
+        val m = LinkedHashMap(s.shortcuts); m.remove(key)
+        prefs.saveShortcuts(m)
+        refreshCurrent()
+        com.google.android.material.snackbar.Snackbar.make(rootFrame, "Đã xoá \"$key\"", 4000)
+            .setAction("Hoàn tác") {
+                val back = LinkedHashMap(s.shortcuts); back[key] = value
+                prefs.saveShortcuts(back); refreshCurrent()
+            }.show()
+    }
+
+    /** Bảng thêm / sửa gõ tắt ([key] = null là thêm mới). */
+    private fun showShortcutEditor(key: String?, value: String?) {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = LayerDrawable(arrayOf(
+                GradientDrawable().apply { cornerRadius = dp(30f); setColor(Color.argb(242, 66, 9, 11)) },
+                GlassDrawable(this@MainActivity, 30f, 0, 1.4f),
+            ))
+            setPadding(dpi(22f), dpi(14f), dpi(22f), dpi(22f))
+        }
+        panel.addView(View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(3f); setColor(Color.argb(90, 255, 255, 255)) }
+        }, LinearLayout.LayoutParams(dpi(44f), dpi(5f)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dpi(16f) })
+        panel.addView(label(if (key == null) "Thêm gõ tắt" else "Sửa gõ tắt", 20f, bold = true))
+        panel.addView(label("CỤM TỪ", 11.5f, GlassStyle.CYAN, true).apply { letterSpacing = 0.08f }, lp(top = 16f, bottom = 6f))
+        val phrase = glassField("Ví dụ: nói chuyện", value.orEmpty(), true, null)
+        panel.addView(phrase, lp())
+        panel.addView(label("GÕ TẮT", 11.5f, GlassStyle.CYAN, true).apply { letterSpacing = 0.08f }, lp(top = 14f, bottom = 6f))
+        val shortcut = glassField("Ví dụ: nch", key.orEmpty(), false, null).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+        panel.addView(shortcut, lp())
+        val err = label("", 12.5f, GlassStyle.PINK)
+        panel.addView(err, lp(top = 6f))
+        val buttons = LinearLayout(this)
+        val left = if (key == null) glassButton("Huỷ", false) { dialog.dismiss() }
+        else glassButton("Xoá", false) { dialog.dismiss(); deleteShortcut(key, value.orEmpty()) }
+        val save = glassButton("Lưu", true) {
+            val k = shortcut.text.toString().trim()
+            val v = phrase.text.toString().trim()
+            val m = LinkedHashMap(s.shortcuts)
+            when {
+                v.isEmpty() -> err.text = "Hãy nhập cụm từ"
+                !TextShortcuts.validKey(k) -> err.text = "Gõ tắt cần 1–20 ký tự, không có dấu cách"
+                k != key && m.keys.any { it.equals(k, ignoreCase = true) } -> err.text = "Gõ tắt \"$k\" đã có"
+                else -> {
+                    if (key != null) m.remove(key)
+                    m[k] = v
+                    prefs.saveShortcuts(m)
+                    dialog.dismiss()
+                    refreshCurrent()
+                }
+            }
+        }
+        buttons.addView(left, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dpi(7f) })
+        buttons.addView(save, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(7f) })
+        panel.addView(buttons, lp(top = 12f))
+
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(panel)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setDimAmount(0.55f)
+            @Suppress("DEPRECATION")
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        }
+        dialog.show()
+        (if (key == null) phrase else shortcut).requestFocus()
+    }
+
     private fun buildSoundPage(): Page {
-        val p = newPage("Âm thanh và hiệu ứng", null, true, false) { buildSoundPage() }
+        val p = newPage("Âm thanh và rung", null, true, false) { buildSoundPage() }
         val st = s
         feedback.hapticStrength = st.hapticStrength
         feedback.soundVolume = st.soundVolume / 100f
@@ -1173,7 +1358,7 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = LayerDrawable(arrayOf(
-                GradientDrawable().apply { cornerRadius = dp(30f); setColor(Color.argb(235, 12, 16, 34)) },
+                GradientDrawable().apply { cornerRadius = dp(30f); setColor(Color.argb(240, 66, 9, 11)) },
                 GlassDrawable(this@MainActivity, 30f, 0, 1.4f),
             ))
             setPadding(dpi(22f), dpi(14f), dpi(22f), dpi(22f) + insetBottom)

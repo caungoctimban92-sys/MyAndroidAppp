@@ -49,6 +49,16 @@ data class KeyboardSettings(
     val hapticStrength: Int,
     /** Âm lượng tiếng gõ 0–100. */
     val soundVolume: Int,
+    /** Tự viết hoa đầu câu. */
+    val autoCaps: Boolean = true,
+    /** Nhấn đúp ⇧ để khoá chữ hoa. */
+    val capsLock: Boolean = true,
+    /** Nhấn đúp Space chèn ". ". */
+    val doubleSpacePeriod: Boolean = true,
+    /** Bỏ khoảng trắng thừa trước dấu câu (". , ? ! : ;"). */
+    val smartPunct: Boolean = true,
+    /** Gõ tắt → cụm từ (Thay thế văn bản). */
+    val shortcuts: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -91,7 +101,22 @@ class KeyboardPrefs(context: Context) {
         showMic = sp.getBoolean(KEY_SHOW_MIC, true),
         hapticStrength = sp.getInt(KEY_HAPTIC_STRENGTH, 1).coerceIn(0, 2),
         soundVolume = snap(sp.getInt(KEY_SOUND_VOLUME, 60), 0, 100, 5),
+        autoCaps = sp.getBoolean(KEY_AUTO_CAPS, true),
+        capsLock = sp.getBoolean(KEY_CAPS_LOCK, true),
+        doubleSpacePeriod = sp.getBoolean(KEY_DOUBLE_SPACE, true),
+        smartPunct = sp.getBoolean(KEY_SMART_PUNCT, true),
+        shortcuts = loadShortcuts(),
     )
+
+    // ---------------------------------------------------------------- Thay thế văn bản
+
+    /** Danh sách gõ tắt (lần đầu nạp sẵn vài mục mẫu). */
+    fun loadShortcuts(): Map<String, String> {
+        val raw = sp.getString(KEY_SHORTCUTS, null) ?: return TextShortcuts.DEFAULTS
+        return TextShortcuts.decode(raw)
+    }
+
+    fun saveShortcuts(map: Map<String, String>) = putString(KEY_SHORTCUTS, TextShortcuts.encode(map))
 
     fun putInt(key: String, v: Int) = sp.edit { putInt(key, v) }
     fun putBool(key: String, v: Boolean) = sp.edit { putBoolean(key, v) }
@@ -150,6 +175,11 @@ class KeyboardPrefs(context: Context) {
         const val KEY_SHOW_MIC = "show_mic"
         const val KEY_HAPTIC_STRENGTH = "haptic_strength"
         const val KEY_SOUND_VOLUME = "sound_volume"
+        const val KEY_AUTO_CAPS = "auto_caps"
+        const val KEY_CAPS_LOCK = "caps_lock"
+        const val KEY_DOUBLE_SPACE = "double_space_period"
+        const val KEY_SMART_PUNCT = "smart_punct"
+        const val KEY_SHORTCUTS = "text_shortcuts"
 
         const val DEF_THEME = "default"
         const val DEF_DIM = 40
