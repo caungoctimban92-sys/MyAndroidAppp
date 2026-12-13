@@ -599,7 +599,10 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         })
         footer.addView(label("Thiết kế & phát triển bởi Thưởng Bắc Bling", 13.5f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 220), bold = true).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
+            // lá cờ Việt Nam ngay sau chữ "Bắc Bling"
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_flag_vn, 0)
+            compoundDrawablePadding = dpi(6f)
         }, lp(top = 4f, w = -2))
         footer.addView(label("© 2026 Thưởng Bắc Bling. Bảo lưu mọi quyền.", 11.5f, GlassStyle.TEXT_DIM).apply {
             gravity = Gravity.CENTER

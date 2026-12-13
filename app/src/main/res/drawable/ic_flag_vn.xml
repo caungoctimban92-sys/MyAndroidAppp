@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quốc kỳ Việt Nam: nền đỏ, ngôi sao vàng năm cánh ở giữa (tỉ lệ 3:2) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="21dp"
+    android:height="14dp"
+    android:viewportWidth="30"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#DA251D"
+        android:pathData="M2,0 H28 A2,2 0 0 1 30,2 V18 A2,2 0 0 1 28,20 H2 A2,2 0 0 1 0,18 V2 A2,2 0 0 1 2,0 Z" />
+    <path
+        android:fillColor="#FFFF00"
+        android:pathData="M15.00,3.80 L16.41,8.06 L20.90,8.08 L17.28,10.74 L18.64,15.02 L15.00,12.40 L11.36,15.02 L12.72,10.74 L9.10,8.08 L13.59,8.06 Z" />
+</vector>
