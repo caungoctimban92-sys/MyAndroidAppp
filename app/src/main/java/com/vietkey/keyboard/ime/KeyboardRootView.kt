@@ -992,7 +992,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val panelTextColor get() = if (theme.clearLike) theme.toolbarColor else theme.textColor
 
     private fun panelAlpha(): Int = when {
-        theme.isLiquid -> 0 // Kính lỏng: trong suốt 100% (phím có viền + bóng nên vẫn nổi trên nền trắng)
+        theme.isLiquid -> 26 // Kính lỏng: ánh rất nhẹ ≈10% (phím có viền + bóng nên vẫn nổi trên nền trắng)
         theme.id == ThemePresets.CLEAR.id -> 150
         else -> 252
     }
