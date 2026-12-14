@@ -76,6 +76,8 @@ object SpellChecker {
             return if (autoCorrect && raw.length >= 4) fixMissedVowel(raw)?.let { matchCase(word, it) } else null
         }
         if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH) return raw
+        // gõ lặp phím dấu để bỏ dấu (maxx → max, như Laban Key) là cố ý → giữ nguyên, không tự sửa
+        if (rawLower.zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
 
         if (autoCorrect) COMMON_MISTAKES[lower]?.let { return matchCase(word, it) }
 
