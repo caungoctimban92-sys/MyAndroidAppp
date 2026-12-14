@@ -947,7 +947,8 @@ class KeyboardRootView @JvmOverloads constructor(
     private fun drawLiquidGlassEdge(canvas: Canvas, edge: Boolean, radius: Float) {
         val bev = dp(8f)
         val ext = if (edge) radius * 2f else 0f // tràn đáy: kéo hình xuống dưới để không vẽ mép đáy
-        val fade = bgRect.top + radius + bev
+        // tràn mép: viền chỉ ở mép trên & 2 góc bo, tắt hẳn trước khi xuống 2 cạnh bên
+        val fade = if (edge) bgRect.top + radius + dp(2f) else bgRect.top + radius + bev
         fun ring(inset: Float, stroke: Float, top: Int, side: Int, white: Boolean) {
             linePaint.strokeWidth = stroke
             val c = if (white) 255 else 0
@@ -960,7 +961,7 @@ class KeyboardRootView @JvmOverloads constructor(
         linePaint.style = Paint.Style.STROKE
         linePaint.color = Color.WHITE
         // kiểu "Liquid Glass Clear": chỉ một viền trắng sắc (không vạch kẻ bên trong)
-        ring(dp(0.75f), dp(1.5f), 185, 150, true)
+        ring(dp(0.75f), dp(1.5f), 185, if (edge) 0 else 150, true)
         // vệt sáng cong ở góc trên trái (và chút ánh ở góc trên phải)
         linePaint.shader = null
         linePaint.strokeCap = Paint.Cap.ROUND
