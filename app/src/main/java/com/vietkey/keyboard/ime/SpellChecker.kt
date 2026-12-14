@@ -42,6 +42,8 @@ object SpellChecker {
 
     /** Viết tắt khi nhắn tin, tiếng lóng: không bao giờ tự sửa. */
     private val KEEP = setOf(
+        // thán từ 1 âm: không bao giờ đổi thành từ Anh
+        "ồ", "ớ", "ờ", "ừ", "ơ", "ô", "ạ", "à", "á", "ằ", "ủa", "ừa", "ơi",
         "ko", "k", "kh", "hk", "hok", "dc", "đc", "j", "z", "ns", "mk", "nc", "bn", "vs", "nt", "ck",
         "vk", "ny", "cx", "ae", "mn", "ms", "ib", "rep", "oke", "okie", "okela", "hihi", "haha",
         "hehe", "hix", "huhu", "kk", "kkk", "uk", "uh", "um", "ukm", "ừm", "ờm", "nha", "nhe", "nka",
@@ -72,8 +74,10 @@ object SpellChecker {
 
         if (Lexicon.loaded) {
             // Telex biến đổi một từ tiếng Anh thông dụng ("user" → "ủe", "box" → "bõ") → trả lại
+            // từ Việt có thật mà hiếm chỉ nhường cho từ Anh THÔNG DỤNG ("bõ" ← "box"),
+            // không nhường cho từ Anh hiếm ("ồ" ← "oof" là sai)
             if (restoreEnglish && raw.isNotEmpty() && raw != word && looksEnglish(rawLower) &&
-                (!Lexicon.isReal(lower) || Lexicon.count(lower) < 300)) return raw
+                (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000))) return raw
             if (Lexicon.isReal(lower)) return null
             if (raw == word && looksEnglish(lower)) return null
             if (autoCorrect) Lexicon.correct(lower)?.let { return matchCase(word, it) }
