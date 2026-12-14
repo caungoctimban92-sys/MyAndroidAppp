@@ -91,7 +91,23 @@ object SpellChecker {
                 val f = if (autoCorrect) bestFix(lower, raw) else null
                 return if (f != null && Lexicon.count(f) >= 1500) matchCase(word, f) else null
             }
-            if (raw == word && looksEnglish(lower)) return null
+            // từ Anh ít gặp mà chỉ là trượt 1 phím của một từ Việt rất phổ biến ("nod" ← "nos" = "nó")
+            if (raw == word && looksEnglish(lower)) {
+                if (autoCorrect && lower.length <= 4 && Lexicon.englishRank(lower) > 4000) {
+                    // chỉ khi phím CUỐI trượt khỏi phím dấu (s/f/r/x/j): "nod" = "nos" trượt s→d
+                    val r = raw.lowercase()
+                    var best: String? = null
+                    var bestN = 19_999
+                    for (c in Lexicon.neighbours(r.last())) {
+                        if (c !in "sfrxj") continue
+                        val cand = (r.dropLast(1) + c).fold("") { w, ch -> VietnameseTelexEngine.process(w, ch) }
+                        val n = Lexicon.count(cand)
+                        if (n > bestN) { best = cand; bestN = n }
+                    }
+                    if (best != null) return matchCase(word, best)
+                }
+                return null
+            }
             // trượt 1 phím ở chuỗi phím gốc ("ohair" → "phải": o nằm sát p) — bắt được cả khi
             // phím trượt làm Telex không bỏ dấu được nữa
             if (autoCorrect) bestFix(lower, raw)?.let { return matchCase(word, it) }
