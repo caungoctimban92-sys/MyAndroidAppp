@@ -87,7 +87,7 @@ class DecoTextView @JvmOverloads constructor(
             fill.getTextBounds(text, 0, text.length, bounds)
             val th = bounds.height().toFloat()
             if (hasIcon) {
-                iconH = minOf(availH * 1.12f, th * 1.9f)
+                iconH = minOf(availH, th * 1.9f) // không vượt khung (tránh bị cắt mép cánh)
                 iconsW = iconH * iconL!!.width / iconL!!.height + iconH * iconR!!.width / iconR!!.height + gap * 2
             }
             if (tw + iconsW <= availW || size <= dp(8f)) break
