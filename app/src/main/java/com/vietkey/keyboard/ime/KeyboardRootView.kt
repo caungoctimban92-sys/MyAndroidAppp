@@ -843,6 +843,16 @@ class KeyboardRootView @JvmOverloads constructor(
                     Color.argb(0, 0, 0, 0), Color.argb(if (theme.isDark) 60 else 28, 0, 0, 0), Shader.TileMode.CLAMP)
                 canvas.drawRect(bgRect.left, bgRect.bottom - dp(16f), bgRect.right, bgRect.bottom, linePaint)
             }
+            // Trong suốt: dải dưới cùng (hàng địa cầu/micro) đục dần → không lộ thanh icon của app phía sau
+            if (edge && theme.id == ThemePresets.CLEAR.id) {
+                val kvBottom = content.top + keyboardRow.top + keyboardView.bottom.toFloat()
+                val from = kvBottom - dp(14f)
+                val to = kvBottom + dp(4f)
+                val solid = ColorUtils.setAlphaComponent(theme.backgroundBottom, 228) // chồng lên nền 150 → đục ≈ 96%
+                linePaint.shader = LinearGradient(0f, from, 0f, to,
+                    ColorUtils.setAlphaComponent(theme.backgroundBottom, 0), solid, Shader.TileMode.CLAMP)
+                canvas.drawRect(bgRect.left, from, bgRect.right, bgRect.bottom, linePaint)
+            }
             linePaint.shader = null
             canvas.restore()
 
