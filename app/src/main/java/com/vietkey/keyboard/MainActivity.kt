@@ -1121,11 +1121,49 @@ class MainActivity : AppCompatActivity() {
         layoutParams = LinearLayout.LayoutParams(dpi(22f), dpi(22f))
     }
 
+    /** Dòng chọn 1 trong nhiều (font / màu / icon): cùng kiểu với các dòng cài đặt khác (vạch ngăn, hiệu ứng chạm, dấu ✓). */
+    private fun choiceRow(card: LinearLayout, leading: View?, leadingW: Int, title: View, selected: Boolean, onClick: () -> Unit) {
+        divider(card)
+        val r = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dpi(56f)
+            setPadding(dpi(14f), dpi(6f), dpi(14f), dpi(6f))
+            val tv = TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            setBackgroundResource(tv.resourceId)
+            setOnClickListener { if (!selected) onClick() }
+        }
+        leading?.let { r.addView(it, LinearLayout.LayoutParams(leadingW, dpi(34f)).apply { marginEnd = dpi(14f) }) }
+        r.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(checkMark(selected))
+        card.addView(r, lp())
+    }
+
+    /** Ô màu tròn (cầu vồng / pha màu vẽ dải màu). */
+    private fun colorSwatch(id: String) = View(this).apply {
+        val cols = when (id) {
+            "rainbow" -> intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(), 0xFF34C759.toInt(),
+                0xFF00C7FF.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt())
+            "mix" -> intArrayOf(0xFF3CDCFF.toInt(), 0xFFFF465A.toInt(), 0xFFBE64FF.toInt(), 0xFFFFDC3C.toInt())
+            "pink" -> intArrayOf(0xFFFF6ED8.toInt(), 0xFFFF6ED8.toInt())
+            "blue" -> intArrayOf(0xFF4FB4FF.toInt(), 0xFF4FB4FF.toInt())
+            "green" -> intArrayOf(0xFF4BE07A.toInt(), 0xFF4BE07A.toInt())
+            "red" -> intArrayOf(0xFFFF5A5A.toInt(), 0xFFFF5A5A.toInt())
+            "purple" -> intArrayOf(0xFFB77BFF.toInt(), 0xFFB77BFF.toInt())
+            "yellow" -> intArrayOf(0xFFFFD43B.toInt(), 0xFFFFD43B.toInt())
+            else -> intArrayOf(Color.WHITE, Color.WHITE)
+        }
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, cols).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dpi(1f), ColorUtils.setAlphaComponent(GlassStyle.TEXT, 60))
+        }
+    }
+
     private fun buildDecoPage(): Page {
         val p = newPage("Chữ ở đệm dưới", null, true, true) { buildDecoPage() }
         val st = s
         var card = section(p.body, "Hiển thị")
-        switchRow(card, null, "Hiện chữ ở đệm dưới", "Nằm giữa quả địa cầu và micro, tự co cho vừa", st.decoOn) {
+        switchRow(card, R.drawable.ic_sparkle, "Hiện chữ ở đệm dưới", "Nằm giữa quả địa cầu và micro, tự co cho vừa", st.decoOn) {
             prefs.putBool(KeyboardPrefs.KEY_DECO_ON, it); updatePreview()
         }
 
@@ -1136,70 +1174,32 @@ class MainActivity : AppCompatActivity() {
 
         card = section(p.body, "Font chữ")
         for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.FONTS) {
-            divider(card)
-            val r = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dpi(54f)
-                setPadding(dpi(18f), dpi(6f), dpi(14f), dpi(6f))
-                setOnClickListener { prefs.putString(KeyboardPrefs.KEY_DECO_FONT, id); refreshCurrent() }
-            }
-            r.addView(label(name, 21f).apply {
-                typeface = com.vietkey.keyboard.ime.DecoTextView.loadFont(this@MainActivity, id)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(checkMark(id == st.decoFont))
-            card.addView(r, lp())
+            val title = label(name, 20f).apply { typeface = com.vietkey.keyboard.ime.DecoTextView.loadFont(this@MainActivity, id) }
+            choiceRow(card, null, 0, title, id == st.decoFont) { prefs.putString(KeyboardPrefs.KEY_DECO_FONT, id); refreshCurrent() }
         }
 
         card = section(p.body, "Màu chữ")
         for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.COLORS) {
-            divider(card)
-            val r = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dpi(50f)
-                setPadding(dpi(18f), dpi(6f), dpi(14f), dpi(6f))
-                setOnClickListener { prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, id); refreshCurrent() }
+            choiceRow(card, colorSwatch(id), dpi(26f), label(name, 15.5f), id == st.decoColor) {
+                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, id); refreshCurrent()
             }
-            val tv = label(name, 16f, bold = true)
-            when (id) {
-                "rainbow", "mix" -> tv.post {
-                    val w = tv.paint.measureText(name)
-                    val cols = if (id == "rainbow") intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(),
-                        0xFF34C759.toInt(), 0xFF00C7FF.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt())
-                    else intArrayOf(0xFF3CDCFF.toInt(), 0xFFFF465A.toInt(), 0xFFBE64FF.toInt(), 0xFFFFDC3C.toInt())
-                    tv.paint.shader = android.graphics.LinearGradient(0f, 0f, w, 0f, cols, null, android.graphics.Shader.TileMode.CLAMP)
-                    tv.invalidate()
-                }
-                "pink" -> tv.setTextColor(0xFFFF6ED8.toInt())
-                "blue" -> tv.setTextColor(0xFF4FB4FF.toInt())
-                "green" -> tv.setTextColor(0xFF4BE07A.toInt())
-                "red" -> tv.setTextColor(0xFFFF5A5A.toInt())
-                "purple" -> tv.setTextColor(0xFFB77BFF.toInt())
-                "yellow" -> tv.setTextColor(0xFFFFD43B.toInt())
-            }
-            r.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(checkMark(id == st.decoColor))
-            card.addView(r, lp())
         }
 
         card = section(p.body, "Icon hai bên chữ")
         for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.ICONS) {
-            divider(card)
-            val r = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dpi(56f)
-                setPadding(dpi(18f), dpi(6f), dpi(14f), dpi(6f))
-                setOnClickListener { prefs.putString(KeyboardPrefs.KEY_DECO_ICON, id); refreshCurrent() }
-            }
             val (l, rr) = com.vietkey.keyboard.ime.DecoTextView.icons(id)
-            val pics = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            listOfNotNull(l, rr).forEach { res ->
-                pics.addView(ImageView(this).apply { setImageResource(res); scaleType = ImageView.ScaleType.FIT_CENTER },
-                    LinearLayout.LayoutParams(dpi(30f), dpi(30f)))
+            val pics = LinearLayout(this).apply { gravity = Gravity.CENTER }
+            if (l == null) pics.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.TEXT_DIM)
+            }, LinearLayout.LayoutParams(dpi(20f), dpi(20f)))
+            else listOf(l, rr).forEach { res ->
+                pics.addView(ImageView(this).apply { setImageResource(res!!); scaleType = ImageView.ScaleType.FIT_CENTER },
+                    LinearLayout.LayoutParams(dpi(28f), dpi(30f)))
             }
-            r.addView(pics, LinearLayout.LayoutParams(dpi(68f), -2))
-            r.addView(label(name, 15.5f), LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(checkMark(id == st.decoIcon))
-            card.addView(r, lp())
+            choiceRow(card, pics, dpi(58f), label(name, 15.5f), id == st.decoIcon) {
+                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, id); refreshCurrent()
+            }
         }
         return p
     }
