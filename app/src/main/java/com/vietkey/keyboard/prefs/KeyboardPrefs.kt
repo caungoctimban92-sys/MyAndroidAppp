@@ -124,14 +124,14 @@ class KeyboardPrefs(context: Context) {
         learnHabits = sp.getBoolean(KEY_LEARN, true),
     )
 
-    /** Lần đầu: đã có ảnh riêng → "Ảnh của bạn"; chưa có → "Trống đồng". */
+    /** Lần đầu: đã có ảnh riêng → "Ảnh của bạn"; chưa có → "Không" (giao diện Trong suốt mặc định). */
     private fun loadBgKind(): String {
         val v = sp.getString(KEY_BG_KIND, null)
         val hasPhoto = sp.getString(KEY_BG_PATH, null) != null
         return when (v) {
             KeyboardSettings.BG_NONE, KeyboardSettings.BG_DRUM -> v
             KeyboardSettings.BG_PHOTO -> if (hasPhoto) v else KeyboardSettings.BG_DRUM
-            else -> if (hasPhoto) KeyboardSettings.BG_PHOTO else KeyboardSettings.BG_DRUM
+            else -> if (hasPhoto) KeyboardSettings.BG_PHOTO else KeyboardSettings.BG_NONE
         }
     }
 
@@ -215,7 +215,7 @@ class KeyboardPrefs(context: Context) {
         const val KEY_APP_STYLE = "app_style"
         const val KEY_LEARN = "learn_habits"
 
-        const val DEF_THEME = "default"
+        const val DEF_THEME = "clear"
         const val DEF_DIM = 40
         const val DEF_OPACITY = 70
         const val DEF_GLASS = 90
