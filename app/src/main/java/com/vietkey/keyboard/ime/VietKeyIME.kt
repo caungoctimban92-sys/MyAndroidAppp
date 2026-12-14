@@ -213,6 +213,8 @@ class VietKeyIME : InputMethodService(),
     override fun onFinishInputView(finishingInput: Boolean) {
         if (searchActive) closeSearch()
         stopListening()
+        // bàn phím ẩn → nhả hẳn dịch vụ nhận giọng nói (không giữ kết nối tới Google chạy ngầm)
+        recognizer?.let { r -> mainHandler.postDelayed({ if (!isInputViewShown && recognizer === r) { r.destroy(); recognizer = null } }, 1500) }
         commitComposing()
         saveUserDict()
         root?.keyboardView?.cancelAllTouches()
