@@ -640,14 +640,8 @@ class MainActivity : AppCompatActivity() {
         navRow(card, R.drawable.ic_swap, "Thay thế văn bản",
             if (sc.isEmpty()) "Chưa có gõ tắt nào" else if (st.shortcuts.size > 2) "$sc…" else sc
         ) { pushPage(buildShortcutsPage()) }
-        navRow(card, R.drawable.ic_keyboard, "Chế độ bàn phím", null,
+        navRow(card, R.drawable.ic_keyboard, "Bố cục bàn phím", "Chế độ, khoảng cách phím, đệm dưới, hàng số",
             if (st.layoutMode == LayoutMode.FLOATING) "Thả nổi" else "Thường") { pushPage(buildLayoutPage()) }
-        // Sát → phím to, dày; Thưa → khe rộng. Phím luôn giữ tỷ lệ iPhone (chiều cao theo bề rộng).
-        sliderRow(card, "Khoảng cách phím", 3, 8, 1, st.keyGapDp, "dp",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GAP, it) }) { }
-        // Máy màn to / máy tính bảng: nâng cả bàn phím lên (đệm dưới dày hơn); số âm = hạ thấp
-        sliderRow(card, "Khoảng đệm dưới", -8, 40, 4, st.bottomPadDp, "dp",
-            onRelease = { prefs.putInt(KeyboardPrefs.KEY_BOTTOM_PAD, it) }) { }
         navRow(card, R.drawable.ic_sparkle, "Chữ ở đệm dưới", "Tên, lời chúc kèm icon hai bên",
             if (st.decoOn) "Bật" else "Tắt") { pushPage(buildDecoPage()) }
 
@@ -661,8 +655,6 @@ class MainActivity : AppCompatActivity() {
         switchRow(card, null, "Tự động viết hoa", null, st.autoCaps) { prefs.putBool(KeyboardPrefs.KEY_AUTO_CAPS, it) }
         switchRow(card, null, "Tự động sửa", null, st.autoCorrect) { prefs.putBool(KeyboardPrefs.KEY_AUTOCORRECT, it) }
         switchRow(card, null, "Văn bản dự đoán", null, st.suggestions) { prefs.putBool(KeyboardPrefs.KEY_SUGGESTIONS, it) }
-        switchRow(card, null, "Phím chữ in hoa", "Mặt phím luôn hiện chữ hoa, chữ gõ ra vẫn theo Shift", st.upperLabels) { prefs.putBool(KeyboardPrefs.KEY_UPPER_LABELS, it) }
-        switchRow(card, null, "Hàng số", "Thêm hàng 1–0 phía trên bàn phím chữ", st.numberRow) { prefs.putBool(KeyboardPrefs.KEY_NUMBER_ROW, it) }
         switchRow(card, null, "Khôi phục từ tiếng Anh", null, st.restoreEnglish) { prefs.putBool(KeyboardPrefs.KEY_RESTORE_EN, it) }
         switchRow(card, null, "Bật Caps Lock", null, st.capsLock) { prefs.putBool(KeyboardPrefs.KEY_CAPS_LOCK, it) }
         switchRow(card, null, "Dấu câu thông minh", null, st.smartPunct) { prefs.putBool(KeyboardPrefs.KEY_SMART_PUNCT, it) }
@@ -1076,7 +1068,7 @@ class MainActivity : AppCompatActivity() {
     // ================================================================= trang con
 
     private fun buildLayoutPage(): Page {
-        val p = newPage("Chế độ bàn phím", null, true, true) { buildLayoutPage() }
+        val p = newPage("Bố cục bàn phím", null, true, true) { buildLayoutPage() }
         val st = s
         var card = section(p.body, "Chế độ")
         segmented(card, listOf("Thường", "Thả nổi"), st.layoutMode.ordinal) {
@@ -1094,8 +1086,25 @@ class MainActivity : AppCompatActivity() {
             }
             LayoutMode.NORMAL -> Unit
         }
+        card = section(p.body, "Kích thước")
+        // Sát → phím to, dày; Thưa → khe rộng. Phím luôn giữ tỷ lệ iPhone (chiều cao theo bề rộng).
+        sliderRow(card, "Khoảng cách phím", 3, 8, 1, st.keyGapDp, "dp",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GAP, it); updatePreview() }) { }
+        // Máy màn to / máy tính bảng: nâng cả bàn phím lên (đệm dưới dày hơn); số âm = hạ thấp
+        sliderRow(card, "Khoảng đệm dưới", -8, 40, 4, st.bottomPadDp, "dp",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_BOTTOM_PAD, it); updatePreview() }) { }
+        card.addView(label("Máy màn to, máy tính bảng: kéo đệm dưới lên để bàn phím cao hơn, dễ với tay.",
+            12.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(18f), dpi(2f), dpi(18f), dpi(12f)) })
+
+        card = section(p.body, "Phím")
+        switchRow(card, null, "Phím chữ in hoa", "Mặt phím luôn hiện chữ hoa, chữ gõ ra vẫn theo Shift", st.upperLabels) {
+            prefs.putBool(KeyboardPrefs.KEY_UPPER_LABELS, it); updatePreview()
+        }
+        switchRow(card, null, "Hàng số", "Thêm hàng 1–0 phía trên bàn phím chữ", st.numberRow) {
+            prefs.putBool(KeyboardPrefs.KEY_NUMBER_ROW, it); updatePreview()
+        }
         section(p.body, "Mẹo").addView(label(
-            "• Kích thước phím cố định theo iPhone để dễ bấm, ít bấm nhầm\n" +
+            "• Phím giữ tỷ lệ iPhone. Hay bấm nhầm thì kéo Khoảng cách phím về Sát cho phím to hơn\n" +
                 "• Nhấn giữ phím chữ để gõ số / ký hiệu, nhấn giữ a e o u i y d để chọn dấu\n" +
                 "• Nhấn giữ ☺ để mở cài đặt · Bấm quả địa cầu để đổi VI / EN\n" +
                 "• Vuốt ngang trên Space để di con trỏ",
