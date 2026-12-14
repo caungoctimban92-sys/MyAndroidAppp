@@ -70,7 +70,8 @@ class DecoTextView @JvmOverloads constructor(
         if (text.isEmpty() || width <= 0 || height <= 0) return
         val padX = dp(4f)
         val availW = width - padX * 2
-        val availH = height.toFloat()
+        // chừa 4dp phía dưới để chữ/icon không chạm thanh vuốt Home
+        val availH = height - dp(4f)
         val gap = dp(5f)
         val hasIcon = iconL != null && iconR != null
 
@@ -94,7 +95,7 @@ class DecoTextView @JvmOverloads constructor(
         }
         val total = tw + iconsW
         var x = (width - total) / 2f
-        val cy = height / 2f
+        val cy = availH / 2f
 
         if (hasIcon) {
             val l = iconL!!

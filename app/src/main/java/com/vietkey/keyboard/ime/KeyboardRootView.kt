@@ -415,7 +415,8 @@ class KeyboardRootView @JvmOverloads constructor(
         // "Khoảng đệm dưới" dương → hàng địa cầu/micro cao thêm (nút vẫn sát phím, phần đệm nằm dưới)
         val raise = if (settings.layoutMode == LayoutMode.FLOATING) 0 else maxOf(0, settings.bottomPadDp)
         bottomBar.layoutParams = bottomBar.layoutParams.apply { height = dp(38f + raise).toInt() }
-        bottomBar.gravity = if (raise > 0) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+        // quả địa cầu, micro & dòng chữ trang trí luôn thẳng hàng giữa phần đệm
+        bottomBar.gravity = Gravity.CENTER_VERTICAL
         decoText.setStyle(
             if (settings.decoOn && settings.decoText.isNotBlank())
                 DecoTextView.Style(settings.decoText, settings.decoFont, settings.decoColor, settings.decoIcon)
