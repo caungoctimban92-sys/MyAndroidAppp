@@ -648,12 +648,53 @@ class KeyboardView @JvmOverloads constructor(
      * (Gboard/iPhone cũng bù như vậy). Sau đó, nếu điểm chạm sát mép phím chữ bên cạnh, hỏi IME xem
      * phím nào ra từ có nghĩa.
      */
-    private fun findKey(x: Float, rawY: Float): Key? {
-        val y = rawY - (rowHeight - keyGapY) * TOUCH_LIFT
+    private fun findKey(rawX: Float, rawY: Float): Key? {
+        // bù theo thói quen chạm của chính người dùng (học dần), ban đầu ≈ nâng 3dp
+        val y = rawY - rowHeight * biasY.coerceIn(-0.05f, 0.25f)
+        val x = rawX - keyUnitW() * biasX.coerceIn(-0.15f, 0.15f)
         val key = findKeyExact(x, y) ?: return null
         if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return key
         val alt = neighbourNear(key, x, y) ?: return key
         return listener?.chooseKey(key, alt) ?: key
+    }
+
+    // ---- học thói quen chạm: mỗi người chạm lệch tâm phím theo một kiểu riêng (thường thấp hơn,
+    // hơi lệch về phía tay cầm). Ghi lại độ lệch của các lần gõ chữ, trung bình trượt → dịch vùng chạm theo.
+    private val touchPrefs = context.getSharedPreferences("touch_model", Context.MODE_PRIVATE)
+    private var biasX = touchPrefs.getFloat("bx", 0f)
+    private var biasY = touchPrefs.getFloat("by", TOUCH_LIFT)
+    private var learnTaps = 0
+    private val touchResetListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, k ->
+        if (k == "gen") { biasX = sp.getFloat("bx", 0f); biasY = sp.getFloat("by", TOUCH_LIFT) }
+    }.also { touchPrefs.registerOnSharedPreferenceChangeListener(it) }
+    private var downRawX = 0f
+    private var downRawY = 0f
+
+    private fun keyUnitW(): Float {
+        val kb = keyboard ?: return 0f
+        return if (kb.maxRowWeight > 0f) (width - padSide * 2) / kb.maxRowWeight else 0f
+    }
+
+    private fun learnTouch(key: Key) {
+        if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return
+        val b = key.bounds
+        if (b.width() <= 0f || rowHeight <= 0f) return
+        val fx = ((downRawX - b.centerX()) / keyUnitW().coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)
+        // điểm chạm thật so với tâm phím đã chọn (tính cả phần bù hiện tại)
+        val fy = ((downRawY - b.centerY()) / rowHeight).coerceIn(-0.5f, 0.5f)
+        biasX += (fx - biasX) * TOUCH_LEARN_RATE
+        biasY += (fy - biasY) * TOUCH_LEARN_RATE
+        if (++learnTaps % 40 == 0) saveTouchModel()
+    }
+
+    fun saveTouchModel() {
+        touchPrefs.edit().putFloat("bx", biasX).putFloat("by", biasY).apply()
+    }
+
+    /** Xoá thói quen chạm đã học (cùng lúc với "Xoá dữ liệu đã học"). */
+    fun resetTouchModel() {
+        biasX = 0f; biasY = TOUCH_LIFT
+        saveTouchModel()
     }
 
     /** Phím chữ kề bên nếu điểm chạm nằm trong dải mép (≈ 30% ngang / 28% dọc) phía nó. */
@@ -714,7 +755,9 @@ class KeyboardView @JvmOverloads constructor(
                 val idx = event.actionIndex
                 activePointerId = event.getPointerId(idx)
                 val x = event.getX(idx)
-                findKey(x, event.getY(idx))?.let {
+                downRawX = x
+                downRawY = event.getY(idx)
+                findKey(x, downRawY)?.let {
                     downX = x
                     swipeAnchorX = x
                     pressKey(it, fresh = true)
@@ -860,7 +903,10 @@ class KeyboardView @JvmOverloads constructor(
                     if (commit) accentItems.getOrNull(accentIndex)?.let { listener?.onLongPressText(it) }
                 Gesture.SPACE_SWIPE -> Unit // vuốt xong không gõ dấu cách
                 Gesture.NONE ->
-                    if (commit && !longPressFired && !key.isRepeatable) listener?.onKey(key)
+                    if (commit && !longPressFired && !key.isRepeatable) {
+                        learnTouch(key)
+                        listener?.onKey(key)
+                    }
             }
             releaseTimes[key] = SystemClock.uptimeMillis()
         }
@@ -885,6 +931,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        saveTouchModel()
         super.onDetachedFromWindow()
         releaseCaches()
         cancelAllTouches()
@@ -896,7 +943,8 @@ class KeyboardView @JvmOverloads constructor(
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
         private const val KEY_ASPECT = 1.22f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
         private const val NUMBER_ROW_SCALE = 0.84f
-        private const val TOUCH_LIFT = 0.08f // ≈ 3dp (5dp làm hàng dưới hay lọt lên hàng trên: m → k)
+        private const val TOUCH_LIFT = 0.07f // ban đầu ≈ 3,5dp (5dp làm hàng dưới hay lọt lên hàng trên: m → k)
+        private const val TOUCH_LEARN_RATE = 0.02f // ~50 lần gõ gần nhất
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L

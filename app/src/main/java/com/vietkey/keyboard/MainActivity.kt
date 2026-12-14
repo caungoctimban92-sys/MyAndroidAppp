@@ -703,6 +703,9 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Xoá") { _, _ ->
                     UserDict.clear()
                     File(filesDir, "user_dict.txt").delete()
+                    // quên luôn thói quen chạm (bàn phím đang mở sẽ nhận ngay qua "gen")
+                    getSharedPreferences("touch_model", MODE_PRIVATE).edit().clear()
+                        .putLong("gen", System.currentTimeMillis()).apply()
                     Toast.makeText(this, "Đã xoá dữ liệu đã học", Toast.LENGTH_SHORT).show()
                     refreshCurrent()
                 }
