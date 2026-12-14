@@ -22,6 +22,7 @@ data class KeyboardSettings(
     val cornerRadiusDp: Int,
     val keyGapDp: Int,
     val numberRow: Boolean,
+    val upperLabels: Boolean = true,
     val keyPopup: Boolean,
     val spaceLabel: String,
     val haptic: Boolean,
@@ -94,6 +95,7 @@ class KeyboardPrefs(context: Context) {
         cornerRadiusDp = 6,
         keyGapDp = 5,
         numberRow = sp.getBoolean(KEY_NUMBER_ROW, false),
+        upperLabels = sp.getBoolean(KEY_UPPER_LABELS, true),
         keyPopup = sp.getBoolean(KEY_POPUP, DEF_POPUP),
         spaceLabel = "",
         haptic = sp.getBoolean(KEY_HAPTIC, DEF_HAPTIC),
@@ -165,7 +167,7 @@ class KeyboardPrefs(context: Context) {
     /** Khôi phục mặc định phần giao diện, giữ nguyên kiểu gõ. */
     fun resetAppearance() = sp.edit {
         for (k in listOf(
-            KEY_THEME, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
+            KEY_THEME, KEY_UPPER_LABELS, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
             KEY_NUMBER_ROW, KEY_POPUP, KEY_SPACE_LABEL, KEY_LAYOUT_MODE,
             KEY_FLOAT_X, KEY_FLOAT_BOTTOM, KEY_AUTO_THEME, KEY_SEARCH_BAR, KEY_IOS_ROW, KEY_SHOW_HINTS, KEY_BG_KIND,
         )) remove(k)
@@ -185,6 +187,7 @@ class KeyboardPrefs(context: Context) {
         const val KEY_CORNER = "corner_radius_dp"
         const val KEY_GAP = "key_gap_dp"
         const val KEY_NUMBER_ROW = "number_row"
+        const val KEY_UPPER_LABELS = "upper_labels"
         const val KEY_POPUP = "key_popup"
         const val KEY_SPACE_LABEL = "space_label"
         const val KEY_HAPTIC = "haptic"

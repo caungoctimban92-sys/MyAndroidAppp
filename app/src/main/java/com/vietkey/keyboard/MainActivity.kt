@@ -636,6 +636,7 @@ class MainActivity : AppCompatActivity() {
         switchRow(card, null, "Tự động viết hoa", null, st.autoCaps) { prefs.putBool(KeyboardPrefs.KEY_AUTO_CAPS, it) }
         switchRow(card, null, "Tự động sửa", null, st.autoCorrect) { prefs.putBool(KeyboardPrefs.KEY_AUTOCORRECT, it) }
         switchRow(card, null, "Văn bản dự đoán", null, st.suggestions) { prefs.putBool(KeyboardPrefs.KEY_SUGGESTIONS, it) }
+        switchRow(card, null, "Phím chữ in hoa", "Mặt phím luôn hiện chữ hoa, chữ gõ ra vẫn theo Shift", st.upperLabels) { prefs.putBool(KeyboardPrefs.KEY_UPPER_LABELS, it) }
         switchRow(card, null, "Hàng số", "Thêm hàng 1–0 phía trên bàn phím chữ", st.numberRow) { prefs.putBool(KeyboardPrefs.KEY_NUMBER_ROW, it) }
         switchRow(card, null, "Khôi phục từ tiếng Anh", null, st.restoreEnglish) { prefs.putBool(KeyboardPrefs.KEY_RESTORE_EN, it) }
         switchRow(card, null, "Bật Caps Lock", null, st.capsLock) { prefs.putBool(KeyboardPrefs.KEY_CAPS_LOCK, it) }

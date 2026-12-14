@@ -108,20 +108,20 @@ object ThemePresets {
         pillColor = Color.parseColor("#1FFFFFFF"),
     )
 
-    /** Trong suốt (như chế độ "Clear" của iPhone): tấm nền trong mờ, phím kính trắng, chữ trắng đậm. */
+    /** Trong suốt: tấm nền trong mờ, phím kính sáng, chữ đen đậm (dễ đọc như bàn phím sáng iPhone). */
     val CLEAR = KeyboardTheme(
         id = "clear",
         name = "Trong suốt",
         backgroundTop = Color.parseColor("#8E8A9A"),
         backgroundBottom = Color.parseColor("#7A7688"),
-        keyColor = Color.parseColor("#8CFFFFFF"),
-        specialKeyColor = Color.parseColor("#66FFFFFF"),
-        accentKeyColor = Color.parseColor("#A6FFFFFF"),
-        pressedKeyColor = Color.parseColor("#D9FFFFFF"),
-        textColor = Color.parseColor("#FFFFFF"),
-        specialTextColor = Color.parseColor("#FFFFFF"),
-        accentTextColor = Color.parseColor("#FFFFFF"),
-        hintColor = Color.parseColor("#CCFFFFFF"),
+        keyColor = Color.parseColor("#B8FFFFFF"),
+        specialKeyColor = Color.parseColor("#73FFFFFF"),
+        accentKeyColor = Color.parseColor("#73FFFFFF"),
+        pressedKeyColor = Color.parseColor("#F2FFFFFF"),
+        textColor = Color.parseColor("#111114"),
+        specialTextColor = Color.parseColor("#111114"),
+        accentTextColor = Color.parseColor("#111114"),
+        hintColor = Color.parseColor("#99111114"),
         borderColor = null,
         borderWidthDp = 0f,
         glowColor = Color.parseColor("#FFFFFF"),

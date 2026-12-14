@@ -382,7 +382,11 @@ class KeyboardView @JvmOverloads constructor(
         drawKeyContent(canvas, key, r)
     }
 
+    /** Shift đang bật kiểu iPhone: phím trắng, mũi tên đen. */
+    private val shiftLit get() = theme.iosPanel && shiftState != ShiftState.OFF
+
     private fun baseColorFor(key: Key): Int = when (key.type) {
+        KeyType.SHIFT -> if (shiftLit) 0xF2FFFFFF.toInt() else theme.specialKeyColor
         KeyType.CHAR, KeyType.SPACE -> theme.keyColor
         KeyType.ENTER -> theme.accentKeyColor
         else -> theme.specialKeyColor
@@ -391,7 +395,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun textColorFor(key: Key): Int = when (key.type) {
         KeyType.CHAR, KeyType.SPACE -> theme.textColor
         KeyType.ENTER -> theme.accentTextColor
-        KeyType.SHIFT -> if (shiftState != ShiftState.OFF) theme.glowColor else theme.specialTextColor
+        KeyType.SHIFT -> if (shiftLit) 0xFF111114.toInt() else if (shiftState != ShiftState.OFF) theme.glowColor else theme.specialTextColor
         else -> theme.specialTextColor
     }
 
@@ -558,9 +562,8 @@ class KeyboardView @JvmOverloads constructor(
         textPaint.color = color
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
-        textPaint.isFakeBoldText = theme.id == ThemePresets.CLEAR.id
-        if (theme.id == ThemePresets.CLEAR.id) textPaint.setShadowLayer(dp(2.5f), 0f, dp(0.6f), 0x80000000.toInt())
-        else if (theme.id.endsWith("_img")) {
+        textPaint.isFakeBoldText = false
+        if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
             else textPaint.setShadowLayer(dp(2.5f), 0f, 0f, 0xCCFFFFFF.toInt())
         }
@@ -603,7 +606,8 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun displayLabel(key: Key): String = when (key.type) {
-        KeyType.CHAR -> if (key.isLetter && shiftState != ShiftState.OFF) key.label.uppercase() else key.label
+        // như iPhone: mặt phím luôn in hoa (tuỳ chọn); chữ gõ ra vẫn theo Shift
+        KeyType.CHAR -> if (key.isLetter && (shiftState != ShiftState.OFF || settings?.upperLabels != false)) key.label.uppercase() else key.label
         KeyType.ENTER -> enterAction.label ?: ""
         else -> key.label
     }
@@ -751,7 +755,7 @@ class KeyboardView @JvmOverloads constructor(
         if (fresh) listener?.onKeyDown(key)
 
         if (popupEnabled && key.type == KeyType.CHAR) {
-            previewListener?.showPreview(displayLabel(key), key.bounds)
+            previewListener?.showPreview(if (key.isLetter && shiftState == ShiftState.OFF) key.label else displayLabel(key), key.bounds)
         } else {
             previewListener?.hidePreview()
         }

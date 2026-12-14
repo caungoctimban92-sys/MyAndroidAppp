@@ -580,10 +580,10 @@ class KeyboardRootView @JvmOverloads constructor(
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(searchTint) },
             GlassDrawable(context.applicationContext, 23f, 0, 1.2f),
         ))
-        searchIcon.imageTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(theme.textColor, 170))
-        btnSearchClose.imageTintList = ColorStateList.valueOf(theme.textColor)
-        searchText.setTextColor(theme.textColor)
-        searchText.setHintTextColor(ColorUtils.setAlphaComponent(theme.textColor, 110))
+        searchIcon.imageTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(panelTextColor, 170))
+        btnSearchClose.imageTintList = ColorStateList.valueOf(panelTextColor)
+        searchText.setTextColor(panelTextColor)
+        searchText.setHintTextColor(ColorUtils.setAlphaComponent(panelTextColor, 110))
         setSearchState(searchText.text.toString().removeSuffix("|"), false)
         updateTelexButton()
         styleSuggestions()
@@ -687,16 +687,18 @@ class KeyboardRootView @JvmOverloads constructor(
     /** Kiểu iPhone: chữ trơn trên nền tấm phím, ngăn cách bằng vạch mảnh; chạm thì sáng nhẹ. */
     private fun styleSuggestions() {
         suggestionViews.forEachIndexed { i, tv ->
-            tv.setTextColor(if (i == 0) ColorUtils.setAlphaComponent(theme.textColor, 190) else theme.textColor)
+            // chữ gợi ý nằm trên tấm nền (không phải trên phím) → dùng màu thanh công cụ
+            val sc = panelTextColor
+            tv.setTextColor(if (i == 0) ColorUtils.setAlphaComponent(sc, 190) else sc)
             // tấm kính rất trong → nền app lộ phía sau: quầng sáng/tối quanh chữ để luôn đọc được
             tv.setShadowLayer(dp(4f), 0f, 0f, if (theme.isDark) Color.argb(200, 0, 0, 0) else Color.argb(230, 255, 255, 255))
             tv.background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), pill(ColorUtils.setAlphaComponent(theme.textColor, 30), 10f))
+                addState(intArrayOf(android.R.attr.state_pressed), pill(ColorUtils.setAlphaComponent(panelTextColor, 30), 10f))
             }
         }
         suggestionContainer.apply {
             dividerDrawable = GradientDrawable().apply {
-                setColor(ColorUtils.setAlphaComponent(theme.textColor, 45))
+                setColor(ColorUtils.setAlphaComponent(panelTextColor, 45))
                 setSize(dp(1f).toInt().coerceAtLeast(1), dp(22f).toInt())
             }
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
@@ -902,6 +904,9 @@ class KeyboardRootView @JvmOverloads constructor(
      * Tấm nền khi không có hình nền: mờ đục như iPhone (≈93%) → nội dung app phía sau không lộ qua
      * khe phím, chữ luôn rõ. (Android không cho bàn phím làm nhòe màn hình phía sau.)
      */
+    /** Màu chữ đặt thẳng trên tấm nền (gợi ý, tìm kiếm): Trong suốt có chữ phím đen nhưng nền tấm vẫn tối-trong → chữ trắng. */
+    private val panelTextColor get() = if (theme.id == ThemePresets.CLEAR.id) theme.toolbarColor else theme.textColor
+
     private fun panelAlpha(): Int = if (theme.id == ThemePresets.CLEAR.id) 150 else 252
 
 
