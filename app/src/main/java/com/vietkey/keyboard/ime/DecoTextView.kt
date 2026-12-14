@@ -26,7 +26,7 @@ class DecoTextView @JvmOverloads constructor(
 
     data class Style(val text: String, val font: String, val color: String, val icon: String)
 
-    private var style: Style? = null
+    private var current: Style? = null
     private var typeface: Typeface = Typeface.DEFAULT_BOLD
     private var iconL: Bitmap? = null
     private var iconR: Bitmap? = null
@@ -50,8 +50,8 @@ class DecoTextView @JvmOverloads constructor(
     }
 
     fun setStyle(s: Style?) {
-        if (s == style) return
-        style = s
+        if (s == current) return
+        current = s
         if (s != null) {
             typeface = loadFont(context, s.font)
             val (l, r) = icons(s.icon)
@@ -65,7 +65,7 @@ class DecoTextView @JvmOverloads constructor(
     private fun decode(res: Int): Bitmap? = runCatching { BitmapFactory.decodeResource(resources, res) }.getOrNull()
 
     override fun onDraw(canvas: Canvas) {
-        val s = style ?: return
+        val s = current ?: return
         val text = s.text.trim()
         if (text.isEmpty() || width <= 0 || height <= 0) return
         val padX = dp(4f)

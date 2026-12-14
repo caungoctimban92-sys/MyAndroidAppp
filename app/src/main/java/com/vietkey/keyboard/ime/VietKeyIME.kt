@@ -159,6 +159,7 @@ class VietKeyIME : InputMethodService(),
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        directMode = false
         resetComposing()
     }
 
@@ -231,6 +232,16 @@ class VietKeyIME : InputMethodService(),
         selStart = newSelStart
         selEnd = newSelEnd
         if (searchActive) return
+        // App không báo vùng soạn (-1) dù chữ vẫn nằm ngay trước con trỏ (Messenger, Claude…):
+        // chuyển sang "sửa trực tiếp" thay vì chốt chữ giữa chừng (gây "Cùngx", "Rêst")
+        if (composing.isNotEmpty() && candidatesStart == -1 && candidatesEnd == -1 && newSelStart == newSelEnd) {
+            val expect = if (directMode) shown else composing.toString()
+            val before = currentInputConnection?.getTextBeforeCursor(expect.length, 0)?.toString()
+            if (expect.isNotEmpty() && before == expect) {
+                if (!directMode) { directMode = true; shown = expect }
+                return
+            }
+        }
         // Người dùng di chuyển con trỏ ra khỏi từ đang soạn → chốt từ
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             resetComposing()
@@ -372,7 +383,7 @@ class VietKeyIME : InputMethodService(),
                 lastAutocorrect = null
                 composing.setLength(0)
                 composing.append(newWord)
-                conn.setComposingText(composing, 1)
+                showComposing(conn, composing)
             } else {
                 conn.commitText(ch.toString(), 1)
             }
@@ -465,7 +476,7 @@ class VietKeyIME : InputMethodService(),
         val expansion = TextShortcuts.expand(map, key) ?: return false
         conn.beginBatchEdit()
         if (composing.isNotEmpty()) {
-            conn.setComposingText("", 1)
+            showComposing(conn, "")
             conn.finishComposingText()
             resetComposing()
         }
@@ -547,10 +558,11 @@ class VietKeyIME : InputMethodService(),
             rawKeys.setLength(0)
             rawKeys.append(composing)
             if (composing.isEmpty()) {
-                conn.setComposingText("", 1)
+                showComposing(conn, "")
                 conn.finishComposingText()
+                shown = ""
             } else {
-                conn.setComposingText(composing, 1)
+                showComposing(conn, composing)
             }
             updateSuggestions()
             return
@@ -599,7 +611,27 @@ class VietKeyIME : InputMethodService(),
         setShift(next)
     }
 
+    /** App không giữ được vùng soạn → xoá chữ đang hiện rồi ghi chữ mới (thay cho setComposingText). */
+    private var directMode = false
+    private var shown = ""
+
+    private fun showComposing(conn: android.view.inputmethod.InputConnection, text: CharSequence) {
+        if (!directMode) {
+            conn.setComposingText(text, 1)
+            shown = text.toString()
+            return
+        }
+        conn.beginBatchEdit()
+        if (shown.isNotEmpty() && conn.getTextBeforeCursor(shown.length, 0)?.toString() == shown) {
+            conn.deleteSurroundingText(shown.length, 0)
+        }
+        if (text.isNotEmpty()) conn.commitText(text, 1)
+        conn.endBatchEdit()
+        shown = text.toString()
+    }
+
     private fun resetComposing() {
+        shown = ""
         composing.setLength(0)
         rawKeys.setLength(0)
         ambiguous.clear()
@@ -632,7 +664,7 @@ class VietKeyIME : InputMethodService(),
             val touchFix = if (keep || spell != null || !settings.autoCorrect) null else touchCorrection(word)
             val fixed = spell ?: touchFix
             if (fixed != null && fixed != word) {
-                conn.setComposingText(fixed, 1)
+                showComposing(conn, fixed)
                 lastAutocorrect = word to fixed
                 finalWord = fixed
             }
