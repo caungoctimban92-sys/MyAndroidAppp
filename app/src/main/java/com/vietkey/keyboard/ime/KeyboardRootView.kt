@@ -959,10 +959,8 @@ class KeyboardRootView @JvmOverloads constructor(
         }
         linePaint.style = Paint.Style.STROKE
         linePaint.color = Color.WHITE
-        // kiểu "Liquid Glass Clear": viền trắng sắc + dải kính dày + đường viền trong (viền đôi)
+        // kiểu "Liquid Glass Clear": chỉ một viền trắng sắc (không vạch kẻ bên trong)
         ring(dp(0.75f), dp(1.5f), 185, 150, true)
-        ring(dp(4.5f), dp(5f), 20, 16, true)
-        ring(dp(7.2f), dp(1f), 70, 55, true)
         // vệt sáng cong ở góc trên trái (và chút ánh ở góc trên phải)
         linePaint.shader = null
         linePaint.strokeCap = Paint.Cap.ROUND
