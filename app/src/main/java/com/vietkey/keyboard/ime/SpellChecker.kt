@@ -25,6 +25,8 @@ object SpellChecker {
 
     /** Từ tiếng Anh hay gõ lẫn trong tin nhắn tiếng Việt. */
     private val ENGLISH = setOf(
+        "reset", "restart", "setting", "settings", "setup", "save", "delete", "remove", "install", "build",
+        "router", "modem", "admin", "user", "username", "pass", "pin", "sim", "otp", "bank", "card", "tester",
         "ok", "okay", "test", "facebook", "zalo", "google", "youtube", "tiktok", "instagram", "email",
         "gmail", "wifi", "file", "link", "share", "like", "video", "game", "online", "offline", "team",
         "meeting", "deadline", "sorry", "thanks", "thank", "hello", "hi", "love", "baby", "nice", "good",
@@ -66,8 +68,11 @@ object SpellChecker {
         // viết tắt / teencode: giữ đúng như đã gõ (kể cả khi Telex đã biến "hehe" → "hêh")
         if (rawLower in KEEP && raw != word && raw.all { it.isLetter() }) return raw
         if (lower in KEEP || rawLower in KEEP || lower in ENGLISH) return null
-        // không có nguyên âm → chắc chắn là viết tắt (ntn, cmt, sdt, hcm...)
-        if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return null
+        // không có nguyên âm → thường là viết tắt (ntn, cmt, sdt, hcm...), trừ khi chỉ trượt 1 phím
+        // nguyên âm sang phím bên cạnh ("mjnhf" → "mình": j nằm sát i)
+        if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) {
+            return if (autoCorrect && raw.length >= 4) fixMissedVowel(raw)?.let { matchCase(word, it) } else null
+        }
         if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH) return raw
 
         if (autoCorrect) COMMON_MISTAKES[lower]?.let { return matchCase(word, it) }
@@ -77,7 +82,8 @@ object SpellChecker {
             // từ Việt có thật mà hiếm chỉ nhường cho từ Anh THÔNG DỤNG ("bõ" ← "box"),
             // không nhường cho từ Anh hiếm ("ồ" ← "oof" là sai)
             if (restoreEnglish && raw.isNotEmpty() && raw != word && looksEnglish(rawLower) &&
-                (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000))) return raw
+                (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000) ||
+                    (Lexicon.count(lower) < 60 && Lexicon.englishRank(rawLower) < 12000))) return raw
             if (Lexicon.isReal(lower)) return null
             if (raw == word && looksEnglish(lower)) return null
             if (autoCorrect) Lexicon.correct(lower)?.let { return matchCase(word, it) }
@@ -127,6 +133,24 @@ object SpellChecker {
     }
 
     /** Từ tiếng Anh thông dụng (≥ 3 chữ, nằm trong ~12.000 từ phổ biến nhất). */
+    /** Thử đổi 1 phím trong chuỗi phím đã gõ sang phím kề bên; chọn từ Việt phổ biến nhất (≥ 30 lần). */
+    private fun fixMissedVowel(raw: String): String? {
+        if (!Lexicon.loaded) return null
+        val r = raw.lowercase()
+        var best: String? = null
+        var bestN = 29
+        for (i in r.indices) {
+            for (c in Lexicon.neighbours(r[i])) {
+                if (c !in "aeiouy") continue // chỉ sửa phím nguyên âm bị trượt
+                val cand = (r.substring(0, i) + c + r.substring(i + 1))
+                    .fold("") { w, ch -> VietnameseTelexEngine.process(w, ch) }
+                val n = Lexicon.count(cand)
+                if (n > bestN) { best = cand; bestN = n }
+            }
+        }
+        return best
+    }
+
     private fun looksEnglish(w: String): Boolean = w.length >= 3 && Lexicon.englishRank(w) in 0 until 12000
 
     private fun matchCase(original: String, fixed: String): String = when {

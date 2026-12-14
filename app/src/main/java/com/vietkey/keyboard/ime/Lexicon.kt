@@ -193,6 +193,9 @@ object Lexicon {
         }
     }
 
+    /** Các phím nằm cạnh [c] trên bàn phím QWERTY. */
+    fun neighbours(c: Char): String = if (c in 'a'..'z') ADJ[c - 'a'] else ""
+
     private fun adjacent(a: Char, b: Char): Boolean =
         a in 'a'..'z' && b in 'a'..'z' && ADJ[a - 'a'].indexOf(b) >= 0
 
