@@ -272,11 +272,19 @@ class KeyboardView @JvmOverloads constructor(
         return keyH + keyGapY
     }
 
+    /** Hàng số (nếu bật) thấp hơn hàng chữ: mặt phím ≈ 84% → bàn phím không bị nặng phần trên. */
+    private fun rowHeightAt(i: Int): Float {
+        val kb = keyboard
+        return if (i == 0 && kb != null && kb.shortFirstRow) (rowHeight - keyGapY) * NUMBER_ROW_SCALE + keyGapY else rowHeight
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         if (width > 0) rowHeight = fitRowHeight(width.toFloat())
         val rows = keyboard?.rows?.size ?: 4
-        val height = (rows * rowHeight + padTop + padBottom).toInt()
+        var total = 0f
+        for (i in 0 until rows) total += rowHeightAt(i)
+        val height = (total + padTop + padBottom).toInt()
         setMeasuredDimension(width, height)
     }
 
@@ -317,16 +325,17 @@ class KeyboardView @JvmOverloads constructor(
         if (width == 0) return
         val unit = (width - padSide * 2) / kb.maxRowWeight
         var y = padTop
-        for (row in kb.rows) {
+        for ((ri, row) in kb.rows.withIndex()) {
+            val rh = rowHeightAt(ri)
             val rowWeight = row.sumOf { it.width.toDouble() }.toFloat()
             var x = padSide + (kb.maxRowWeight - rowWeight) * unit / 2f
             for (key in row) {
                 val w = key.width * unit
-                key.bounds.set(x, y, x + w, y + rowHeight)
+                key.bounds.set(x, y, x + w, y + rh)
                 cacheValid = false
                 x += w
             }
-            y += rowHeight
+            y += rh
         }
         onKeysLaidOut?.invoke()
     }
@@ -560,7 +569,7 @@ class KeyboardView @JvmOverloads constructor(
             emoji -> rowHeight * 0.46f
             key.type == KeyType.SPACE -> rowHeight * 0.27f
             key.type == KeyType.ENTER -> rowHeight * 0.30f
-            label.length == 1 -> rowHeight * 0.42f
+            label.length == 1 -> rowHeight * 0.42f * (if (key.bounds.height() < rowHeight - 1f) 0.88f else 1f)
             else -> rowHeight * 0.29f
         }
         if (key.type == KeyType.SPACE) {
@@ -628,7 +637,9 @@ class KeyboardView @JvmOverloads constructor(
     private fun findKey(x: Float, y: Float): Key? {
         val kb = keyboard ?: return null
         if (kb.rows.isEmpty()) return null
-        val rowIndex = ((y - padTop) / rowHeight).toInt().coerceIn(0, kb.rows.size - 1)
+        var rowIndex = kb.rows.size - 1
+        var acc = padTop
+        for (i in kb.rows.indices) { acc += rowHeightAt(i); if (y < acc) { rowIndex = i; break } }
         val row = kb.rows[rowIndex]
         var best: Key? = null
         var bestDist = Float.MAX_VALUE
@@ -842,6 +853,7 @@ class KeyboardView @JvmOverloads constructor(
         const val BASE_ROW_HEIGHT_DP = 56f
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
         private const val KEY_ASPECT = 1.32f
+        private const val NUMBER_ROW_SCALE = 0.84f
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L

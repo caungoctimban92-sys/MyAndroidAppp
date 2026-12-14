@@ -35,7 +35,7 @@ object KeyboardLayouts {
 
         rows += if (iosRow) iosBottomRow("123", KeyCodes.MODE_SYMBOLS, spaceLabel)
         else bottomRow("?123", KeyCodes.MODE_SYMBOLS, spaceLabel)
-        return Keyboard(KeyboardMode.ALPHA, rows)
+        return Keyboard(KeyboardMode.ALPHA, rows, shortFirstRow = numberRow)
     }
 
     fun symbols(spaceLabel: String, iosRow: Boolean = false): Keyboard {

@@ -93,7 +93,7 @@ class KeyboardPrefs(context: Context) {
         heightPercent = 100,
         cornerRadiusDp = 6,
         keyGapDp = 6,
-        numberRow = false,
+        numberRow = sp.getBoolean(KEY_NUMBER_ROW, false),
         keyPopup = sp.getBoolean(KEY_POPUP, DEF_POPUP),
         spaceLabel = "",
         haptic = sp.getBoolean(KEY_HAPTIC, DEF_HAPTIC),

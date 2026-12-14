@@ -52,6 +52,6 @@ class Key(
     }
 }
 
-class Keyboard(val mode: KeyboardMode, val rows: List<List<Key>>) {
+class Keyboard(val mode: KeyboardMode, val rows: List<List<Key>>, val shortFirstRow: Boolean = false) {
     val maxRowWeight: Float = rows.maxOf { row -> row.sumOf { it.width.toDouble() } }.toFloat()
 }
