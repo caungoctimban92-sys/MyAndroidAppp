@@ -165,7 +165,8 @@ object SpellChecker {
         val rf = fixMissedVowel(raw, vowelsOnly = false, minCount = 100)
         return when {
             lc == null -> rf
-            rf != null && Lexicon.count(rf) > 8 * maxOf(1, Lexicon.count(lc)) -> rf
+            // trượt đúng 1 phím ở chuỗi phím gốc là lời giải thích mạnh nhất (ohism → phím, ohair → phải)
+            rf != null && Lexicon.count(rf) * 4 >= Lexicon.count(lc) -> rf
             else -> lc
         }
     }
