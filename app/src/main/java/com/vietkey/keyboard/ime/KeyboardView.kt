@@ -182,7 +182,7 @@ class KeyboardView @JvmOverloads constructor(
     private var popupEnabled = true
     private val padTop get() = dp(6f)
     private val padBottom get() = dp(4f)
-    private val padSide get() = dp(0.5f)
+    private val padSide get() = dp(2.8f) // lề 2 bên nhìn thấy ≈ 6dp như iPhone (đo ảnh thật)
 
     val currentRowHeight: Float get() = rowHeight
 
