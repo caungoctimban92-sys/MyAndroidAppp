@@ -167,6 +167,10 @@ object VietnameseTelexEngine {
     private fun applyTone(chars: MutableList<Ch>, tone: Int, key: Char): Boolean {
         val s = structure(chars) ?: return false
         if (finalOf(chars, s[1]) !in VALID_FINALS) return false
+        // "ươ" không có phụ âm cuối mà bị gõ dấu (thươr) → "uơ" (thuở): "ươ" luôn cần âm cuối
+        if (s[1] == chars.size && s[1] - s[0] == 2 &&
+            chars[s[0]].base == 'u' && chars[s[0]].mark == MARK_HORN &&
+            chars[s[0] + 1].base == 'o' && chars[s[0] + 1].mark == MARK_HORN) chars[s[0]].mark = MARK_NONE
         val existing = (s[0] until s[1]).map { chars[it].tone }.firstOrNull { it != 0 } ?: 0
         for (i in s[0] until s[1]) chars[i].tone = 0
         if (existing == tone) {
@@ -238,10 +242,9 @@ object VietnameseTelexEngine {
                 if (u.mark == MARK_HORN && o.mark == MARK_HORN) {
                     u.mark = MARK_NONE; o.mark = MARK_NONE
                     chars.add(toCh(key))
-                } else if (u.mark == MARK_NONE && o.mark == MARK_NONE && i + 1 == chars.size - 1) {
-                    // "uo" ở cuối từ → "uơ" (thuở, huơ); gõ tiếp sẽ tự thành "ươ"
-                    o.mark = MARK_HORN
                 } else {
+                    // "uow" → "ươ" ngay (cả 2 chữ); riêng thuở/huở: gõ dấu thanh khi chưa có
+                    // phụ âm cuối sẽ tự trả về "uơ" (xem applyTone)
                     u.mark = MARK_HORN; o.mark = MARK_HORN
                 }
                 return true
