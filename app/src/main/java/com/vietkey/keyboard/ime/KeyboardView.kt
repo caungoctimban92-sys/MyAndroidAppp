@@ -896,7 +896,7 @@ class KeyboardView @JvmOverloads constructor(
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
         private const val KEY_ASPECT = 1.22f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
         private const val NUMBER_ROW_SCALE = 0.84f
-        private const val TOUCH_LIFT = 0.12f // ≈ 5dp
+        private const val TOUCH_LIFT = 0.08f // ≈ 3dp (5dp làm hàng dưới hay lọt lên hàng trên: m → k)
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L

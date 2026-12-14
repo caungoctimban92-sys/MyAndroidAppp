@@ -296,6 +296,17 @@ class VietKeyIME : InputMethodService(),
 
     /** Vùng chạm thông minh: "n" + chạm giữa h/b → "nh" có nghĩa, "nb" không → chọn h. */
     override fun chooseKey(primary: Key, alt: Key): Key {
+        val chosen = chooseKeyInner(primary, alt)
+        pendingAlt = chosen to (if (chosen === primary) alt else primary)
+        return chosen
+    }
+
+    /** Phím vừa chọn khi chạm sát ranh giới + phím bên cạnh (để sửa lại cả từ khi chốt, vd "kình" → "mình"). */
+    private var pendingAlt: Pair<Key, Key>? = null
+    /** Các vị trí trong [rawKeys] đã chạm sát ranh giới: (vị trí, chữ của phím bên cạnh). */
+    private val ambiguous = ArrayList<Pair<Int, Char>>(4)
+
+    private fun chooseKeyInner(primary: Key, alt: Key): Key {
         if (searchActive || composing.isEmpty() || isPasswordField() || !settings.autoCorrect) return primary
         val word = composing.toString()
         if (!Lexicon.isPrefix(word)) return primary // từ đang gõ đã lạ sẵn → không đoán
@@ -308,7 +319,16 @@ class VietKeyIME : InputMethodService(),
 
     override fun onKey(key: Key) {
         when (key.type) {
-            KeyType.CHAR -> handleChar(key.output)
+            KeyType.CHAR -> {
+                val pa = pendingAlt
+                pendingAlt = null
+                val before = rawKeys.length
+                handleChar(key.output)
+                // phím chữ vừa gõ là chạm sát ranh giới → ghi nhớ phím bên cạnh
+                if (pa != null && pa.first === key && rawKeys.length == before + 1) {
+                    pa.second.label.firstOrNull()?.let { ambiguous += before to it }
+                }
+            }
             KeyType.SPACE -> handleSpace()
             KeyType.DELETE -> handleDelete()
             KeyType.ENTER -> handleEnter()
@@ -475,6 +495,7 @@ class VietKeyIME : InputMethodService(),
     }
 
     private fun handleDelete() {
+        ambiguous.clear()
         if (searchActive) {
             if (composing.isNotEmpty()) {
                 composing.setLength(composing.length - 1)
@@ -562,6 +583,7 @@ class VietKeyIME : InputMethodService(),
     private fun resetComposing() {
         composing.setLength(0)
         rawKeys.setLength(0)
+        ambiguous.clear()
     }
 
     /**
@@ -584,9 +606,12 @@ class VietKeyIME : InputMethodService(),
             val word = composing.toString()
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa
             val keep = settings.learnHabits && UserDict.isKnown(word)
-            val fixed = if (keep) null else SpellChecker.correct(
+            val spell = if (keep) null else SpellChecker.correct(
                 word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish
             )
+            // từ có thật nhưng hiếm, và chỉ cần đổi 1 phím chạm sát ranh giới là ra từ rất phổ biến → đổi
+            val touchFix = if (keep || spell != null || !settings.autoCorrect) null else touchCorrection(word)
+            val fixed = spell ?: touchFix
             if (fixed != null && fixed != word) {
                 conn.setComposingText(fixed, 1)
                 lastAutocorrect = word to fixed
@@ -596,6 +621,27 @@ class VietKeyIME : InputMethodService(),
         conn?.finishComposingText()
         resetComposing()
         if (canLearn()) { UserDict.learn(finalWord, prevWord); prevWord = finalWord }
+    }
+
+    /** "kình" (chạm sát m/k) → "mình": từ mới phổ biến hơn ≥ 30 lần thì mới đổi. */
+    private fun touchCorrection(word: String): String? {
+        // chỉ xét từ có thật (từ sai / viết tắt / teencode đã có bộ sửa lỗi thường lo)
+        if (ambiguous.isEmpty() || !Lexicon.loaded || !Lexicon.isReal(word)) return null
+        val raw = rawKeys.toString()
+        val base = Lexicon.count(word)
+        var best: String? = null
+        var bestCount = maxOf(200, base * 30)
+        for ((idx, alt) in ambiguous) {
+            if (idx >= raw.length) continue
+            val orig = raw[idx]
+            val sb = StringBuilder(raw)
+            sb.setCharAt(idx, if (orig.isUpperCase()) alt.uppercaseChar() else alt.lowercaseChar())
+            val cand = if (telex) sb.fold("") { w, c -> VietnameseTelexEngine.process(w, c) } else sb.toString()
+            if (cand == word) continue
+            val n = Lexicon.count(cand)
+            if (n >= bestCount) { best = cand; bestCount = n }
+        }
+        return best
     }
 
     private fun isPasswordField(): Boolean {
