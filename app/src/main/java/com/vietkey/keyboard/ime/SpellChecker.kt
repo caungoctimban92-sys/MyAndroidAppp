@@ -86,7 +86,9 @@ object SpellChecker {
                     (Lexicon.count(lower) < 60 && Lexicon.englishRank(rawLower) < 12000))) return raw
             if (Lexicon.isReal(lower)) return null
             if (raw == word && looksEnglish(lower)) return null
-            if (autoCorrect) Lexicon.correct(lower)?.let { return matchCase(word, it) }
+            // trượt 1 phím ở chuỗi phím gốc ("ohair" → "phải": o nằm sát p) — bắt được cả khi
+            // phím trượt làm Telex không bỏ dấu được nữa
+            if (autoCorrect) bestFix(lower, raw)?.let { return matchCase(word, it) }
             if (restoreEnglish && raw.isNotEmpty() && raw != word) return raw
             return null
         }
@@ -125,7 +127,7 @@ object SpellChecker {
         if (Lexicon.loaded) {
             if (Lexicon.isReal(lower)) return null
             if (looksEnglish(raw.lowercase()) || (raw == word && looksEnglish(lower))) return null
-            return Lexicon.correct(lower)?.let { matchCase(word, it) }
+            return bestFix(lower, raw)?.let { matchCase(word, it) }
         }
         if (word.length < 3) return null
         if (VietnameseTelexEngine.isValidSyllable(word)) return null
@@ -134,14 +136,25 @@ object SpellChecker {
 
     /** Từ tiếng Anh thông dụng (≥ 3 chữ, nằm trong ~12.000 từ phổ biến nhất). */
     /** Thử đổi 1 phím trong chuỗi phím đã gõ sang phím kề bên; chọn từ Việt phổ biến nhất (≥ 30 lần). */
-    private fun fixMissedVowel(raw: String): String? {
+    /** Sửa theo chữ đã ghép; nếu không được (hoặc kém xa) thì thử sửa 1 phím trượt ở chuỗi phím gốc. */
+    private fun bestFix(lower: String, raw: String): String? {
+        val lc = Lexicon.correct(lower)
+        val rf = fixMissedVowel(raw, vowelsOnly = false, minCount = 100)
+        return when {
+            lc == null -> rf
+            rf != null && Lexicon.count(rf) > 8 * maxOf(1, Lexicon.count(lc)) -> rf
+            else -> lc
+        }
+    }
+
+    private fun fixMissedVowel(raw: String, vowelsOnly: Boolean = true, minCount: Int = 30): String? {
         if (!Lexicon.loaded) return null
         val r = raw.lowercase()
         var best: String? = null
-        var bestN = 29
+        var bestN = minCount - 1
         for (i in r.indices) {
             for (c in Lexicon.neighbours(r[i])) {
-                if (c !in "aeiouy") continue // chỉ sửa phím nguyên âm bị trượt
+                if (vowelsOnly && c !in "aeiouy") continue // chỉ sửa phím nguyên âm bị trượt
                 val cand = (r.substring(0, i) + c + r.substring(i + 1))
                     .fold("") { w, ch -> VietnameseTelexEngine.process(w, ch) }
                 val n = Lexicon.count(cand)
