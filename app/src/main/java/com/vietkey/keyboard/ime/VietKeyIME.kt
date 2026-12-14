@@ -293,6 +293,18 @@ class VietKeyIME : InputMethodService(),
 
     override fun onKeyDown(key: Key) = feedback.onKeyDown(key)
 
+    /** Vùng chạm thông minh: "n" + chạm giữa h/b → "nh" có nghĩa, "nb" không → chọn h. */
+    override fun chooseKey(primary: Key, alt: Key): Key {
+        if (searchActive || composing.isEmpty() || isPasswordField() || !settings.autoCorrect) return primary
+        val word = composing.toString()
+        if (!Lexicon.isPrefix(word)) return primary // từ đang gõ đã lạ sẵn → không đoán
+        fun next(k: Key): String {
+            val c = k.label.firstOrNull() ?: return word
+            return if (telex) VietnameseTelexEngine.process(word, c) else word + c
+        }
+        return if (!Lexicon.isPrefix(next(primary)) && Lexicon.isPrefix(next(alt))) alt else primary
+    }
+
     override fun onKey(key: Key) {
         when (key.type) {
             KeyType.CHAR -> handleChar(key.output)

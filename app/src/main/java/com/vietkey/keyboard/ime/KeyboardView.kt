@@ -58,6 +58,11 @@ class KeyboardView @JvmOverloads constructor(
         fun onCursorMove(steps: Int)
         /** Nhấn giữ phím ☺: mở cài đặt. */
         fun onEmojiLongPress() {}
+        /**
+         * Chạm sát ranh giới 2 phím chữ: chọn phím nào hợp với từ đang gõ (như iPhone).
+         * Trả về [alt] nếu chỉ [alt] tạo ra từ có nghĩa; mặc định giữ [primary].
+         */
+        fun chooseKey(primary: Key, alt: Key): Key = primary
     }
 
     interface PreviewListener {
@@ -233,7 +238,7 @@ class KeyboardView @JvmOverloads constructor(
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val orientationScale = if (landscape) 0.72f else 1f
         keyGap = dp(settings.keyGapDp.toFloat())
-        keyGapY = dp(9.5f) * orientationScale // khe dọc nhìn thấy ≈ 11dp như iPhone
+        keyGapY = dp(9.5f) * (0.75f + settings.keyGapDp / 20f) * orientationScale // khe dọc nhìn thấy ≈ 11dp như iPhone
         this.landscape = landscape
         // ước lượng theo bề ngang màn hình (trừ lề tấm kính); onMeasure tính lại theo bề ngang thật
         rowHeight = fitRowHeight(resources.displayMetrics.widthPixels - dp(12f))
@@ -638,7 +643,40 @@ class KeyboardView @JvmOverloads constructor(
 
     // ================================================================= touch
 
-    private fun findKey(x: Float, y: Float): Key? {
+    /**
+     * Ngón tay chạm thường thấp hơn điểm mắt nhắm (nhất là ngón cái) → nâng điểm chạm lên một chút
+     * (Gboard/iPhone cũng bù như vậy). Sau đó, nếu điểm chạm sát mép phím chữ bên cạnh, hỏi IME xem
+     * phím nào ra từ có nghĩa.
+     */
+    private fun findKey(x: Float, rawY: Float): Key? {
+        val y = rawY - (rowHeight - keyGapY) * TOUCH_LIFT
+        val key = findKeyExact(x, y) ?: return null
+        if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return key
+        val alt = neighbourNear(key, x, y) ?: return key
+        return listener?.chooseKey(key, alt) ?: key
+    }
+
+    /** Phím chữ kề bên nếu điểm chạm nằm trong dải mép (≈ 30% ngang / 28% dọc) phía nó. */
+    private fun neighbourNear(key: Key, x: Float, y: Float): Key? {
+        val b = key.bounds
+        val w = b.width(); val h = b.height()
+        val fx = (x - b.left) / w; val fy = (y - b.top) / h
+        // độ "lấn" sang mỗi phía (0 = giữa phím, 1 = sát mép)
+        val sideX = if (fx < 0.5f) (0.5f - fx) * 2f else (fx - 0.5f) * 2f
+        val sideY = if (fy < 0.5f) (0.5f - fy) * 2f else (fy - 0.5f) * 2f
+        val probeX: Float; val probeY: Float
+        if (sideX >= sideY) {
+            if (sideX < 0.40f) return null
+            probeX = if (fx < 0.5f) b.left - w * 0.3f else b.right + w * 0.3f; probeY = b.centerY()
+        } else {
+            if (sideY < 0.44f) return null
+            probeX = x; probeY = if (fy < 0.5f) b.top - h * 0.3f else b.bottom + h * 0.3f
+        }
+        val n = findKeyExact(probeX, probeY) ?: return null
+        return n.takeIf { it !== key && it.type == KeyType.CHAR && it.isLetter }
+    }
+
+    private fun findKeyExact(x: Float, y: Float): Key? {
         val kb = keyboard ?: return null
         if (kb.rows.isEmpty()) return null
         var rowIndex = kb.rows.size - 1
@@ -858,6 +896,7 @@ class KeyboardView @JvmOverloads constructor(
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
         private const val KEY_ASPECT = 1.22f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
         private const val NUMBER_ROW_SCALE = 0.84f
+        private const val TOUCH_LIFT = 0.12f // ≈ 5dp
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private const val REPEAT_START_DELAY_MS = 400L

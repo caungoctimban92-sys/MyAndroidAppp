@@ -25,6 +25,8 @@ object Lexicon {
     private var counts: HashMap<String, Int> = HashMap()
     private var byNorm: HashMap<String, Array<String>> = HashMap()
     private var english: HashMap<String, Int> = HashMap()
+    /** Mọi tiền tố (bỏ dấu) của âm tiết Việt & từ Anh → biết chuỗi đang gõ có thể thành từ thật không. */
+    private var prefixes: HashSet<String> = HashSet()
 
     private class Entry(val norm: String, val word: String, val count: Int)
     private var sorted: Array<Entry> = emptyArray()
@@ -48,9 +50,17 @@ object Lexicon {
         BufferedReader(en).useLines { lines -> for (l in lines) { val w = l.trim(); if (w.isNotEmpty() && w !in e) e[w] = e.size } }
         val s = c.entries.map { Entry(Dictionary.removeDiacritics(it.key), it.key, it.value) }
             .sortedBy { it.norm }.toTypedArray()
-        counts = c; byNorm = bn; english = e; sorted = s
+        val px = HashSet<String>(65536)
+        fun addPrefixes(w: String) { for (i in 1..w.length) px.add(w.substring(0, i)) }
+        for (k in bn.keys) addPrefixes(k)
+        for (w in e.keys) addPrefixes(w.lowercase())
+        counts = c; byNorm = bn; english = e; sorted = s; prefixes = px
         loaded = true
     }
+
+    /** [word] (có dấu hoặc không) có thể là phần đầu của một từ thật? Chưa nạp xong → coi như có. */
+    fun isPrefix(word: String): Boolean =
+        !loaded || word.isEmpty() || prefixes.contains(Dictionary.removeDiacritics(word.lowercase()))
 
     fun isReal(word: String): Boolean = counts.containsKey(word.lowercase())
     fun count(word: String): Int = counts[word.lowercase()] ?: 0

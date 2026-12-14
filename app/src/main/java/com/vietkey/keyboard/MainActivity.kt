@@ -625,6 +625,9 @@ class MainActivity : AppCompatActivity() {
         ) { pushPage(buildShortcutsPage()) }
         navRow(card, R.drawable.ic_keyboard, "Chế độ bàn phím", null,
             if (st.layoutMode == LayoutMode.FLOATING) "Thả nổi" else "Thường") { pushPage(buildLayoutPage()) }
+        // Sát → phím to, dày; Thưa → khe rộng. Phím luôn giữ tỷ lệ iPhone (chiều cao theo bề rộng).
+        sliderRow(card, "Khoảng cách phím", 3, 8, 1, st.keyGapDp, "dp",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_GAP, it) }) { }
 
         card = section(body, "Phản hồi")
         switchRow(card, R.drawable.ic_text_format, "Xem trước ký tự", null, st.keyPopup) { prefs.putBool(KeyboardPrefs.KEY_POPUP, it) }
