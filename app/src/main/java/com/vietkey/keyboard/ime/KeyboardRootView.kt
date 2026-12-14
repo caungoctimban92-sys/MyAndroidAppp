@@ -801,7 +801,9 @@ class KeyboardRootView @JvmOverloads constructor(
         }
         if (rounded) {
             // bóng đổ mềm dưới tấm kính (tấm tràn mép thì chỉ có bóng phía trên)
-            if (edge) for (i in 4 downTo 1) {
+            // Kính lỏng trong suốt: không vẽ lớp bóng (nằm dưới tấm kính trong → lộ thành dải xám ở mép trên)
+            if (theme.isLiquid) Unit
+            else if (edge) for (i in 4 downTo 1) {
                 shadowPaint.color = Color.argb(if (theme.isDark) 16 else 9, 0, 0, 0)
                 val sp = dp(1.2f) * i
                 canvas.drawRoundRect(bgRect.left, bgRect.top - sp, bgRect.right, bgRect.top + radius * 2,
