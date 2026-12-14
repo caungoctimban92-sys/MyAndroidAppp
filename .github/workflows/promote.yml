@@ -1,0 +1,61 @@
+name: Phát hành chính thức
+
+# Bấm "Run workflow" trên GitHub (tab Actions → Phát hành chính thức) khi bản thử đã ổn.
+# Bản thử (test-build) hiện tại được đăng lại thành bản chính thức → app trên máy mọi người
+# tự báo "Có bản cập nhật mới" (kiểm tra 6 tiếng/lần) và cập nhật đè được.
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Có gì mới (để trống = tự lấy theo các lần sửa)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lấy bản thử hiện tại
+        run: |
+          NAME=$(gh release view test-build -R "$REPO" --json name -q .name)
+          VER=$(echo "$NAME" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          if [ -z "$VER" ]; then echo "::error::Không đọc được số phiên bản từ '$NAME'"; exit 1; fi
+          if gh release view "v$VER" -R "$REPO" > /dev/null 2>&1; then
+            echo "::error::Bản $VER đã được phát hành chính thức rồi. Hãy build bản thử mới trước."; exit 1
+          fi
+          mkdir -p dist
+          gh release download test-build -R "$REPO" -p Vie-KeyBoard-release.apk -D dist
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Soạn "Có gì mới"
+        env:
+          NOTES_IN: ${{ github.event.inputs.notes }}
+        run: |
+          if [ -n "$NOTES_IN" ]; then
+            printf '%s\n' "$NOTES_IN" > notes.txt
+          else
+            git fetch --tags --force > /dev/null 2>&1 || true
+            PREV=$(git tag --list 'v*' --sort=-v:refname | head -1)
+            if [ -n "$PREV" ]; then RANGE="$PREV..test-build"; else RANGE="-15 test-build"; fi
+            git log --no-merges --format='• %s' $RANGE | head -15 > notes.txt
+            [ -s notes.txt ] || echo "• Cải thiện & sửa lỗi." > notes.txt
+          fi
+          cat notes.txt
+
+      - name: Đăng bản chính thức
+        run: |
+          gh release create "v$VER" dist/Vie-KeyBoard-release.apk -R "$REPO" \
+            --title "Vie-KeyBoard $VER" --notes-file notes.txt --latest --target "$(git rev-parse test-build)"
+          echo "Đã phát hành Vie-KeyBoard $VER. App sẽ báo cập nhật trong vòng 6 tiếng."
