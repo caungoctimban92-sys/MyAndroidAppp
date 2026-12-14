@@ -844,7 +844,6 @@ class KeyboardRootView @JvmOverloads constructor(
             bgPaint.shader = null
         }
         if (rounded && theme.isLiquid) {
-            drawBottomStrip(canvas, edge, 120)
             drawLiquidGlassEdge(canvas, edge, radius)
             canvas.restore()
             return
@@ -991,7 +990,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val panelTextColor get() = if (theme.clearLike) theme.toolbarColor else theme.textColor
 
     private fun panelAlpha(): Int = when {
-        theme.isLiquid -> 26 // Kính lỏng: gần như trong veo (≈10%); phím có viền + bóng nên vẫn nổi trên nền trắng
+        theme.isLiquid -> 0 // Kính lỏng: trong suốt 100% (phím có viền + bóng nên vẫn nổi trên nền trắng)
         theme.id == ThemePresets.CLEAR.id -> 150
         else -> 252
     }
