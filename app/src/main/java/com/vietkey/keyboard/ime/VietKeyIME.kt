@@ -84,6 +84,7 @@ class VietKeyIME : InputMethodService(),
         telex = settings.telex
         feedback = KeyFeedback(this)
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
+        com.vietkey.keyboard.update.UpdateJob.schedule(this) // ai chỉ dùng bàn phím, ít mở app vẫn được báo cập nhật
         // Nạp sẵn từ điển + bộ gõ ở luồng nền → phím đầu tiên không bị khựng
         Thread({
             runCatching { userDictFile().takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { UserDict.load(it) } }

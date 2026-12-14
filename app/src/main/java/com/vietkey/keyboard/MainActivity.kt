@@ -70,6 +70,7 @@ import com.vietkey.keyboard.ui.LiquidBackgroundDrawable
 import com.vietkey.keyboard.ui.ImageBackgroundDrawable
 import com.vietkey.keyboard.ui.ThemePreviewView
 import com.vietkey.keyboard.update.UpdateChecker
+import com.vietkey.keyboard.update.UpdateJob
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -128,6 +129,18 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_REQUEST_MIC, false)) ensureMicPermission()
+        if (intent.getBooleanExtra(UpdateJob.EXTRA_SHOW_UPDATE, false)) checkUpdate(manual = true)
+    }
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Android 13+: xin quyền thông báo 1 lần để báo khi có bản cập nhật. */
+    private fun askNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (prefs.sp.getBoolean("asked_notif", false)) return
+        prefs.sp.edit().putBoolean("asked_notif", true).apply()
+        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -218,7 +231,10 @@ class MainActivity : AppCompatActivity() {
         })
 
         showTab(1)
-        autoCheckUpdate()
+        UpdateJob.schedule(this)
+        askNotificationPermission()
+        if (intent?.getBooleanExtra(UpdateJob.EXTRA_SHOW_UPDATE, false) == true) checkUpdate(manual = true)
+        else autoCheckUpdate()
         // bàn phím mở app để xin quyền micro
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) ensureMicPermission()
     }
@@ -1457,6 +1473,10 @@ class MainActivity : AppCompatActivity() {
                 if (currentTab == 1 && stack.size == 1) refreshCurrent()
                 when {
                     newer && manual -> showUpdateSheet(rel!!)
+                    newer && System.currentTimeMillis() - prefs.sp.getLong("last_update_prompt", 0L) > 6 * 3600_000L -> {
+                        prefs.sp.edit().putLong("last_update_prompt", System.currentTimeMillis()).apply()
+                        showUpdateSheet(rel!!)
+                    }
                     manual && rel == null -> Toast.makeText(this, "Không kiểm tra được, hãy thử lại khi có mạng", Toast.LENGTH_SHORT).show()
                     manual -> Toast.makeText(this, "Bạn đang dùng bản mới nhất", Toast.LENGTH_SHORT).show()
                 }

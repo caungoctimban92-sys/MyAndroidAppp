@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Gõ bằng giọng nói -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Báo "Có bản cập nhật mới" (6 tiếng/lần) & giữ lịch kiểm tra sau khi khởi động lại máy -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Android 11+: cần khai báo để thấy dịch vụ nhận giọng nói (Google) -->
     <queries>
@@ -59,6 +62,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <service
+            android:name=".update.UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".ime.VietKeyIME"
