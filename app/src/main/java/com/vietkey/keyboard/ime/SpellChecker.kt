@@ -85,6 +85,12 @@ object SpellChecker {
                 (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000) ||
                     (Lexicon.count(lower) < 60 && Lexicon.englishRank(rawLower) < 12000))) return raw
             if (Lexicon.isReal(lower)) return null
+            // âm tiết tiếng Việt đúng cấu tạo nhưng hiếm, không có trong từ điển ("lườn", "nhoẻn") → giữ nguyên,
+            // trừ khi chỉ lệch 1 chút so với một từ rất phổ biến ("nhữnh" → "những")
+            if (rareButValid(word, raw, lower)) {
+                val f = if (autoCorrect) bestFix(lower, raw) else null
+                return if (f != null && Lexicon.count(f) >= 1500) matchCase(word, f) else null
+            }
             if (raw == word && looksEnglish(lower)) return null
             // trượt 1 phím ở chuỗi phím gốc ("ohair" → "phải": o nằm sát p) — bắt được cả khi
             // phím trượt làm Telex không bỏ dấu được nữa
@@ -126,6 +132,10 @@ object SpellChecker {
         COMMON_MISTAKES[lower]?.let { return matchCase(word, it) }
         if (Lexicon.loaded) {
             if (Lexicon.isReal(lower)) return null
+            if (rareButValid(word, raw, lower)) {
+                val f = bestFix(lower, raw)
+                return if (f != null && Lexicon.count(f) >= 1500) matchCase(word, f) else null
+            }
             if (looksEnglish(raw.lowercase()) || (raw == word && looksEnglish(lower))) return null
             return bestFix(lower, raw)?.let { matchCase(word, it) }
         }
@@ -136,6 +146,19 @@ object SpellChecker {
 
     /** Từ tiếng Anh thông dụng (≥ 3 chữ, nằm trong ~12.000 từ phổ biến nhất). */
     /** Thử đổi 1 phím trong chuỗi phím đã gõ sang phím kề bên; chọn từ Việt phổ biến nhất (≥ 30 lần). */
+    private val TONE_SAC = "áắấéếíóốớúứý"
+    private val TONE_NANG = "ạặậẹệịọộợụựỵ"
+
+    /** Có dấu, đúng cấu tạo âm tiết Việt (vần tắc c/ch/p/t chỉ đi với sắc/nặng) nhưng không có trong từ điển. */
+    private fun rareButValid(word: String, raw: String, lower: String): Boolean {
+        if (raw == word || Dictionary.removeDiacritics(lower) == lower) return false
+        if (!VietnameseTelexEngine.isValidSyllable(lower)) return false
+        val base = Dictionary.removeDiacritics(lower)
+        val stop = base.endsWith("c") || base.endsWith("ch") || base.endsWith("p") || base.endsWith("t")
+        if (stop && lower.none { it in TONE_SAC || it in TONE_NANG }) return false
+        return true
+    }
+
     /** Sửa theo chữ đã ghép; nếu không được (hoặc kém xa) thì thử sửa 1 phím trượt ở chuỗi phím gốc. */
     private fun bestFix(lower: String, raw: String): String? {
         val lc = Lexicon.correct(lower)
