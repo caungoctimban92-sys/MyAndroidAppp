@@ -188,7 +188,7 @@ class KeyboardView @JvmOverloads constructor(
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) // chữ dày hơn như iPhone
     }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.RIGHT
@@ -852,7 +852,7 @@ class KeyboardView @JvmOverloads constructor(
     companion object {
         const val BASE_ROW_HEIGHT_DP = 56f
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
-        private const val KEY_ASPECT = 1.26f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
+        private const val KEY_ASPECT = 1.22f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
         private const val NUMBER_ROW_SCALE = 0.84f
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L

@@ -92,7 +92,7 @@ class KeyboardPrefs(context: Context) {
         // Bố cục phím cố định theo iPhone: dễ bấm, ít bấm nhầm (không cho tùy chỉnh)
         heightPercent = 100,
         cornerRadiusDp = 6,
-        keyGapDp = 6,
+        keyGapDp = 5,
         numberRow = sp.getBoolean(KEY_NUMBER_ROW, false),
         keyPopup = sp.getBoolean(KEY_POPUP, DEF_POPUP),
         spaceLabel = "",

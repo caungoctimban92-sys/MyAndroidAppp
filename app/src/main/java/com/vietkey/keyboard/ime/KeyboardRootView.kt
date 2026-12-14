@@ -119,14 +119,14 @@ class KeyboardRootView @JvmOverloads constructor(
         get() = !previewMode && settings?.suggestions == true
     private val suggestRowH get() = dp(42f).toInt()
     /** Khi tắt văn bản dự đoán: chừa khoảng trên để hàng phím đầu không chạm góc bo của tấm phím. */
-    private val noRowGap get() = dp(10f).toInt()
+    private val noRowGap get() = dp(4f).toInt()
     /** Mép trên tấm bàn phím (gồm cả hàng gợi ý bên trong). */
     private var panelTop = 0
     private val searchHeight get() = dp(46f).toInt()
     private val searchGap get() = dp(8f).toInt()
     /** Lề tấm kính kiểu iOS so với mép màn hình. */
     private val panelInset: Int get() = 0
-    private val panelRadius get() = if (theme.iosPanel) dp(30f) else dp(22f)
+    private val panelRadius get() = dp(22f)
 
     // vị trí thả nổi (dp)
     private var floatXDp = 0f
