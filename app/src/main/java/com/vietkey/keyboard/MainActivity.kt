@@ -1463,7 +1463,8 @@ class MainActivity : AppCompatActivity() {
         checkingUpdate = true
         if (manual && currentTab == 1 && stack.size == 1) refreshCurrent()
         Thread {
-            val rel = UpdateChecker.fetchLatest()
+            val result = UpdateChecker.check()
+            val rel = (result as? UpdateChecker.Check.Found)?.release
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 checkingUpdate = false
@@ -1477,7 +1478,7 @@ class MainActivity : AppCompatActivity() {
                         prefs.sp.edit().putLong("last_update_prompt", System.currentTimeMillis()).apply()
                         showUpdateSheet(rel!!)
                     }
-                    manual && rel == null -> Toast.makeText(this, "Không kiểm tra được, hãy thử lại khi có mạng", Toast.LENGTH_SHORT).show()
+                    manual && result is UpdateChecker.Check.Failed -> Toast.makeText(this, "Không kiểm tra được, hãy thử lại khi có mạng", Toast.LENGTH_SHORT).show()
                     manual -> Toast.makeText(this, "Bạn đang dùng bản mới nhất", Toast.LENGTH_SHORT).show()
                 }
             }

@@ -40,13 +40,33 @@ object UpdateChecker {
     fun currentVersionName(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 
-    /** Gọi ở luồng nền. Trả về null nếu không có mạng / không đọc được. */
-    fun fetchLatest(): Release? = runCatching {
-        val conn = (URL(LATEST_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 10_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
+    /** Kết quả kiểm tra: có bản phát hành / chưa có bản chính thức nào / lỗi mạng. */
+    sealed class Check {
+        data class Found(val release: Release) : Check()
+        object NoRelease : Check()
+        object Failed : Check()
+    }
+
+    /** Gọi ở luồng nền. */
+    fun check(): Check {
+        val conn = runCatching {
+            (URL(LATEST_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+        }.getOrNull() ?: return Check.Failed
+        val code = runCatching { conn.responseCode }.getOrNull() ?: return Check.Failed
+        // GitHub trả 404 khi chưa có bản chính thức nào (chỉ có bản thử) → coi như đang mới nhất
+        if (code == 404) return Check.NoRelease
+        if (code != 200) return Check.Failed
+        return parse(conn)?.let { Check.Found(it) } ?: Check.NoRelease
+    }
+
+    /** Gọi ở luồng nền. Trả về null nếu chưa có bản chính thức / không có mạng. */
+    fun fetchLatest(): Release? = (check() as? Check.Found)?.release
+
+    private fun parse(conn: HttpURLConnection): Release? = runCatching {
         conn.inputStream.bufferedReader().use { reader ->
             val json = JSONObject(reader.readText())
             val tag = json.optString("tag_name").removePrefix("v")        // vd "1.0.12"
