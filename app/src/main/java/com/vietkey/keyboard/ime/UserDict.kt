@@ -121,16 +121,20 @@ object UserDict {
 
     fun load(input: Reader) {
         synchronized(lock) {
-            words.clear(); rejected.clear(); bigrams.clear()
+            // gộp (không xoá): từ vừa học trước khi nạp xong file không bị mất
+            val hadData = words.isNotEmpty() || bigrams.isNotEmpty()
             BufferedReader(input).forEachLine { line ->
                 val f = line.split('\t')
                 when (f.getOrNull(0)) {
-                    "W" -> if (f.size == 3) f[2].toIntOrNull()?.let { words[f[1]] = it }
+                    "W" -> if (f.size == 3) f[2].toIntOrNull()?.let { words[f[1]] = maxOf(words[f[1]] ?: 0, it) }
                     "R" -> if (f.size == 2) rejected += f[1]
-                    "B" -> if (f.size == 4) f[3].toIntOrNull()?.let { bigrams.getOrPut(f[1]) { HashMap(4) }[f[2]] = it }
+                    "B" -> if (f.size == 4) f[3].toIntOrNull()?.let {
+                        val m = bigrams.getOrPut(f[1]) { HashMap(4) }
+                        m[f[2]] = maxOf(m[f[2]] ?: 0, it)
+                    }
                 }
             }
-            dirty = false
+            dirty = hadData
         }
     }
 }

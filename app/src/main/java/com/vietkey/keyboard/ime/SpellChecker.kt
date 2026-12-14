@@ -92,7 +92,21 @@ object SpellChecker {
     }
 
     /** Gợi ý sửa (để hiện trên thanh gợi ý khi đang gõ), không tính khôi phục tiếng Anh. */
+    /** Nhớ ~64 kết quả gần nhất: bấm cách sau khi gõ dùng lại ngay kết quả đã tính lúc hiện gợi ý. */
+    private val memo = object : LinkedHashMap<String, Any>(96, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Any>?) = size > 64
+    }
+    private val NONE = Any()
+
     fun suggestion(word: String, raw: String = word): String? {
+        val key = "$word\u0000$raw\u0000${Lexicon.loaded}"
+        synchronized(memo) { memo[key]?.let { return it as? String } }
+        val res = compute(word, raw)
+        synchronized(memo) { memo[key] = res ?: NONE }
+        return res
+    }
+
+    private fun compute(word: String, raw: String): String? {
         if (word.length < 2 || !word.all { it.isLetter() }) return null
         val lower = word.lowercase()
         if (lower in KEEP || lower in ENGLISH || raw.lowercase() in KEEP) return null

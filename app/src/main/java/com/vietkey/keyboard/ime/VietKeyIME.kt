@@ -101,6 +101,7 @@ class VietKeyIME : InputMethodService(),
         feedback.release()
         recognizer?.destroy()
         recognizer = null
+        suggestExec.shutdownNow()
         super.onDestroy()
     }
 
@@ -189,10 +190,12 @@ class VietKeyIME : InputMethodService(),
     private fun saveUserDict() {
         if (!UserDict.dirty) return
         Thread({
-            runCatching {
-                val tmp = java.io.File(filesDir, "user_dict.tmp")
-                tmp.writer(Charsets.UTF_8).use { UserDict.save(it) }
-                tmp.renameTo(userDictFile())
+            synchronized(SAVE_LOCK) { // hai lần lưu liền nhau không ghi đè lẫn nhau
+                runCatching {
+                    val tmp = java.io.File(filesDir, "user_dict.tmp")
+                    tmp.writer(Charsets.UTF_8).use { UserDict.save(it) }
+                    tmp.renameTo(userDictFile())
+                }
             }
         }, "vietkey-learn").apply { priority = Thread.MIN_PRIORITY }.start()
     }
@@ -604,7 +607,14 @@ class VietKeyIME : InputMethodService(),
         setShift(if (caps) ShiftState.SHIFT else ShiftState.OFF)
     }
 
+    /** Gợi ý & sửa lỗi tính trên luồng riêng → gõ phím không bao giờ bị khựng (từ dài cần dò ~vài chục nghìn biến thể). */
+    private val suggestExec = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "vietkey-suggest").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
+    }
+    @Volatile private var suggestSeq = 0
+
     private fun updateSuggestions() {
+        val seq = ++suggestSeq
         val r = root ?: return
         if (searchActive || !settings.suggestions) {
             r.setSuggestions(emptyList())
@@ -618,13 +628,22 @@ class VietKeyIME : InputMethodService(),
             return
         }
         val word = composing.toString()
-        val mine = settings.learnHabits && UserDict.isKnown(word)
-        val fix = if (settings.autoCorrect && !mine) SpellChecker.suggestion(word, rawKeys.toString())?.takeIf { it != word } else null
-        // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
-        // từ người dùng hay gõ được ưu tiên trước từ điển chung
-        val learned = if (settings.learnHabits) UserDict.suggest(word, 2) else emptyList()
-        val cands = (listOfNotNull(fix) + learned + Dictionary.suggest(word, 4)).distinct().filter { it != word }
-        r.setSuggestions(listOf(word, cands.getOrElse(0) { "" }, cands.getOrElse(1) { "" }), correction = fix != null)
+        val raw = rawKeys.toString()
+        val learn = settings.learnHabits
+        val autoCorrect = settings.autoCorrect
+        suggestExec.execute {
+            if (seq != suggestSeq) return@execute // đã có phím mới → bỏ qua lượt cũ
+            val mine = learn && UserDict.isKnown(word)
+            val fix = if (autoCorrect && !mine) SpellChecker.suggestion(word, raw)?.takeIf { it != word } else null
+            // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
+            // từ người dùng hay gõ được ưu tiên trước từ điển chung
+            val learned = if (learn) UserDict.suggest(word, 2) else emptyList()
+            val cands = (listOfNotNull(fix) + learned + Dictionary.suggest(word, 4)).distinct().filter { it != word }
+            val list = listOf(word, cands.getOrElse(0) { "" }, cands.getOrElse(1) { "" })
+            mainHandler.post {
+                if (seq == suggestSeq && root === r) r.setSuggestions(list, correction = fix != null)
+            }
+        }
     }
 
     // ================================================================ ToolbarListener
@@ -887,6 +906,7 @@ class VietKeyIME : InputMethodService(),
     }
 
     companion object {
+        private val SAVE_LOCK = Any()
         /** Chữ nhận từ hộp thoại nói (VoiceInputActivity), chờ chèn vào ô nhập. */
         @Volatile @JvmStatic var pendingVoiceText: String? = null
         @Volatile @JvmStatic var pendingVoiceError = false
