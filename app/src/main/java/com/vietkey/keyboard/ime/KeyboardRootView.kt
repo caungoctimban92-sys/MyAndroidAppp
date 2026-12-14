@@ -945,7 +945,7 @@ class KeyboardRootView @JvmOverloads constructor(
     }
 
     private fun drawLiquidGlassEdge(canvas: Canvas, edge: Boolean, radius: Float) {
-        val bev = dp(12f)
+        val bev = dp(8f)
         val ext = if (edge) radius * 2f else 0f // tràn đáy: kéo hình xuống dưới để không vẽ mép đáy
         val fade = bgRect.top + radius + bev
         fun ring(inset: Float, stroke: Float, top: Int, side: Int, white: Boolean) {
@@ -959,18 +959,31 @@ class KeyboardRootView @JvmOverloads constructor(
         }
         linePaint.style = Paint.Style.STROKE
         linePaint.color = Color.WHITE
-        // cạnh cong: tối dần ra phía mép
-        val steps = 4
-        val band = bev * 0.5f
-        for (i in 0 until steps) {
-            val k = 1f - i / steps.toFloat()
-            val a = (k * k * 26).toInt()
-            ring(dp(0.5f) + i * band / steps + band / steps / 2f, band / steps + 1f, a, (a * 0.3f).toInt(), false)
+        // kiểu "Liquid Glass Clear": viền trắng sắc + dải kính dày + đường viền trong (viền đôi)
+        ring(dp(0.75f), dp(1.5f), 185, 150, true)
+        ring(dp(4.5f), dp(5f), 20, 16, true)
+        ring(dp(7.2f), dp(1f), 70, 55, true)
+        // vệt sáng cong ở góc trên trái (và chút ánh ở góc trên phải)
+        linePaint.shader = null
+        linePaint.strokeCap = Paint.Cap.ROUND
+        val ins = dp(0.9f)
+        val rr = (radius - ins).coerceAtLeast(1f)
+        linePaint.strokeWidth = dp(3f)
+        linePaint.color = Color.argb(235, 255, 255, 255)
+        innerRect.set(bgRect.left + ins, bgRect.top + ins, bgRect.left + ins + rr * 2, bgRect.top + ins + rr * 2)
+        canvas.drawArc(innerRect, 188f, 74f, false, linePaint)
+        linePaint.strokeWidth = dp(2f)
+        linePaint.color = Color.argb(110, 255, 255, 255)
+        innerRect.set(bgRect.right - ins - rr * 2, bgRect.top + ins, bgRect.right - ins, bgRect.top + ins + rr * 2)
+        canvas.drawArc(innerRect, 300f, 30f, false, linePaint)
+        if (!edge) { // thả nổi: thêm vệt sáng góc dưới phải như thẻ kính
+            linePaint.strokeWidth = dp(3f)
+            linePaint.color = Color.argb(200, 255, 255, 255)
+            innerRect.set(bgRect.right - ins - rr * 2, bgRect.bottom - ins - rr * 2, bgRect.right - ins, bgRect.bottom - ins)
+            canvas.drawArc(innerRect, 8f, 74f, false, linePaint)
         }
-        // vệt sáng mảnh theo mép trên
-        ring(bev * 0.28f, dp(1f), 170, 30, true)
-        // viền ngoài, mảnh
-        ring(dp(0.5f), dp(0.8f), 70, 30, false)
+        linePaint.strokeCap = Paint.Cap.BUTT
+        linePaint.color = Color.WHITE
         linePaint.shader = null
         linePaint.style = Paint.Style.FILL
     }
