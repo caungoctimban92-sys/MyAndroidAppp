@@ -76,7 +76,9 @@ class DecoTextView @JvmOverloads constructor(
         val hasIcon = iconL != null && iconR != null
 
         // cỡ chữ: chiếm ~92% chiều cao, co lại tới khi vừa bề ngang (kể cả icon)
-        var size = availH * 0.92f
+        // bắt đầu ~80% chiều cao; sau đó co tới khi cả nét chữ thật (dấu ngã, đuôi g/y,
+        // viền + bóng) nằm gọn trong 82% khung và vừa bề ngang
+        var size = availH * 0.80f
         var iconH = 0f
         var iconsW = 0f
         var tw: Float
@@ -87,10 +89,11 @@ class DecoTextView @JvmOverloads constructor(
             fill.getTextBounds(text, 0, text.length, bounds)
             val th = bounds.height().toFloat()
             if (hasIcon) {
-                iconH = minOf(availH, th * 1.9f) // không vượt khung (tránh bị cắt mép cánh)
+                iconH = minOf(availH * 0.86f, th * 1.6f) // gọn trong khung, cân với chữ
                 iconsW = iconH * iconL!!.width / iconL!!.height + iconH * iconR!!.width / iconR!!.height + gap * 2
             }
-            if (tw + iconsW <= availW || size <= dp(8f)) break
+            val inkH = th + maxOf(dp(1.4f), size * 0.06f) * 2f + dp(2f)
+            if ((tw + iconsW <= availW && inkH <= availH * 0.82f) || size <= dp(8f)) break
             size *= 0.94f
         }
         val total = tw + iconsW
