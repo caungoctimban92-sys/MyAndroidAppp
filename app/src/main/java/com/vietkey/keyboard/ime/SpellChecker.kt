@@ -21,6 +21,8 @@ object SpellChecker {
         "nghành" to "ngành", "củng" to "cũng", "vẩn" to "vẫn", "lổi" to "lỗi",
         "chử" to "chữ", "giử" to "giữ", "nhửng" to "những", "sẻ" to "sẽ", "mổi" to "mỗi",
         "nổi lực" to "nỗ lực",
+        // k nằm sát m (chéo phía trên) → "mình" hay thành "kình"; muốn giữ "kình" thì bấm xoá 1 lần để hoàn tác
+        "kình" to "mình",
     ).filterKeys { !it.contains(' ') }
 
     /** Từ tiếng Anh hay gõ lẫn trong tin nhắn tiếng Việt. */
