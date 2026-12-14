@@ -48,7 +48,12 @@ data class KeyboardTheme(
     val iosPanel: Boolean = false,
     /** Màu viên gợi ý từ trên thanh công cụ. */
     val pillColor: Int = 0x1AFFFFFF,
-)
+) {
+    /** Kính lỏng (kể cả khi có hình nền: id "liquid_img"). */
+    val isLiquid: Boolean get() = id.startsWith("liquid")
+    /** Kiểu iOS (Trong suốt) hoặc Kính lỏng, chưa có hình nền: chữ phím đen, tấm nền trong. */
+    val clearLike: Boolean get() = id == "clear" || id == "liquid"
+}
 
 object ThemePresets {
 
@@ -111,7 +116,7 @@ object ThemePresets {
     /** Trong suốt: tấm nền trong mờ, phím kính sáng, chữ đen đậm (dễ đọc như bàn phím sáng iPhone). */
     val CLEAR = KeyboardTheme(
         id = "clear",
-        name = "Trong suốt",
+        name = "iOS",
         backgroundTop = Color.parseColor("#8E8A9A"),
         backgroundBottom = Color.parseColor("#7A7688"),
         keyColor = Color.parseColor("#B8FFFFFF"),
@@ -215,12 +220,16 @@ object ThemePresets {
     )
 
     /** Chỉ còn 2 giao diện như iPhone: Sáng & Tối (+ Tự động theo máy). */
-    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR)
+    /** Kính lỏng: phím như iOS, tấm nền là kính trong suốt 100% với viền mảnh cong 3D (vẽ trong KeyboardRootView). */
+    val LIQUID = CLEAR.copy(id = "liquid", name = "Kính lỏng")
+
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
         GLASS_DARK.id, NEON.id, OBSIDIAN.id -> GLASS_DARK
         CLEAR.id -> CLEAR
+        LIQUID.id -> LIQUID
         else -> DEFAULT
     }
 

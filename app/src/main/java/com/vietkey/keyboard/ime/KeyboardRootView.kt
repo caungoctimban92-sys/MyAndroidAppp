@@ -843,6 +843,11 @@ class KeyboardRootView @JvmOverloads constructor(
             bgPaint.alpha = 255
             bgPaint.shader = null
         }
+        if (rounded && theme.isLiquid) {
+            drawLiquidGlassEdge(canvas, edge, radius)
+            canvas.restore()
+            return
+        }
         if (rounded) {
             // --- Kính lỏng 2,5D (trong vùng cắt bo góc) ---
             linePaint.style = Paint.Style.FILL
@@ -928,10 +933,50 @@ class KeyboardRootView @JvmOverloads constructor(
      * Tấm nền khi không có hình nền: mờ đục như iPhone (≈93%) → nội dung app phía sau không lộ qua
      * khe phím, chữ luôn rõ. (Android không cho bàn phím làm nhòe màn hình phía sau.)
      */
-    /** Màu chữ đặt thẳng trên tấm nền (gợi ý, tìm kiếm): Trong suốt có chữ phím đen nhưng nền tấm vẫn tối-trong → chữ trắng. */
-    private val panelTextColor get() = if (theme.id == ThemePresets.CLEAR.id) theme.toolbarColor else theme.textColor
+    /**
+     * Giao diện Kính lỏng: tấm nền trong suốt 100%, chỉ vẽ cạnh kính cong 3D (viền ~12dp):
+     * mép tối dần ra ngoài (cạnh cong xuống), vệt sáng mảnh chạy theo mép trên & uốn ở 2 góc,
+     * đường viền ngoài tối mảnh. Mép trên đậm nhất, 2 cạnh bên nhạt dần.
+     */
+    private fun drawLiquidGlassEdge(canvas: Canvas, edge: Boolean, radius: Float) {
+        val bev = dp(12f)
+        val ext = if (edge) radius * 2f else 0f // tràn đáy: kéo hình xuống dưới để không vẽ mép đáy
+        val fade = bgRect.top + radius + bev
+        fun ring(inset: Float, stroke: Float, top: Int, side: Int, white: Boolean) {
+            linePaint.strokeWidth = stroke
+            val c = if (white) 255 else 0
+            linePaint.shader = LinearGradient(0f, bgRect.top, 0f, fade,
+                Color.argb(top, c, c, c), Color.argb(side, c, c, c), Shader.TileMode.CLAMP)
+            innerRect.set(bgRect.left + inset, bgRect.top + inset, bgRect.right - inset, bgRect.bottom - inset + ext)
+            val r = (radius - inset).coerceAtLeast(0f)
+            canvas.drawRoundRect(innerRect, r, r, linePaint)
+        }
+        linePaint.style = Paint.Style.STROKE
+        linePaint.color = Color.WHITE
+        // cạnh cong: tối dần ra phía mép
+        val steps = 6
+        for (i in 0 until steps) {
+            val k = 1f - i / steps.toFloat()
+            val a = (k * k * 60).toInt()
+            ring(dp(0.5f) + i * bev / steps + bev / steps / 2f, bev / steps + 1f, a, (a * 0.35f).toInt(), false)
+        }
+        // vệt sáng mảnh theo mép trên
+        ring(bev * 0.30f, dp(1.2f), 150, 22, true)
+        ring(bev * 0.30f + dp(1.4f), dp(2.2f), 40, 0, true)
+        // viền ngoài tối, mảnh
+        ring(dp(0.5f), dp(1f), 110, 55, false)
+        linePaint.shader = null
+        linePaint.style = Paint.Style.FILL
+    }
 
-    private fun panelAlpha(): Int = if (theme.id == ThemePresets.CLEAR.id) 150 else 252
+    /** Màu chữ đặt thẳng trên tấm nền (gợi ý, tìm kiếm): Trong suốt có chữ phím đen nhưng nền tấm vẫn tối-trong → chữ trắng. */
+    private val panelTextColor get() = if (theme.clearLike) theme.toolbarColor else theme.textColor
+
+    private fun panelAlpha(): Int = when {
+        theme.isLiquid -> 0 // Kính lỏng: trong suốt 100%
+        theme.id == ThemePresets.CLEAR.id -> 150
+        else -> 252
+    }
 
 
 

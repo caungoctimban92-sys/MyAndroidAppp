@@ -91,7 +91,8 @@ class KeyboardPrefs(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(): KeyboardSettings = KeyboardSettings(
-        themeId = sp.getString(KEY_THEME, DEF_THEME) ?: DEF_THEME,
+        // "Tự động" đã bỏ → máy đang để Tự động chuyển sang iOS
+        themeId = if (sp.getBoolean(KEY_AUTO_THEME, false)) "clear" else sp.getString(KEY_THEME, DEF_THEME) ?: DEF_THEME,
         bgImagePath = sp.getString(KEY_BG_PATH, null),
         bgImageStamp = sp.getLong(KEY_BG_STAMP, 0L),
         dimPercent = DEF_DIM,
@@ -123,7 +124,7 @@ class KeyboardPrefs(context: Context) {
             .getOrDefault(LayoutMode.NORMAL),
         floatOffsetXDp = sp.getInt(KEY_FLOAT_X, 0),
         floatBottomDp = sp.getInt(KEY_FLOAT_BOTTOM, 120).coerceAtLeast(0),
-        autoTheme = sp.getBoolean(KEY_AUTO_THEME, false),
+        autoTheme = false,
         searchBar = sp.getBoolean(KEY_SEARCH_BAR, true),
         iosBottomRow = true,
         showHints = false,

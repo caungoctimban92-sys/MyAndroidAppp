@@ -825,17 +825,17 @@ class MainActivity : AppCompatActivity() {
         val placeholder = View(this)
         body.addView(placeholder, lp(top = 4f, h = expandedH))
 
-        // Giao diện: Sáng · Tối · Tự động (như iPhone)
+        // Giao diện: Sáng · Tối · iOS · Kính lỏng
         val card = section(body, "Giao diện")
-        val appearance = if (st.autoTheme) 3 else when (ThemePresets.byId(st.themeId)) {
-            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; else -> 0
+        val appearance = when (ThemePresets.byId(st.themeId)) {
+            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3; else -> 0
         }
-        segmented(card, listOf("Sáng", "Tối", "Trong suốt", "Tự động"), appearance) { i ->
-            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, i == 3)
-            if (i < 3) prefs.setTheme(listOf(ThemePresets.DEFAULT, ThemePresets.GLASS_DARK, ThemePresets.CLEAR)[i].id)
+        segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
+            prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+            prefs.setTheme(listOf(ThemePresets.DEFAULT, ThemePresets.GLASS_DARK, ThemePresets.CLEAR, ThemePresets.LIQUID)[i].id)
             refreshCurrent()
         }
-        body.addView(label("Tự động: theo chế độ sáng / tối của máy", 11.5f, GlassStyle.TEXT_DIM).apply {
+        body.addView(label("Kính lỏng: tấm nền kính trong suốt, viền mảnh cong 3D", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(14f), dpi(6f), 0, 0)
         })
 
