@@ -85,6 +85,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private lateinit var suggestionScroll: HorizontalScrollView
     private lateinit var suggestionContainer: LinearLayout
     private lateinit var bottomBar: LinearLayout
+    private lateinit var decoText: DecoTextView
     private lateinit var btnGlobe: ImageButton
     private lateinit var btnMic: ImageButton
     private lateinit var searchBar: LinearLayout
@@ -174,6 +175,7 @@ class KeyboardRootView @JvmOverloads constructor(
         suggestionScroll = findViewById(R.id.suggestion_scroll)
         suggestionContainer = findViewById(R.id.suggestion_container)
         bottomBar = findViewById(R.id.bottom_bar)
+        decoText = findViewById(R.id.deco_text)
         btnGlobe = findViewById(R.id.btn_globe)
         btnMic = findViewById(R.id.btn_mic)
         searchBar = findViewById(R.id.search_bar)
@@ -224,7 +226,9 @@ class KeyboardRootView @JvmOverloads constructor(
             if (!previewMode) {
                 val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
                 // hàng địa cầu / micro hạ xuống gần thanh vuốt (như iPhone): chỉ chừa một nửa vùng điều hướng
-                v.setPadding(nav.left, 0, nav.right, nav.bottom / 2)
+                // "Khoảng đệm dưới" âm → hạ bàn phím (không thấp hơn 0)
+                val lower = settings?.let { if (it.layoutMode == LayoutMode.FLOATING) 0 else minOf(0, it.bottomPadDp) } ?: 0
+                v.setPadding(nav.left, 0, nav.right, (nav.bottom / 2 + dp(lower.toFloat()).toInt()).coerceAtLeast(0))
             }
             insets
         }
@@ -408,6 +412,16 @@ class KeyboardRootView @JvmOverloads constructor(
         val ios = settings.iosBottomRow
         bottomBar.visibility = if (ios) View.VISIBLE else View.GONE
         btnMic.visibility = if (settings.showMic) View.VISIBLE else View.INVISIBLE
+        // "Khoảng đệm dưới" dương → hàng địa cầu/micro cao thêm (nút vẫn sát phím, phần đệm nằm dưới)
+        val raise = if (settings.layoutMode == LayoutMode.FLOATING) 0 else maxOf(0, settings.bottomPadDp)
+        bottomBar.layoutParams = bottomBar.layoutParams.apply { height = dp(38f + raise).toInt() }
+        bottomBar.gravity = if (raise > 0) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+        decoText.setStyle(
+            if (settings.decoOn && settings.decoText.isNotBlank())
+                DecoTextView.Style(settings.decoText, settings.decoFont, settings.decoColor, settings.decoIcon)
+            else null
+        )
+        if (!previewMode) ViewCompat.requestApplyInsets(this)
         bgBaked = null
         styleToolbar()
         requestLayout()

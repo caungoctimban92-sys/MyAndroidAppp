@@ -412,6 +412,7 @@ class MainActivity : AppCompatActivity() {
         R.drawable.ic_music -> 0xFFFF2D55.toInt()
         R.drawable.ic_mic, R.drawable.ic_spellcheck -> 0xFFFF3B30.toInt()
         R.drawable.ic_palette -> 0xFFAF52DE.toInt()
+        R.drawable.ic_sparkle -> 0xFFFF9500.toInt()
         else -> 0xFF8E8E93.toInt()
     }
 
@@ -644,6 +645,11 @@ class MainActivity : AppCompatActivity() {
         // Sát → phím to, dày; Thưa → khe rộng. Phím luôn giữ tỷ lệ iPhone (chiều cao theo bề rộng).
         sliderRow(card, "Khoảng cách phím", 3, 8, 1, st.keyGapDp, "dp",
             onRelease = { prefs.putInt(KeyboardPrefs.KEY_GAP, it) }) { }
+        // Máy màn to / máy tính bảng: nâng cả bàn phím lên (đệm dưới dày hơn); số âm = hạ thấp
+        sliderRow(card, "Khoảng đệm dưới", -8, 40, 4, st.bottomPadDp, "dp",
+            onRelease = { prefs.putInt(KeyboardPrefs.KEY_BOTTOM_PAD, it) }) { }
+        navRow(card, R.drawable.ic_sparkle, "Chữ ở đệm dưới", "Tên, lời chúc kèm icon hai bên",
+            if (st.decoOn) "Bật" else "Tắt") { pushPage(buildDecoPage()) }
 
         card = section(body, "Phản hồi")
         switchRow(card, R.drawable.ic_text_format, "Xem trước ký tự", null, st.keyPopup) { prefs.putBool(KeyboardPrefs.KEY_POPUP, it) }
@@ -1094,6 +1100,98 @@ class MainActivity : AppCompatActivity() {
                 "• Nhấn giữ ☺ để mở cài đặt · Bấm quả địa cầu để đổi VI / EN\n" +
                 "• Vuốt ngang trên Space để di con trỏ",
             13f, GlassStyle.TEXT_DIM).apply { setLineSpacing(0f, 1.35f); setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(12f)) })
+        return p
+    }
+
+    // ================================================================= Chữ ở đệm dưới
+
+    private fun checkMark(on: Boolean) = ImageView(this).apply {
+        setImageResource(R.drawable.ic_done)
+        imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.CYAN)
+        visibility = if (on) View.VISIBLE else View.INVISIBLE
+        layoutParams = LinearLayout.LayoutParams(dpi(22f), dpi(22f))
+    }
+
+    private fun buildDecoPage(): Page {
+        val p = newPage("Chữ ở đệm dưới", null, true, true) { buildDecoPage() }
+        val st = s
+        var card = section(p.body, "Hiển thị")
+        switchRow(card, null, "Hiện chữ ở đệm dưới", "Nằm giữa quả địa cầu và micro, tự co cho vừa", st.decoOn) {
+            prefs.putBool(KeyboardPrefs.KEY_DECO_ON, it); updatePreview()
+        }
+
+        card = section(p.body, "Nội dung (tên hoặc lời chúc)")
+        card.addView(glassField("Vd: A Thưởng Pro", st.decoText, false) { prefs.putString(KeyboardPrefs.KEY_DECO_TEXT, it); updatePreview() }
+            .apply { filters = arrayOf(android.text.InputFilter.LengthFilter(40)) },
+            lp(top = 10f, bottom = 10f).apply { marginStart = dpi(14f); marginEnd = dpi(14f) })
+
+        card = section(p.body, "Font chữ")
+        for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.FONTS) {
+            divider(card)
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dpi(54f)
+                setPadding(dpi(18f), dpi(6f), dpi(14f), dpi(6f))
+                setOnClickListener { prefs.putString(KeyboardPrefs.KEY_DECO_FONT, id); refreshCurrent() }
+            }
+            r.addView(label(name, 21f).apply {
+                typeface = com.vietkey.keyboard.ime.DecoTextView.loadFont(this@MainActivity, id)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(checkMark(id == st.decoFont))
+            card.addView(r, lp())
+        }
+
+        card = section(p.body, "Màu chữ")
+        for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.COLORS) {
+            divider(card)
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dpi(50f)
+                setPadding(dpi(18f), dpi(6f), dpi(14f), dpi(6f))
+                setOnClickListener { prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, id); refreshCurrent() }
+            }
+            val tv = label(name, 16f, bold = true)
+            when (id) {
+                "rainbow", "mix" -> tv.post {
+                    val w = tv.paint.measureText(name)
+                    val cols = if (id == "rainbow") intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(),
+                        0xFF34C759.toInt(), 0xFF00C7FF.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt())
+                    else intArrayOf(0xFF3CDCFF.toInt(), 0xFFFF465A.toInt(), 0xFFBE64FF.toInt(), 0xFFFFDC3C.toInt())
+                    tv.paint.shader = android.graphics.LinearGradient(0f, 0f, w, 0f, cols, null, android.graphics.Shader.TileMode.CLAMP)
+                    tv.invalidate()
+                }
+                "pink" -> tv.setTextColor(0xFFFF6ED8.toInt())
+                "blue" -> tv.setTextColor(0xFF4FB4FF.toInt())
+                "green" -> tv.setTextColor(0xFF4BE07A.toInt())
+                "red" -> tv.setTextColor(0xFFFF5A5A.toInt())
+                "purple" -> tv.setTextColor(0xFFB77BFF.toInt())
+                "yellow" -> tv.setTextColor(0xFFFFD43B.toInt())
+            }
+            r.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(checkMark(id == st.decoColor))
+            card.addView(r, lp())
+        }
+
+        card = section(p.body, "Icon hai bên chữ")
+        for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.ICONS) {
+            divider(card)
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dpi(56f)
+                setPadding(dpi(18f), dpi(6f), dpi(14f), dpi(6f))
+                setOnClickListener { prefs.putString(KeyboardPrefs.KEY_DECO_ICON, id); refreshCurrent() }
+            }
+            val (l, rr) = com.vietkey.keyboard.ime.DecoTextView.icons(id)
+            val pics = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            listOfNotNull(l, rr).forEach { res ->
+                pics.addView(ImageView(this).apply { setImageResource(res); scaleType = ImageView.ScaleType.FIT_CENTER },
+                    LinearLayout.LayoutParams(dpi(30f), dpi(30f)))
+            }
+            r.addView(pics, LinearLayout.LayoutParams(dpi(68f), -2))
+            r.addView(label(name, 15.5f), LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(checkMark(id == st.decoIcon))
+            card.addView(r, lp())
+        }
         return p
     }
 

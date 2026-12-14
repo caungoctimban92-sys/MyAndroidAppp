@@ -23,6 +23,14 @@ data class KeyboardSettings(
     val keyGapDp: Int,
     val numberRow: Boolean,
     val upperLabels: Boolean = true,
+    /** Dòng chữ trang trí ở đệm dưới (giữa quả địa cầu và micro). */
+    val decoOn: Boolean = false,
+    val decoText: String = "Vie-KeyBoard",
+    val decoFont: String = "iciel_oldstyle",
+    val decoColor: String = "rainbow",
+    val decoIcon: String = "none",
+    /** Nâng (+) / hạ (−) bàn phím so với mặc định, dp. */
+    val bottomPadDp: Int = 0,
     val keyPopup: Boolean,
     val spaceLabel: String,
     val haptic: Boolean,
@@ -96,6 +104,12 @@ class KeyboardPrefs(context: Context) {
         keyGapDp = sp.getInt(KEY_GAP, 5).coerceIn(3, 8),
         numberRow = sp.getBoolean(KEY_NUMBER_ROW, false),
         upperLabels = sp.getBoolean(KEY_UPPER_LABELS, true),
+        decoOn = sp.getBoolean(KEY_DECO_ON, false),
+        decoText = sp.getString(KEY_DECO_TEXT, null) ?: "Vie-KeyBoard",
+        decoFont = sp.getString(KEY_DECO_FONT, null) ?: "iciel_oldstyle",
+        decoColor = sp.getString(KEY_DECO_COLOR, null) ?: "rainbow",
+        decoIcon = sp.getString(KEY_DECO_ICON, null) ?: "none",
+        bottomPadDp = sp.getInt(KEY_BOTTOM_PAD, 0).coerceIn(-8, 40),
         keyPopup = sp.getBoolean(KEY_POPUP, DEF_POPUP),
         spaceLabel = "",
         haptic = sp.getBoolean(KEY_HAPTIC, DEF_HAPTIC),
@@ -167,7 +181,7 @@ class KeyboardPrefs(context: Context) {
     /** Khôi phục mặc định phần giao diện, giữ nguyên kiểu gõ. */
     fun resetAppearance() = sp.edit {
         for (k in listOf(
-            KEY_THEME, KEY_UPPER_LABELS, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
+            KEY_THEME, KEY_UPPER_LABELS, KEY_BOTTOM_PAD, KEY_DECO_ON, KEY_DECO_TEXT, KEY_DECO_FONT, KEY_DECO_COLOR, KEY_DECO_ICON, KEY_BG_PATH, KEY_DIM, KEY_OPACITY, KEY_GLASS, KEY_HEIGHT, KEY_CORNER, KEY_GAP,
             KEY_NUMBER_ROW, KEY_POPUP, KEY_SPACE_LABEL, KEY_LAYOUT_MODE,
             KEY_FLOAT_X, KEY_FLOAT_BOTTOM, KEY_AUTO_THEME, KEY_SEARCH_BAR, KEY_IOS_ROW, KEY_SHOW_HINTS, KEY_BG_KIND,
         )) remove(k)
@@ -188,6 +202,12 @@ class KeyboardPrefs(context: Context) {
         const val KEY_GAP = "key_gap_dp"
         const val KEY_NUMBER_ROW = "number_row"
         const val KEY_UPPER_LABELS = "upper_labels"
+        const val KEY_BOTTOM_PAD = "bottom_pad"
+        const val KEY_DECO_ON = "deco_on"
+        const val KEY_DECO_TEXT = "deco_text"
+        const val KEY_DECO_FONT = "deco_font"
+        const val KEY_DECO_COLOR = "deco_color"
+        const val KEY_DECO_ICON = "deco_icon"
         const val KEY_POPUP = "key_popup"
         const val KEY_SPACE_LABEL = "space_label"
         const val KEY_HAPTIC = "haptic"
