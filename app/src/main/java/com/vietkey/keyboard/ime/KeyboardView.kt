@@ -233,7 +233,7 @@ class KeyboardView @JvmOverloads constructor(
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val orientationScale = if (landscape) 0.72f else 1f
         keyGap = dp(settings.keyGapDp.toFloat())
-        keyGapY = dp(11f) * orientationScale
+        keyGapY = dp(9.5f) * orientationScale // khe dọc nhìn thấy ≈ 11dp như iPhone
         this.landscape = landscape
         // ước lượng theo bề ngang màn hình (trừ lề tấm kính); onMeasure tính lại theo bề ngang thật
         rowHeight = fitRowHeight(resources.displayMetrics.widthPixels - dp(12f))
@@ -852,7 +852,7 @@ class KeyboardView @JvmOverloads constructor(
     companion object {
         const val BASE_ROW_HEIGHT_DP = 56f
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
-        private const val KEY_ASPECT = 1.32f
+        private const val KEY_ASPECT = 1.26f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
         private const val NUMBER_ROW_SCALE = 0.84f
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
