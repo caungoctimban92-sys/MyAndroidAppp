@@ -844,6 +844,7 @@ class KeyboardRootView @JvmOverloads constructor(
             bgPaint.shader = null
         }
         if (rounded && theme.isLiquid) {
+            drawBottomStrip(canvas, edge, 200)
             drawLiquidGlassEdge(canvas, edge, radius)
             canvas.restore()
             return
@@ -863,15 +864,7 @@ class KeyboardRootView @JvmOverloads constructor(
                 canvas.drawRect(bgRect.left, bgRect.bottom - dp(16f), bgRect.right, bgRect.bottom, linePaint)
             }
             // Trong suốt: dải dưới cùng (hàng địa cầu/micro) đục dần → không lộ thanh icon của app phía sau
-            if (edge && theme.id == ThemePresets.CLEAR.id) {
-                val kvBottom = content.top + keyboardRow.top + keyboardView.bottom.toFloat()
-                val from = kvBottom - dp(14f)
-                val to = kvBottom + dp(4f)
-                val solid = ColorUtils.setAlphaComponent(theme.backgroundBottom, 228) // chồng lên nền 150 → đục ≈ 96%
-                linePaint.shader = LinearGradient(0f, from, 0f, to,
-                    ColorUtils.setAlphaComponent(theme.backgroundBottom, 0), solid, Shader.TileMode.CLAMP)
-                canvas.drawRect(bgRect.left, from, bgRect.right, bgRect.bottom, linePaint)
-            }
+            if (theme.id == ThemePresets.CLEAR.id) drawBottomStrip(canvas, edge, 228) // chồng lên nền 150 → đục ≈ 96%
             linePaint.shader = null
             canvas.restore()
 
@@ -938,6 +931,19 @@ class KeyboardRootView @JvmOverloads constructor(
      * mép tối dần ra ngoài (cạnh cong xuống), vệt sáng mảnh chạy theo mép trên & uốn ở 2 góc,
      * đường viền ngoài tối mảnh. Mép trên đậm nhất, 2 cạnh bên nhạt dần.
      */
+    private fun drawBottomStrip(canvas: Canvas, edge: Boolean, alpha: Int) {
+        if (!edge) return
+        val kvBottom = content.top + keyboardRow.top + keyboardView.bottom.toFloat()
+        val from = kvBottom - dp(14f)
+        val to = kvBottom + dp(4f)
+        linePaint.style = Paint.Style.FILL
+        linePaint.shader = LinearGradient(0f, from, 0f, to,
+            ColorUtils.setAlphaComponent(theme.backgroundBottom, 0),
+            ColorUtils.setAlphaComponent(theme.backgroundBottom, alpha), Shader.TileMode.CLAMP)
+        canvas.drawRect(bgRect.left, from, bgRect.right, bgRect.bottom, linePaint)
+        linePaint.shader = null
+    }
+
     private fun drawLiquidGlassEdge(canvas: Canvas, edge: Boolean, radius: Float) {
         val bev = dp(12f)
         val ext = if (edge) radius * 2f else 0f // tràn đáy: kéo hình xuống dưới để không vẽ mép đáy
@@ -954,17 +960,17 @@ class KeyboardRootView @JvmOverloads constructor(
         linePaint.style = Paint.Style.STROKE
         linePaint.color = Color.WHITE
         // cạnh cong: tối dần ra phía mép
-        val steps = 6
+        val steps = 4
+        val band = bev * 0.5f
         for (i in 0 until steps) {
             val k = 1f - i / steps.toFloat()
-            val a = (k * k * 60).toInt()
-            ring(dp(0.5f) + i * bev / steps + bev / steps / 2f, bev / steps + 1f, a, (a * 0.35f).toInt(), false)
+            val a = (k * k * 26).toInt()
+            ring(dp(0.5f) + i * band / steps + band / steps / 2f, band / steps + 1f, a, (a * 0.3f).toInt(), false)
         }
         // vệt sáng mảnh theo mép trên
-        ring(bev * 0.30f, dp(1.2f), 150, 22, true)
-        ring(bev * 0.30f + dp(1.4f), dp(2.2f), 40, 0, true)
-        // viền ngoài tối, mảnh
-        ring(dp(0.5f), dp(1f), 110, 55, false)
+        ring(bev * 0.28f, dp(1f), 170, 30, true)
+        // viền ngoài, mảnh
+        ring(dp(0.5f), dp(0.8f), 70, 30, false)
         linePaint.shader = null
         linePaint.style = Paint.Style.FILL
     }
@@ -973,7 +979,7 @@ class KeyboardRootView @JvmOverloads constructor(
     private val panelTextColor get() = if (theme.clearLike) theme.toolbarColor else theme.textColor
 
     private fun panelAlpha(): Int = when {
-        theme.isLiquid -> 0 // Kính lỏng: trong suốt 100%
+        theme.isLiquid -> 92 // Kính lỏng: kính rất trong (≈36%) — đủ tách phím khỏi app nền trắng
         theme.id == ThemePresets.CLEAR.id -> 150
         else -> 252
     }

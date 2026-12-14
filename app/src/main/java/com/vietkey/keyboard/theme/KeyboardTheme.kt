@@ -221,7 +221,13 @@ object ThemePresets {
 
     /** Chỉ còn 2 giao diện như iPhone: Sáng & Tối (+ Tự động theo máy). */
     /** Kính lỏng: phím như iOS, tấm nền là kính trong suốt 100% với viền mảnh cong 3D (vẽ trong KeyboardRootView). */
-    val LIQUID = CLEAR.copy(id = "liquid", name = "Kính lỏng")
+    val LIQUID = CLEAR.copy(
+        id = "liquid", name = "Kính lỏng",
+        // phím có viền tối mảnh + bóng rõ hơn → vẫn nổi trên app nền trắng
+        borderColor = Color.parseColor("#2E000000"),
+        borderWidthDp = 0.6f,
+        keyShadowColor = Color.parseColor("#40000000"),
+    )
 
     val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID)
 
