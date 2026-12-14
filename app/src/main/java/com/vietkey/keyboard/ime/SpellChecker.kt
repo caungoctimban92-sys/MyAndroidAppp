@@ -33,7 +33,7 @@ object SpellChecker {
         "gmail", "wifi", "file", "link", "share", "like", "video", "game", "online", "offline", "team",
         "meeting", "deadline", "sorry", "thanks", "thank", "hello", "hi", "love", "baby", "nice", "good",
         "cool", "fan", "page", "post", "check", "update", "app", "web", "website", "shop", "sale",
-        "free", "vip", "pro", "max", "mini", "plus", "phone", "iphone", "samsung", "laptop", "camera",
+        "free", "vip", "pro", "mini", "plus", "phone", "iphone", "samsung", "laptop", "camera",
         "selfie", "story", "status", "comment", "inbox", "chat", "call", "live", "stream", "download",
         "upload", "password", "account", "login", "logout", "server", "code", "bug", "fix", "data",
         "photo", "music", "song", "movie", "coffee", "menu", "order", "ship", "shipper", "size",
@@ -47,7 +47,7 @@ object SpellChecker {
     /** Viết tắt khi nhắn tin, tiếng lóng: không bao giờ tự sửa. */
     private val KEEP = setOf(
         // thán từ 1 âm: không bao giờ đổi thành từ Anh
-        "ồ", "ớ", "ờ", "ừ", "ơ", "ô", "ạ", "à", "á", "ằ", "ủa", "ừa", "ơi",
+        "ồ", "ớ", "ờ", "ừ", "ơ", "ô", "ạ", "à", "á", "ằ", "ủa", "ừa", "ơi", "mã",
         "ko", "k", "kh", "hk", "hok", "dc", "đc", "j", "z", "ns", "mk", "nc", "bn", "vs", "nt", "ck",
         "vk", "ny", "cx", "ae", "mn", "ms", "ib", "rep", "oke", "okie", "okela", "hihi", "haha",
         "hehe", "hix", "huhu", "kk", "kkk", "uk", "uh", "um", "ukm", "ừm", "ờm", "nha", "nhe", "nka",
