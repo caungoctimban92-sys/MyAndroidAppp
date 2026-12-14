@@ -412,8 +412,7 @@ class VietKeyIME : InputMethodService(),
 
     /**
      * Một số app (Messenger…) tự "chốt" chữ đang gõ giữa chừng → gõ tiếp dấu ra "Cùngx" thay vì "Cũng".
-     * Nếu ngay trước con trỏ là một chữ (chưa có dấu cách) và phím vừa bấm là phím dấu/biến đổi
-     * của Telex cho chữ đó → kéo chữ đó về lại để sửa tiếp, như iPhone.
+     * Nếu ngay trước con trỏ là một chữ (chưa có dấu cách) → kéo chữ đó về lại để gõ/sửa tiếp, như iPhone.
      */
     private fun reattachWordBeforeCursor(conn: android.view.inputmethod.InputConnection, ch: Char) {
         if (selStart != selEnd && selStart >= 0) return
@@ -421,8 +420,8 @@ class VietKeyIME : InputMethodService(),
         val word = before.takeLastWhile { it.isLetter() }
         if (word.isEmpty() || word.length > 7) return
         if (word.none { Dictionary.removeDiacritics(it.lowercaseChar().toString()) in "aeiouy" }) return
-        val joined = VietnameseTelexEngine.process(word, ch)
-        if (joined == word + ch) return // phím thường, không phải dấu → gõ tiếp bình thường
+        // Luôn kéo cả chữ về, kể cả khi phím vừa bấm là phụ âm thường: nếu không, app chốt
+        // "thữ" giữa chừng → "c" mở từ mới → "j" không còn đặt dấu được → "thữcj".
         conn.deleteSurroundingText(word.length, 0)
         composing.append(word)
         rawKeys.append(word)
