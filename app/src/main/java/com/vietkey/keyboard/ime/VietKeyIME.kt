@@ -523,8 +523,13 @@ class VietKeyIME : InputMethodService(),
         selEnd = pos
     }
 
+    /** Lần Xóa vừa rồi chạm ranh giới từ (xóa hết chữ đang gõ / xóa dấu cách). */
+    private var deleteHitBoundary = false
+    override fun consumeRepeatPause(): Boolean = deleteHitBoundary.also { deleteHitBoundary = false }
+
     private fun handleDelete() {
         ambiguous.clear()
+        deleteHitBoundary = false
         if (searchActive) {
             if (composing.isNotEmpty()) {
                 composing.setLength(composing.length - 1)
@@ -560,6 +565,7 @@ class VietKeyIME : InputMethodService(),
                 showComposing(conn, "")
                 conn.finishComposingText()
                 shown = ""
+                deleteHitBoundary = true
             } else {
                 showComposing(conn, composing)
             }
@@ -577,9 +583,13 @@ class VietKeyIME : InputMethodService(),
             selStart <= 0 ->
                 // Không rõ vị trí (terminal, WebView...) hoặc ở đầu ô: gửi phím vật lý
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-            else ->
+            else -> {
+                // ký tự sắp xóa là dấu cách/xuống dòng → vừa sang chữ trước: dừng 1 nhịp
+                val prev = conn.getTextBeforeCursor(2, 0)
+                if (prev != null && prev.length == 2 && prev[1].isLetterOrDigit() && !prev[0].isLetterOrDigit()) deleteHitBoundary = true
                 // Xóa theo code point để không làm vỡ emoji (cặp surrogate)
                 conn.deleteSurroundingTextInCodePoints(1, 0)
+            }
         }
         updateSuggestions()
     }

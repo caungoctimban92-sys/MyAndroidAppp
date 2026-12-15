@@ -58,6 +58,8 @@ class KeyboardView @JvmOverloads constructor(
         fun onCursorMove(steps: Int)
         /** Nhấn giữ phím ☺: mở cài đặt. */
         fun onEmojiLongPress() {}
+        /** Giữ Xóa vừa xóa hết 1 chữ (chạm ranh giới từ) → dừng 1 nhịp để kịp nhả tay. */
+        fun consumeRepeatPause(): Boolean = false
         /**
          * Chạm sát ranh giới 2 phím chữ: chọn phím nào hợp với từ đang gõ (như iPhone).
          * Trả về [alt] nếu chỉ [alt] tạo ra từ có nghĩa; mặc định giữ [primary].
@@ -216,11 +218,15 @@ class KeyboardView @JvmOverloads constructor(
     private val releaseTimes = HashMap<Key, Long>()
 
     private val longPressRunnable = Runnable { onLongPress() }
+    private var repeatCount = 0
     private val repeatRunnable = object : Runnable {
         override fun run() {
             val key = activeKey ?: return
             listener?.onKey(key)
-            uiHandler.postDelayed(this, REPEAT_INTERVAL_MS)
+            repeatCount++
+            // như iPhone: ~11 ký tự/giây; dừng 1 nhịp ở ranh giới từ để không lấn sang chữ trước
+            val pause = listener?.consumeRepeatPause() == true
+            uiHandler.postDelayed(this, if (pause) REPEAT_WORD_PAUSE_MS else REPEAT_INTERVAL_MS)
         }
     }
     private val hidePreviewRunnable = Runnable { previewListener?.hidePreview() }
@@ -844,6 +850,8 @@ class KeyboardView @JvmOverloads constructor(
         if (key.isRepeatable) {
             if (fresh) {
                 listener?.onKey(key)
+                repeatCount = 0
+                listener?.consumeRepeatPause() // nhấn 1 lần không tính
                 uiHandler.postDelayed(repeatRunnable, REPEAT_START_DELAY_MS)
             }
         } else if (key.hint != null || key.type == KeyType.SPACE || key.type == KeyType.EMOJI || accentVariantsFor(key).isNotEmpty()) {
@@ -947,8 +955,9 @@ class KeyboardView @JvmOverloads constructor(
         private const val TOUCH_LEARN_RATE = 0.02f // ~50 lần gõ gần nhất
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
-        private const val REPEAT_START_DELAY_MS = 400L
-        private const val REPEAT_INTERVAL_MS = 50L
+        private const val REPEAT_START_DELAY_MS = 500L
+        private const val REPEAT_INTERVAL_MS = 90L
+        private const val REPEAT_WORD_PAUSE_MS = 450L
         private const val PREVIEW_LINGER_MS = 70L
         private const val SWIPE_START_DP = 14f
         private const val SWIPE_STEP_DP = 11f
