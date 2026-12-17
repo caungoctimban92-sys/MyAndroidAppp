@@ -1,3 +1,5 @@
 vi_syllables.txt, en_words.txt: derived from FrequencyWords by Hermit Dave
 (https://github.com/hermitdave/FrequencyWords), OpenSubtitles 2018 data, licensed CC BY-SA 4.0.
 Filtered to valid Vietnamese syllables / top English words for Vie-KeyBoard.
+vi_pairs.txt: two-syllable words from vietnamese-wordlist by Duyet Le / Ho Ngoc Duc
+(https://github.com/duyet/vietnamese-wordlist), GPL-2.0, plus common chat word pairs added for Vie-KeyBoard.

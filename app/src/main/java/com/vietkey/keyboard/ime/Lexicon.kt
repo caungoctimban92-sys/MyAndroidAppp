@@ -100,7 +100,7 @@ object Lexicon {
     // ------------------------------------------------------------------ sửa lỗi
 
     /** Bản sửa tốt nhất cho âm tiết [word] (chữ thường, không có thật), hoặc null. */
-    fun correct(word: String): String? {
+    fun correct(word: String, bonus: ((String) -> Double)? = null): String? {
         val lower = word.lowercase()
         val norm = Dictionary.removeDiacritics(lower)
         if (norm.length < 2 || norm.any { it !in 'a'..'z' }) return null
@@ -114,7 +114,7 @@ object Lexicon {
                 if (w == lower) continue
                 val n = counts[w] ?: continue
                 if (n < minCount) continue
-                val sc = -100 * cost + markScore(typed, marks(w)) + 9 * log10(n.toDouble())
+                val sc = -100 * cost + markScore(typed, marks(w)) + 9 * log10(n.toDouble()) + (bonus?.invoke(w) ?: 0.0)
                 if (sc > bestScore) { bestScore = sc; best = w }
             }
         }

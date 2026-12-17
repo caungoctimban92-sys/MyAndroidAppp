@@ -61,6 +61,10 @@ class VietKeyIME : InputMethodService(),
 
     /** Lần tự sửa gần nhất (từ gốc, từ đã sửa) – bấm Xóa ngay sau đó để hoàn tác. */
     private var lastAutocorrect: Pair<String, String>? = null
+    /** Chữ vừa chốt (cho sửa lỗi theo ngữ cảnh) — độc lập với "học thói quen". */
+    private var ctxPrev: String? = null
+    /** Chữ trước vừa bị tự sửa (gốc → đã sửa): chữ sau có thể cho thấy chữ gốc mới đúng ("kình" + "địch"). */
+    private var prevAuto: Pair<String, String>? = null
 
     /** Vị trí con trỏ theo dõi từ onUpdateSelection (dùng cho vuốt Space). */
     private var selStart = 0
@@ -92,6 +96,7 @@ class VietKeyIME : InputMethodService(),
                 Lexicon.load(assets.open("vi_syllables.txt").reader(Charsets.UTF_8),
                     assets.open("en_words.txt").reader(Charsets.UTF_8))
             }
+            if (!WordPairs.loaded) runCatching { WordPairs.load(assets.open("vi_pairs.txt").reader(Charsets.UTF_8)) }
             Dictionary.suggest("a")
             VietnameseTelexEngine.process("", 'a')
         }, "vietkey-warmup").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
@@ -171,6 +176,7 @@ class VietKeyIME : InputMethodService(),
         selEnd = info.initialSelEnd.coerceAtLeast(0)
         lastSpaceTime = 0L
         prevWord = null
+        ctxPrev = null; prevAuto = null
         mainHandler.post { deliverPendingVoice() }
 
         mode = when (info.inputType and InputType.TYPE_MASK_CLASS) {
@@ -391,7 +397,7 @@ class VietKeyIME : InputMethodService(),
         } else {
             commitComposing(correct = true)
             lastAutocorrect = null
-            if (text.any { it in ".?!;:\n" }) prevWord = null
+            if (text.any { it in ".?!;:\n" }) { prevWord = null; ctxPrev = null; prevAuto = null }
             // Dấu câu thông minh: "chữ ." → "chữ." (bỏ dấu cách thừa trước dấu câu)
             if (settings.smartPunct && text.length == 1 && text[0] in SMART_PUNCT && !isPasswordField()) {
                 val b = conn.getTextBeforeCursor(2, 0)
@@ -602,6 +608,7 @@ class VietKeyIME : InputMethodService(),
         }
         commitComposing(correct = true)
         prevWord = null
+        ctxPrev = null; prevAuto = null
         // sendKeyChar('\n') tự thực hiện hành động của ô nhập (Tìm, Gửi...) nếu có,
         // nếu không thì gửi phím Enter (xuống dòng).
         sendKeyChar('\n')
@@ -667,10 +674,11 @@ class VietKeyIME : InputMethodService(),
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa
             val keep = settings.learnHabits && UserDict.isKnown(word)
             val spell = if (keep) null else SpellChecker.correct(
-                word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish
+                word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev
             )
             // từ có thật nhưng hiếm, và chỉ cần đổi 1 phím chạm sát ranh giới là ra từ rất phổ biến → đổi
-            val touchFix = if (keep || spell != null || !settings.autoCorrect) null else touchCorrection(word)
+            val touchFix = if (keep || spell != null || !settings.autoCorrect || WordPairs.has(ctxPrev, word)) null
+                else touchCorrection(word)
             val fixed = spell ?: touchFix
             if (fixed != null && fixed != word) {
                 showComposing(conn, fixed)
@@ -680,7 +688,28 @@ class VietKeyIME : InputMethodService(),
         }
         conn?.finishComposingText()
         resetComposing()
+        val autoNow = lastAutocorrect?.takeIf { it.second == finalWord }
+        if (correct && conn != null && settings.autoCorrect) revertPrevIfPaired(conn, finalWord)
+        prevAuto = autoNow
+        ctxPrev = finalWord
         if (canLearn()) { UserDict.learn(finalWord, prevWord); prevWord = finalWord }
+    }
+
+    /**
+     * Chữ trước bị tự sửa, nhưng chữ vừa gõ cho thấy chữ gốc mới đúng: "kình" → (tự sửa) "mình",
+     * gõ tiếp "địch" → "kình địch" là cặp quen thuộc còn "mình địch" thì không → trả lại "kình".
+     */
+    private fun revertPrevIfPaired(conn: android.view.inputmethod.InputConnection, word: String) {
+        val (orig, fixed) = prevAuto ?: return
+        if (ctxPrev != fixed) return
+        if (!WordPairs.has(orig, word) || WordPairs.has(fixed, word)) return
+        val expect = "$fixed $word"
+        if (conn.getTextBeforeCursor(expect.length, 0)?.toString() != expect) return
+        conn.beginBatchEdit()
+        conn.deleteSurroundingText(expect.length, 0)
+        conn.commitText("$orig $word", 1)
+        conn.endBatchEdit()
+        if (canLearn() && prevWord == fixed) prevWord = orig
     }
 
     /** "kình" (chạm sát m/k) → "mình": từ mới phổ biến hơn ≥ 30 lần thì mới đổi. */
