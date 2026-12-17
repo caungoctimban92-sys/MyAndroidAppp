@@ -243,7 +243,7 @@ object ThemePresets {
      */
     val ANGEL = KeyboardTheme(
         id = "angel",
-        name = "Thiên thần",
+        name = "Thiên Thần",
         backgroundTop = Color.parseColor("#C9D6E6"),
         backgroundBottom = Color.parseColor("#EBDDC2"),
         keyColor = Color.parseColor("#80FFFFFF"),
@@ -271,7 +271,7 @@ object ThemePresets {
     /** Tết: phím lông (vẽ bằng ảnh trong KeyboardView), chữ đỏ sẫm / kem, nền lông đỏ. */
     val TET = KeyboardTheme(
         id = "tet",
-        name = "Tết",
+        name = "Tết Nguyên Đán",
         backgroundTop = Color.parseColor("#9E1418"),
         backgroundBottom = Color.parseColor("#7E0E12"),
         keyColor = Color.parseColor("#FFF3E2"),
@@ -299,7 +299,7 @@ object ThemePresets {
     /** Ác quỷ: phím vẽ bằng ảnh tách từ ảnh mẫu (KeyboardView), chữ trắng hồng phát sáng đỏ. */
     val DEVIL = KeyboardTheme(
         id = "devil",
-        name = "Ác quỷ",
+        name = "Ác Quỷ",
         backgroundTop = Color.parseColor("#0E0404"),
         backgroundBottom = Color.parseColor("#1C0706"),
         keyColor = Color.parseColor("#331A0A0A"),

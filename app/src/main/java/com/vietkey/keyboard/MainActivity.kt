@@ -851,7 +851,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpi(14f), 0, 0, 0)
         }, lp(top = 18f, bottom = 8f))
         val packs = LinearLayout(this)
-        val tAngel = bgTile("Thiên thần", angel, drumTile(R.drawable.angel_bg), null) {
+        val tAngel = bgTile("Thiên Thần", angel, drumTile(R.drawable.angel_thumb), null) {
             if (!angel) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.ANGEL.id)
@@ -864,7 +864,7 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
-        val tTet = bgTile("Tết", tet, drumTile(R.drawable.tet_thumb), null) {
+        val tTet = bgTile("Tết Nguyên Đán", tet, drumTile(R.drawable.tet_thumb), null) {
             if (!tet) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.TET.id)
@@ -877,7 +877,7 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
-        val tDevil = bgTile("Ác quỷ", devil, drumTile(R.drawable.devil_thumb), null) {
+        val tDevil = bgTile("Ác Quỷ", devil, drumTile(R.drawable.devil_thumb), null) {
             if (!devil) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.DEVIL.id)
@@ -1059,9 +1059,12 @@ class MainActivity : AppCompatActivity() {
         }, FrameLayout.LayoutParams(dpi(24f), dpi(24f), Gravity.TOP or Gravity.START).apply { setMargins(dpi(5f), dpi(5f), 0, 0) })
         c.addView(holder, lp())
         c.addView(label(name, 13f, if (selected) GlassStyle.TEXT else GlassStyle.TEXT_DIM, selected).apply {
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dpi(3f), dpi(8f), 0, 0)
-        })
+            // tên căn giữa ô; tên dài (Tết Nguyên Đán) xuống 2 dòng thay vì bị cắt
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_HORIZONTAL
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            setPadding(dpi(2f), dpi(8f), dpi(2f), 0)
+        }, LinearLayout.LayoutParams(-1, -2))
         return c
     }
 
