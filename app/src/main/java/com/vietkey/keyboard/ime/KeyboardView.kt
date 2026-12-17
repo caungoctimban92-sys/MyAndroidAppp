@@ -595,19 +595,26 @@ class KeyboardView @JvmOverloads constructor(
             drawSparkle(canvas, r.right - r.width() * 0.2f, r.bottom - r.height() * 0.2f, r.width() * 0.06f)
             return
         }
-        // hào quang vàng nhạt phát sáng: phím chữ ở góc trên bên phải, phím chức năng ở giữa phía trên
+        // hào quang như ảnh mẫu: vòng vàng chanh nhạt phát sáng, đặt CHÉO ở góc trên bên phải (phím chữ),
+        // phím chức năng: nằm ngang giữa phía trên
         val corner = key.type == KeyType.CHAR
-        val hw = min(r.width() * (if (corner) 0.36f else 0.3f), dp(15f))
-        val hh = hw * 0.3f
-        val hcx = if (corner) r.right - r.width() * 0.27f else r.centerX()
-        val hcy = r.top + r.height() * 0.13f + hh / 2f
+        val hw = min(r.width() * (if (corner) 0.42f else 0.3f), dp(17f))
+        val hh = hw * 0.34f
+        val hcx = if (corner) r.right - r.width() * 0.29f else r.centerX()
+        val hcy = r.top + r.height() * (if (corner) 0.19f else 0.13f) + (if (corner) 0f else hh / 2f)
         angelRect.set(hcx - hw / 2f, hcy - hh / 2f, hcx + hw / 2f, hcy + hh / 2f)
+        canvas.save()
+        if (corner) canvas.rotate(16f, hcx, hcy)
         strokePaint.color = ANGEL_HALO
-        strokePaint.strokeWidth = dp(1.1f)
-        strokePaint.setShadowLayer(dp(2.5f), 0f, 0f, ANGEL_HALO_GLOW)
+        strokePaint.strokeWidth = dp(1.05f)
+        strokePaint.setShadowLayer(dp(2.2f), 0f, 0f, ANGEL_HALO_GLOW)
         canvas.drawOval(angelRect, strokePaint)
         strokePaint.clearShadowLayer()
-        if (corner) drawSparkle(canvas, hcx - hw * 0.85f, hcy + hh * 1.6f, r.width() * 0.05f)
+        strokePaint.color = ANGEL_HALO_CORE
+        strokePaint.strokeWidth = dp(0.4f)
+        canvas.drawOval(angelRect, strokePaint)
+        canvas.restore()
+        if (corner) drawSparkle(canvas, hcx - hw * 0.8f, hcy + hh * 0.1f, r.width() * 0.045f)
         // cánh nhỏ 2 góc dưới
         val h = r.height() * 0.22f
         val w = h * wl.width / wl.height
@@ -1213,8 +1220,9 @@ class KeyboardView @JvmOverloads constructor(
         private val ANGEL_GOLD_POS = floatArrayOf(0f, 0.55f, 1f)
         private val ANGEL_ICON = Color.rgb(176, 128, 50)
         // hào quang như ảnh mẫu: vàng kem nhạt, phát sáng
-        private val ANGEL_HALO = Color.rgb(238, 208, 128)
-        private val ANGEL_HALO_GLOW = Color.argb(230, 255, 244, 200)
+        private val ANGEL_HALO = Color.rgb(246, 230, 140) // vàng chanh nhạt như ảnh mẫu
+        private val ANGEL_HALO_CORE = Color.rgb(255, 252, 214)
+        private val ANGEL_HALO_GLOW = Color.argb(220, 255, 236, 150)
         private val TET_CREAM = Color.rgb(255, 241, 214)
         private val TET_DARK = Color.rgb(142, 26, 26)
         private val TET_GOLD = Color.rgb(244, 200, 80)
