@@ -542,40 +542,41 @@ class KeyboardView @JvmOverloads constructor(
     /** Phím kính trắng sữa, viền vàng ánh kim, hào quang nhỏ phía trên & đôi cánh nhỏ ở 2 góc dưới (như ảnh mẫu). */
     private fun drawAngelKey(canvas: Canvas, key: Key, r: RectF, radius: Float, press: Float) {
         val op = keyOpacity.coerceIn(0.35f, 1f)
-        // 1. bóng vàng nâu mềm
+        // 1. bóng rất nhẹ, sát phím (như ảnh mẫu: phím kính nổi nhẹ, không có gờ dày)
         theme.keyShadowColor?.let {
             fillPaint.shader = null
-            fillPaint.color = withOpacity(it, op)
-            r.offset(0f, dp(1.3f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(1.3f))
+            fillPaint.color = withOpacity(it, op * 0.45f)
+            r.offset(0f, dp(0.8f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(0.8f))
         }
-        // 2. mặt kính: đục hơn ở trên, trong hơn ở dưới
-        val base = baseColorFor(key)
-        val face = if (press > 0f) ColorUtils.blendARGB(base, theme.pressedKeyColor, press) else base
+        // 2. mặt kính TRONG: lớp trắng rất mỏng, nhìn xuyên thấy nền (trong hơn ở dưới)
+        val face = if (press > 0f) ColorUtils.blendARGB(Color.argb(70, 255, 255, 255), theme.pressedKeyColor, press)
+            else if (key.type == KeyType.ENTER || (key.type == KeyType.SHIFT && shiftLit)) Color.argb(95, 255, 241, 204)
+            else Color.argb(62, 255, 255, 255)
         val a = Color.alpha(face)
         fillPaint.shader = LinearGradient(0f, r.top, 0f, r.bottom,
-            ColorUtils.setAlphaComponent(face, min(255, a + 45)), ColorUtils.setAlphaComponent(face, (a * 0.72f).toInt()),
+            ColorUtils.setAlphaComponent(face, min(255, a + 30)), ColorUtils.setAlphaComponent(face, (a * 0.55f).toInt()),
             Shader.TileMode.CLAMP)
         fillPaint.color = Color.BLACK
         fillPaint.alpha = (255 * op).toInt()
         canvas.drawRoundRect(r, radius, radius, fillPaint)
-        // 3. vệt sáng nửa trên
-        val ins = dp(1.5f)
-        angelRect.set(r.left + ins, r.top + ins, r.right - ins, r.top + r.height() * 0.5f)
-        fillPaint.shader = LinearGradient(0f, angelRect.top, 0f, angelRect.bottom,
-            Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        // 3. vệt bóng kính chéo ở góc trên bên trái (như ảnh mẫu)
+        val ins = dp(1.6f)
+        angelRect.set(r.left + ins, r.top + ins, r.right - ins, r.top + r.height() * 0.42f)
+        fillPaint.shader = LinearGradient(r.left, r.top, r.left + r.width() * 0.6f, r.top + r.height() * 0.35f,
+            Color.argb(130, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(angelRect, radius - ins, radius - ins, fillPaint)
         fillPaint.shader = null
         fillPaint.alpha = 255
-        // 4. viền vàng ánh kim + chỉ trắng mảnh bên trong
-        val sw = dp(1.3f)
+        // 4. viền vàng MẢNH + chỉ trắng rất mảnh bên trong
+        val sw = dp(0.9f)
         strokePaint.shader = LinearGradient(0f, r.top, 0f, r.bottom, ANGEL_GOLD, ANGEL_GOLD_POS, Shader.TileMode.CLAMP)
         strokePaint.strokeWidth = sw
         strokePaint.alpha = 255
         r.inset(sw / 2f, sw / 2f); canvas.drawRoundRect(r, radius, radius, strokePaint); r.inset(-sw / 2f, -sw / 2f)
         strokePaint.shader = null
-        strokePaint.color = Color.argb(140, 255, 255, 255)
-        strokePaint.strokeWidth = dp(0.7f)
-        val ii = dp(2f)
+        strokePaint.color = Color.argb(150, 255, 255, 255)
+        strokePaint.strokeWidth = dp(0.5f)
+        val ii = dp(1.5f)
         angelRect.set(r.left + ii, r.top + ii, r.right - ii, r.bottom - ii)
         canvas.drawRoundRect(angelRect, radius - ii, radius - ii, strokePaint)
         // 5. trang trí (không vẽ ở bàn phím emoji / phím quá thấp)
@@ -820,7 +821,7 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet) tetTypeface else normalTypeface
+        textPaint.typeface = if (theme.isTet || theme.isAngel) tetTypeface else normalTypeface
         if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
         else if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
@@ -851,8 +852,8 @@ class KeyboardView @JvmOverloads constructor(
             val fillColor = textPaint.color
             textPaint.style = Paint.Style.STROKE
             textPaint.strokeJoin = Paint.Join.ROUND
-            textPaint.strokeWidth = max(dp(1.1f), textPaint.textSize * 0.06f)
-            textPaint.color = ColorUtils.setAlphaComponent(ANGEL_ICON, Color.alpha(fillColor))
+            textPaint.strokeWidth = max(dp(0.8f), textPaint.textSize * 0.04f)
+            textPaint.color = ColorUtils.setAlphaComponent(ANGEL_TEXT_EDGE, Color.alpha(fillColor))
             textPaint.setShadowLayer(dp(1.6f), 0f, dp(0.8f), 0x66784E14)
             canvas.drawText(text, cx, cy, textPaint)
             textPaint.style = Paint.Style.FILL
@@ -1217,10 +1218,11 @@ class KeyboardView @JvmOverloads constructor(
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
         private val ANGEL_GOLD = intArrayOf(
-            Color.rgb(255, 242, 204), Color.rgb(216, 172, 90), Color.rgb(238, 206, 138),
+            Color.rgb(246, 222, 160), Color.rgb(205, 160, 80), Color.rgb(228, 192, 118),
         )
         private val ANGEL_GOLD_POS = floatArrayOf(0f, 0.55f, 1f)
         private val ANGEL_ICON = Color.rgb(176, 128, 50)
+        private val ANGEL_TEXT_EDGE = Color.rgb(201, 158, 86) // viền chữ vàng nhạt, mảnh như ảnh mẫu
         // hào quang như ảnh mẫu: vàng kem nhạt, phát sáng
         private val ANGEL_HALO = Color.rgb(246, 230, 140) // vàng chanh nhạt như ảnh mẫu
         private val ANGEL_HALO_CORE = Color.rgb(255, 252, 214)
