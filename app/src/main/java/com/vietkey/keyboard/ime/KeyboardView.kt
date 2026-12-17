@@ -396,9 +396,9 @@ class KeyboardView @JvmOverloads constructor(
         if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar) {
             // Thiên Thần: viền vàng sáng sát mép nên chỉ to ra một nửa, chừa khe như ảnh mẫu
             val k = if (theme.isAngel) 0.5f else 1f
-            val gx = min(dp(1.6f), keyGap * 0.42f) * k
+            // khe ngang giữ đúng như Neon (= khoảng cách phím đã chọn), chỉ phím cao thêm cho to rõ
             val gy = min(dp(2.4f), keyGapY * 0.3f) * k
-            r.inset(-gx, -gy)
+            r.inset(0f, -gy)
         }
     }
 
