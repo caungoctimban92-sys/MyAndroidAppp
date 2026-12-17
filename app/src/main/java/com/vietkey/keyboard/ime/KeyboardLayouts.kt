@@ -39,8 +39,17 @@ object KeyboardLayouts {
     }
 
     fun symbols(spaceLabel: String, iosRow: Boolean = false): Keyboard {
-        // Hàng dưới kiểu iOS không có , . → đưa vào hàng 3 của bảng ký tự
-        val row3 = if (iosRow) listOf(".", ",", "?", "!", "'", "\"", ":") else listOf("*", "\"", "'", ":", ";", "!", "?")
+        if (iosRow) {
+            // như iPhone (tiếng Việt): 1–0 · - / : ; ( ) ₫ & @ " · #+= . , ? ! ' ⌫
+            val rows = listOf(
+                NUMBERS.map { Key.char(it) },
+                listOf("-", "/", ":", ";", "(", ")", "₫", "&", "@", "\"").map { Key.char(it) },
+                iosPunctRow(KeyCodes.MODE_SYMBOLS2, "#+="),
+                iosBottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
+            )
+            return Keyboard(KeyboardMode.SYMBOLS, rows)
+        }
+        val row3 = listOf("*", "\"", "'", ":", ";", "!", "?")
         val rows = listOf(
             NUMBERS.map { Key.char(it) },
             listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/").map { Key.char(it) },
@@ -49,24 +58,40 @@ object KeyboardLayouts {
                 row3.forEach { add(Key.char(it)) }
                 add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
             },
-            if (iosRow) iosBottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel) else bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
+            bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
         )
         return Keyboard(KeyboardMode.SYMBOLS, rows)
     }
 
     fun symbols2(spaceLabel: String, iosRow: Boolean = false): Keyboard {
+        if (iosRow) {
+            // như iPhone: [ ] { } # % ^ * + = · _ \ | ~ < > $ ¥ € • · 123 . , ? ! ' ⌫
+            val rows = listOf(
+                listOf("[", "]", "{", "}", "#", "%", "^", "*", "+", "=").map { Key.char(it) },
+                listOf("_", "\\", "|", "~", "<", ">", "$", "¥", "€", "•").map { Key.char(it) },
+                iosPunctRow(KeyCodes.MODE_SYMBOLS, "123"),
+                iosBottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
+            )
+            return Keyboard(KeyboardMode.SYMBOLS2, rows)
+        }
         val rows = listOf(
             listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆").map { Key.char(it) },
             listOf("£", "€", "¥", "₫", "^", "°", "=", "{", "}", "\\").map { Key.char(it) },
             buildList {
                 add(Key(KeyCodes.MODE_SYMBOLS, "?123", KeyType.MODE, 1.5f))
-                (if (iosRow) listOf("%", "*", ";", "[", "]", "<", ">") else listOf("%", "©", "®", "[", "]", "<", ">"))
-                    .forEach { add(Key.char(it)) }
+                listOf("%", "©", "®", "[", "]", "<", ">").forEach { add(Key.char(it)) }
                 add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
             },
-            if (iosRow) iosBottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel) else bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
+            bottomRow("ABC", KeyCodes.MODE_ALPHA, spaceLabel),
         )
         return Keyboard(KeyboardMode.SYMBOLS2, rows)
+    }
+
+    /** Hàng 3 kiểu iPhone: [đổi bảng] . , ? ! ' [⌫] — 5 phím dấu câu rộng 1,4. */
+    private fun iosPunctRow(modeCode: Int, modeLabel: String): List<Key> = buildList {
+        add(Key(modeCode, modeLabel, KeyType.MODE, 1.5f))
+        listOf(".", ",", "?", "!", "'").forEach { add(Key.char(it, width = 1.4f)) }
+        add(Key(KeyCodes.DELETE, "", KeyType.DELETE, 1.5f))
     }
 
     private fun bottomRow(modeLabel: String, modeCode: Int, spaceLabel: String): List<Key> = listOf(
