@@ -109,7 +109,10 @@ class KeyboardPrefs(context: Context) {
         decoText = sp.getString(KEY_DECO_TEXT, null) ?: "Vie-KeyBoard",
         decoFont = sp.getString(KEY_DECO_FONT, null) ?: "iciel_oldstyle",
         decoColor = sp.getString(KEY_DECO_COLOR, null) ?: "rainbow",
-        decoIcon = sp.getString(KEY_DECO_ICON, null) ?: "none",
+        decoIcon = (sp.getString(KEY_DECO_ICON, null) ?: "none").let {
+            // cánh trắng / cánh vàng đã bỏ → không dùng icon
+            if (it == "canh_trang" || it == "canh_vang") "none" else it
+        },
         bottomPadDp = sp.getInt(KEY_BOTTOM_PAD, 0).coerceIn(-8, 40),
         keyPopup = sp.getBoolean(KEY_POPUP, DEF_POPUP),
         spaceLabel = "",
