@@ -411,11 +411,18 @@ class KeyboardView @JvmOverloads constructor(
         else -> theme.specialKeyColor
     }
 
-    private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else when (key.type) {
+    private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else if (theme.isCar) carTextColor(key) else when (key.type) {
         KeyType.CHAR, KeyType.SPACE -> theme.textColor
         KeyType.ENTER -> theme.accentTextColor
         KeyType.SHIFT -> if (shiftLit) 0xFF111114.toInt() else if (shiftState != ShiftState.OFF) theme.glowColor else theme.specialTextColor
         else -> theme.specialTextColor
+    }
+
+    private fun carTextColor(key: Key): Int = when {
+        key.type == KeyType.ENTER || key.type == KeyType.SHIFT || key.type == KeyType.DELETE -> 0xFF151515.toInt()
+        key.type == KeyType.MODE || key.type == KeyType.SPACE || key.type == KeyType.EMOJI_NAV -> 0xFFF5C842.toInt()
+        key.type == KeyType.CHAR && key.label.length == 1 && key.label[0].isDigit() -> 0xFFF5C842.toInt()
+        else -> Color.WHITE
     }
 
     /** Tết: chữ kem trên phím đỏ, đỏ sẫm trên phím kem/vàng; Enter mũi tên vàng; Shift bật → vàng. */
@@ -448,7 +455,7 @@ class KeyboardView @JvmOverloads constructor(
             drawKeyContent(canvas, key, r)
             return
         }
-        if (theme.isDevil) {
+        if (theme.isDevil || theme.isCar) {
             drawDevilKey(canvas, key, r, radius)
             drawKeyContent(canvas, key, r)
             return
@@ -543,9 +550,9 @@ class KeyboardView @JvmOverloads constructor(
     private val enterHasBakedArrow get() = enterAction.label == null && enterAction.iconRes == R.drawable.ic_enter
 
     /** Phím đã có sẵn biểu tượng trong ảnh (Xoá, Enter thường, Shift tắt, emoji Ác quỷ) → không vẽ đè icon. */
-    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil) && keyboard?.mode != KeyboardMode.EMOJI &&
+    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil || theme.isCar) && keyboard?.mode != KeyboardMode.EMOJI &&
         (key.type == KeyType.DELETE || (key.type == KeyType.ENTER && enterHasBakedArrow) ||
-            (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF) || (theme.isDevil && key.type == KeyType.EMOJI))
+            (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF) || ((theme.isDevil || theme.isCar) && key.type == KeyType.EMOJI))
 
     private val angelBmps = HashMap<String, Bitmap>()
     private fun angelBmp(name: String, res: Int): Bitmap? = angelBmps[name] ?: runCatching {
@@ -688,7 +695,7 @@ class KeyboardView @JvmOverloads constructor(
     // ================================================================= giao diện Ác quỷ
 
     /** Ảnh phím tách từ ảnh mẫu Ác quỷ. */
-    private fun devilRes(key: Key): Int = when {
+    private fun devilRes(key: Key): Int = if (theme.isCar) carRes(key) else when {
         keyboard?.mode == KeyboardMode.EMOJI -> if (key.type == KeyType.SPACE) R.drawable.devil_space else R.drawable.devil_num
         key.type == KeyType.SPACE -> R.drawable.devil_space
         key.type == KeyType.DELETE -> R.drawable.devil_delete
@@ -698,6 +705,19 @@ class KeyboardView @JvmOverloads constructor(
         key.type == KeyType.MODE || key.type == KeyType.EMOJI_NAV -> R.drawable.devil_mode
         key.type == KeyType.CHAR && key.label.length == 1 && key.label[0].isDigit() -> R.drawable.devil_num
         else -> R.drawable.devil_key // phím chữ: kính đen, lửa dưới chân
+    }
+
+    /** Ảnh phím tách từ ảnh mẫu Siêu xe. */
+    private fun carRes(key: Key): Int = when {
+        keyboard?.mode == KeyboardMode.EMOJI -> if (key.type == KeyType.SPACE) R.drawable.car_space else R.drawable.car_num
+        key.type == KeyType.SPACE -> R.drawable.car_space
+        key.type == KeyType.DELETE -> R.drawable.car_delete
+        key.type == KeyType.SHIFT -> if (shiftState == ShiftState.OFF) R.drawable.car_shift else R.drawable.car_enter_blank
+        key.type == KeyType.ENTER -> if (enterHasBakedArrow) R.drawable.car_enter else R.drawable.car_enter_blank
+        key.type == KeyType.EMOJI -> R.drawable.car_emoji
+        key.type == KeyType.MODE || key.type == KeyType.EMOJI_NAV -> R.drawable.car_num
+        key.type == KeyType.CHAR && key.label.length == 1 && key.label[0].isDigit() -> R.drawable.car_num
+        else -> R.drawable.car_key
     }
 
     private fun drawDevilKey(canvas: Canvas, key: Key, r: RectF, radius: Float) {
@@ -905,7 +925,7 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil) tetTypeface else normalTypeface
+        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else normalTypeface
         if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
         else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
         else if (theme.id.endsWith("_img")) {

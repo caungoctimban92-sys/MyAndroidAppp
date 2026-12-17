@@ -95,6 +95,7 @@ class DecoTextView @JvmOverloads constructor(
         val hasIcon = iconL != null && iconR != null
         val gold = s.color == "gold"
         val fire = s.color == "fire"
+        val chrome = s.color == "chrome"
         // icon cánh dơi lửa: thêm cặp sừng trên chữ cái đầu
         val horns = s.icon == "canh_ac_quy"
         // icon thiên thần: thêm vòng hào quang trên chữ cái đầu
@@ -114,7 +115,8 @@ class DecoTextView @JvmOverloads constructor(
             fill.getTextBounds(text, 0, text.length, bounds)
             val th = bounds.height().toFloat()
             if (hasIcon) {
-                iconH = minOf(availH * 0.86f, th * 1.6f) // gọn trong khung, cân với chữ
+                // cánh tốc độ dẹt & dài → thấp hơn chữ một chút cho cân
+                iconH = if (s.icon == "canh_toc_do") minOf(availH * 0.6f, th * 0.9f) else minOf(availH * 0.86f, th * 1.6f)
                 iconsW = iconH * iconL!!.width / iconL!!.height + iconH * iconR!!.width / iconR!!.height + gap * 2
             }
             val inkH = th + maxOf(dp(1.4f), size * 0.06f) * 2f + dp(2f) + (if (halo || horns) size * 0.22f else 0f)
@@ -136,7 +138,18 @@ class DecoTextView @JvmOverloads constructor(
 
         val baseline = cy - (bounds.top + bounds.bottom) / 2f + haloShift
         val sw = maxOf(dp(1.4f), size * 0.06f)
-        if (fire) {
+        if (chrome) {
+            // vàng → bạc crôm (như chữ ảnh mẫu Siêu xe): viền đen, bóng đổ, ánh vàng nhẹ
+            glow.typeface = typeface; glow.textSize = size; glow.strokeWidth = sw * 1.2f
+            glow.color = Color.argb(90, 255, 200, 60)
+            glow.setShadowLayer(dp(4f), 0f, 0f, Color.argb(150, 255, 190, 50))
+            canvas.drawText(text, x, baseline, glow)
+            outline.color = Color.rgb(18, 14, 8)
+            outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 1.3f
+            outline.setShadowLayer(dp(2.5f), dp(1f), dp(1.8f), Color.argb(200, 0, 0, 0))
+            canvas.drawText(text, x, baseline, outline)
+            outline.color = Color.argb(215, 20, 16, 30)
+        } else if (fire) {
             // lửa như ảnh mẫu Ác quỷ: quầng đỏ cam + viền nâu đen
             glow.typeface = typeface; glow.textSize = size; glow.strokeWidth = sw * 1.4f
             glow.color = Color.argb(170, 255, 70, 20)
@@ -167,7 +180,7 @@ class DecoTextView @JvmOverloads constructor(
         canvas.drawText(text, x, baseline, outline)
         }
         // quầng sáng neon
-        val glowColor = if (gold || fire) null else glowOf(s.color)
+        val glowColor = if (gold || fire || chrome) null else glowOf(s.color)
         if (glowColor != null) {
             glow.typeface = typeface
             glow.textSize = size
@@ -180,6 +193,7 @@ class DecoTextView @JvmOverloads constructor(
         }
         // chữ
         fill.shader = if (gold) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, GOLD, GOLD_POS, Shader.TileMode.CLAMP)
+            else if (chrome) chromeShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
             else if (fire) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, FIRE, FIRE_POS, Shader.TileMode.CLAMP)
             else shaderOf(s.color, x, x + tw)
         fill.color = solidOf(s.color)
@@ -218,6 +232,17 @@ class DecoTextView @JvmOverloads constructor(
             dst.set(x, cy - iconH / 2f, x + w, cy + iconH / 2f)
             canvas.drawBitmap(r, null, dst, iconPaint) // icon đơn (tim, vương miện) dùng 2 bên giống nhau
         }
+    }
+
+    /** Kim loại: dọc sáng-tối-sáng (ánh crôm), ngang vàng (trái) → bạc (phải). */
+    private fun chromeShader(x0: Float, x1: Float, top: Float, bottom: Float): Shader {
+        val vert = LinearGradient(0f, top, 0f, bottom,
+            intArrayOf(Color.WHITE, Color.rgb(235, 235, 235), Color.rgb(120, 120, 120), Color.rgb(210, 210, 210), Color.rgb(255, 255, 255)),
+            floatArrayOf(0f, 0.42f, 0.5f, 0.8f, 1f), Shader.TileMode.CLAMP)
+        val horiz = LinearGradient(x0, 0f, x1, 0f,
+            intArrayOf(Color.rgb(255, 196, 40), Color.rgb(255, 190, 40), Color.rgb(200, 205, 212)),
+            floatArrayOf(0f, 0.6f, 0.78f), Shader.TileMode.CLAMP)
+        return android.graphics.ComposeShader(vert, horiz, android.graphics.PorterDuff.Mode.MULTIPLY)
     }
 
     private fun shaderOf(c: String, x0: Float, x1: Float): Shader? = when (c) {
@@ -273,20 +298,22 @@ class DecoTextView @JvmOverloads constructor(
             "new_rocker" to "SQT New Rocker",
             "han_zi" to "TP Hàn Zi",
             "lora" to "Lora (chữ có chân sang trọng)",
+            "sport" to "Thể thao (đậm nghiêng)",
         )
         val COLORS = listOf(
-            "gold" to "Vàng ánh kim", "fire" to "Lửa", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
+            "gold" to "Vàng ánh kim", "fire" to "Lửa", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
             "green" to "Neon xanh lá", "red" to "Neon đỏ", "purple" to "Neon tím", "yellow" to "Neon vàng",
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )
         val ICONS = listOf(
-            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_ac_quy" to "Cánh dơi lửa & sừng", "canh_den" to "Cánh đen",
+            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_ac_quy" to "Cánh dơi lửa & sừng", "canh_toc_do" to "Cánh tốc độ", "canh_den" to "Cánh đen",
             "trai_tim" to "Trái tim", "vuong_mien" to "Vương miện",
         )
 
         fun icons(id: String): Pair<Int?, Int?> = when (id) {
             "canh_thien_than" -> R.drawable.angel_wing_l to R.drawable.angel_wing_r
             "canh_ac_quy" -> R.drawable.devil_wing_l to R.drawable.devil_wing_r
+            "canh_toc_do" -> R.drawable.car_wing_l to R.drawable.car_wing_r
             "canh_den" -> R.drawable.deco_canh_den_trai to R.drawable.deco_canh_den_phai
             "trai_tim" -> R.drawable.deco_trai_tim to R.drawable.deco_trai_tim
             "vuong_mien" -> R.drawable.deco_vuong_mien to R.drawable.deco_vuong_mien
@@ -295,6 +322,7 @@ class DecoTextView @JvmOverloads constructor(
 
         private val fontCache = HashMap<String, Typeface>()
         fun loadFont(context: Context, id: String): Typeface = fontCache.getOrPut(id) {
+            if (id == "sport") return@getOrPut Typeface.create(Typeface.create("sans-serif-black", Typeface.NORMAL), Typeface.BOLD_ITALIC)
             runCatching { Typeface.createFromAsset(context.assets, "fonts/$id.ttf") }.getOrDefault(Typeface.DEFAULT_BOLD)
         }
     }

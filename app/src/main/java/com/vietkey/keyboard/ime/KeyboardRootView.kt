@@ -434,7 +434,7 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private fun loadBackground(settings: KeyboardSettings) {
         val path = settings.bgImagePath
-        val key = if (theme.isAngel) "angel" else if (theme.isTet) "tet" else if (theme.isDevil) "devil" else when (settings.bgKind) {
+        val key = if (theme.isAngel) "angel" else if (theme.isTet) "tet" else if (theme.isDevil) "devil" else if (theme.isCar) "car" else when (settings.bgKind) {
             KeyboardSettings.BG_DRUM -> "drum"
             KeyboardSettings.BG_PHOTO -> path?.let { "$it@${settings.bgImageStamp}" }
             else -> null
@@ -448,11 +448,12 @@ class KeyboardRootView @JvmOverloads constructor(
         val token = ++bgToken
         val targetW = resources.displayMetrics.widthPixels
         BG_EXECUTOR.execute {
-            val bmp = if (key == "drum" || key == "angel" || key == "tet" || key == "devil") runCatching {
+            val bmp = if (key == "drum" || key == "angel" || key == "tet" || key == "devil" || key == "car") runCatching {
                 BitmapFactory.decodeResource(resources, when (key) {
                     "angel" -> com.vietkey.keyboard.R.drawable.angel_bg
                     "tet" -> com.vietkey.keyboard.R.drawable.tet_bg
                     "devil" -> com.vietkey.keyboard.R.drawable.devil_bg
+                    "car" -> com.vietkey.keyboard.R.drawable.car_bg
                     else -> com.vietkey.keyboard.R.drawable.app_bg
                 })
             }.getOrNull() else decodeSampled(path!!, targetW)

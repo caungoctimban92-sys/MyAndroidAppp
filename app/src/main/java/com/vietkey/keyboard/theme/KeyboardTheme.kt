@@ -58,7 +58,9 @@ data class KeyboardTheme(
     /** Bộ giao diện "Tết": phím lông đỏ/kem/vàng, nền lông đỏ, đệm dưới kỳ lân & pháo. */
     val isTet: Boolean get() = id == "tet"
     /** Bộ giao diện có hình nền riêng, cố định (không theo lựa chọn hình nền). */
-    val hasFixedBg: Boolean get() = isAngel || isTet || isDevil
+    val hasFixedBg: Boolean get() = isAngel || isTet || isDevil || isCar
+    /** Bộ giao diện "Siêu xe": phím đen kim tuyến, Shift/Xoá/Enter vàng bóng, nền carbon. */
+    val isCar: Boolean get() = id == "car"
     /** Bộ giao diện "Ác quỷ": phím kính đen viền đỏ, lửa dưới chân phím, phím cách dung nham. */
     val isDevil: Boolean get() = id == "devil"
 }
@@ -324,7 +326,35 @@ object ThemePresets {
         pillColor = Color.parseColor("#33FF6A3A"),
     )
 
-    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET, DEVIL)
+    /** Siêu xe: phím vẽ bằng ảnh tách từ ảnh mẫu; chữ trắng, số vàng. */
+    val CAR = KeyboardTheme(
+        id = "car",
+        name = "Siêu Xe",
+        backgroundTop = Color.parseColor("#121214"),
+        backgroundBottom = Color.parseColor("#0A0A0B"),
+        keyColor = Color.parseColor("#FF1A1A1C"),
+        specialKeyColor = Color.parseColor("#FF1A1A1C"),
+        accentKeyColor = Color.parseColor("#FFF2C230"),
+        pressedKeyColor = Color.parseColor("#44FFFFFF"),
+        textColor = Color.WHITE,
+        specialTextColor = Color.parseColor("#F5C842"),
+        accentTextColor = Color.parseColor("#151515"),
+        hintColor = Color.parseColor("#F5C842"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#F5C842"),
+        glassHighlight = false,
+        keyShadowColor = Color.parseColor("#88000000"),
+        toolbarColor = Color.parseColor("#F5C842"),
+        previewBackground = Color.parseColor("#F21C1C1E"),
+        previewTextColor = Color.WHITE,
+        previewBorderColor = Color.parseColor("#F5C842"),
+        isDark = true,
+        iosPanel = true,
+        pillColor = Color.parseColor("#33F5C842"),
+    )
+
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET, DEVIL, CAR)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
@@ -334,6 +364,7 @@ object ThemePresets {
         ANGEL.id -> ANGEL
         TET.id -> TET
         DEVIL.id -> DEVIL
+        CAR.id -> CAR
         else -> DEFAULT
     }
 

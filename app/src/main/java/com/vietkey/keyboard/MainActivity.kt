@@ -831,9 +831,10 @@ class MainActivity : AppCompatActivity() {
         val angel = cur.isAngel
         val tet = cur.isTet
         val devil = cur.isDevil
+        val car = cur.isCar
         val appearance = when (cur) {
             ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3
-            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL -> -1; else -> 0
+            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -889,17 +890,32 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
-        // 3 cột như hàng hình nền → ô cân đối
-        listOf(tAngel, tTet, tDevil).forEachIndexed { i, v ->
-            packs.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
-            })
+        val tCar = bgTile("Siêu Xe", car, drumTile(R.drawable.car_thumb), null) {
+            if (!car) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+                prefs.setTheme(ThemePresets.CAR.id)
+                // đi kèm: chữ đậm nghiêng vàng - bạc crôm + cánh tốc độ (vẫn đổi được sau)
+                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "sport")
+                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "chrome")
+                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_toc_do")
+                prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
+                refreshCurrent()
+            }
         }
-        body.addView(packs, lp())
+        // lưới 3 cột (mỗi hàng 3 ô) → ô cân đối, thêm bộ mới tự xuống hàng
+        listOf(tAngel, tTet, tDevil, tCar).chunked(3).forEachIndexed { ri, rowTiles ->
+            val row = if (ri == 0) packs else LinearLayout(this)
+            (rowTiles + List(3 - rowTiles.size) { View(this) }).forEachIndexed { i, v ->
+                row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
+                })
+            }
+            body.addView(row, lp(top = if (ri == 0) 0f else 10f))
+        }
         body.addView(label("Hình nền cố định, không đổi được · vẫn đổi được chữ ở đệm dưới và kích thước", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(14f), dpi(10f), dpi(14f), 0)
         })
-        if (angel || tet || devil) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
+        if (angel || tet || devil || car) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
 
         // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
         body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
@@ -1209,6 +1225,7 @@ class MainActivity : AppCompatActivity() {
         val cols = when (id) {
             "gold" -> intArrayOf(0xFFFFF7D6.toInt(), 0xFFF0D690.toInt(), 0xFFD6AE60.toInt())
             "fire" -> intArrayOf(0xFFFFEC96.toInt(), 0xFFFF9F32.toInt(), 0xFFB41E0A.toInt())
+            "chrome" -> intArrayOf(0xFFFFC428.toInt(), 0xFFF0F0F0.toInt(), 0xFFC8CDD4.toInt())
             "rainbow" -> intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(), 0xFF34C759.toInt(),
                 0xFF00C7FF.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt())
             "mix" -> intArrayOf(0xFF3CDCFF.toInt(), 0xFFFF465A.toInt(), 0xFFBE64FF.toInt(), 0xFFFFDC3C.toInt())
