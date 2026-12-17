@@ -736,9 +736,9 @@ class KeyboardView @JvmOverloads constructor(
     private fun drawNeonKey(canvas: Canvas, key: Key, r: RectF, radius: Float) {
         // mặt phím đen
         fillPaint.shader = null
-        fillPaint.color = Color.argb(240, 10, 11, 20)
+        fillPaint.color = Color.rgb(4, 4, 10) // mặt phím đen tuyền như ảnh mẫu
         canvas.drawRoundRect(r, radius, radius, fillPaint)
-        val sw = dp(1.5f)
+        val sw = dp(1.8f)
         val inset = sw / 2f
         angelRect.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
         val c = neonColor(key)
@@ -751,14 +751,21 @@ class KeyboardView @JvmOverloads constructor(
             strokePaint.shader = null
             strokePaint.color = c
         }
-        // quầng sáng ngoài (phát sáng neon) + viền sắc nét
-        // vệt sáng hắt xuống dưới viền đáy (như ảnh mẫu)
+        // đo trên ảnh mẫu: quầng 4 cạnh rất nhẹ (~35%, ~5dp); cạnh đáy sáng mạnh hắt xuống ~8dp
         canvas.save()
-        // chỉ cạnh đáy (bỏ 2 cạnh bên & góc) → vệt sáng gọn, không loè
-        canvas.clipRect(r.left + radius * 0.6f, r.bottom - dp(3f), r.right - radius * 0.6f, r.bottom + dp(14f))
+        // quầng chỉ toả RA NGOÀI, mặt phím bên trong giữ đen tuyền
+        glossPath.reset(); glossPath.addRoundRect(r, radius, radius, android.graphics.Path.Direction.CW)
+        canvas.clipOutPath(glossPath)
+        strokePaint.strokeWidth = sw
+        strokePaint.alpha = 90
+        strokePaint.setShadowLayer(dp(2.5f), 0f, 0f, ColorUtils.setAlphaComponent(c, 110))
+        canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
+        canvas.restore()
+        canvas.save()
+        canvas.clipRect(r.left + radius * 0.6f, r.bottom - dp(2f), r.right - radius * 0.6f, r.bottom + dp(12f))
         strokePaint.strokeWidth = sw * 1.3f
-        strokePaint.alpha = 180
-        strokePaint.setShadowLayer(dp(4f), 0f, dp(3f), ColorUtils.setAlphaComponent(c, 240))
+        strokePaint.alpha = 230
+        strokePaint.setShadowLayer(dp(2.8f), 0f, dp(2f), ColorUtils.setAlphaComponent(c, 245))
         canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
         canvas.restore()
         strokePaint.clearShadowLayer()
