@@ -433,7 +433,7 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private fun loadBackground(settings: KeyboardSettings) {
         val path = settings.bgImagePath
-        val key = when (settings.bgKind) {
+        val key = if (theme.isAngel) "angel" else when (settings.bgKind) {
             KeyboardSettings.BG_DRUM -> "drum"
             KeyboardSettings.BG_PHOTO -> path?.let { "$it@${settings.bgImageStamp}" }
             else -> null
@@ -447,8 +447,9 @@ class KeyboardRootView @JvmOverloads constructor(
         val token = ++bgToken
         val targetW = resources.displayMetrics.widthPixels
         BG_EXECUTOR.execute {
-            val bmp = if (key == "drum") runCatching {
-                BitmapFactory.decodeResource(resources, com.vietkey.keyboard.R.drawable.app_bg)
+            val bmp = if (key == "drum" || key == "angel") runCatching {
+                BitmapFactory.decodeResource(resources,
+                    if (key == "angel") com.vietkey.keyboard.R.drawable.angel_bg else com.vietkey.keyboard.R.drawable.app_bg)
             }.getOrNull() else decodeSampled(path!!, targetW)
             post {
                 if (token == bgToken) {
@@ -480,6 +481,8 @@ class KeyboardRootView @JvmOverloads constructor(
         srcRect.set(sx, sy, sx + srcW, sy + srcH)
         dstRect.set(0f, 0f, w.toFloat(), h.toFloat())
         c.drawBitmap(src, srcRect, dstRect, bitmapPaint)
+        // Thiên thần: giữ nguyên ảnh sáng (phím tự có viền vàng), không làm tối, không kính khúc xạ
+        if (theme.isAngel) { lensSource = null; return out }
         // Tự đo độ sáng ảnh rồi làm tối vừa đủ để chữ trắng trên phím luôn rõ
         // (ảnh phong cảnh sáng → tối nhiều; trống đồng vốn tối → gần như giữ nguyên). Tối: sâu hơn.
         val dark = theme.id.startsWith(ThemePresets.GLASS_DARK.id)
@@ -990,7 +993,7 @@ class KeyboardRootView @JvmOverloads constructor(
     }
 
     /** Màu chữ đặt thẳng trên tấm nền (gợi ý, tìm kiếm): Trong suốt có chữ phím đen nhưng nền tấm vẫn tối-trong → chữ trắng. */
-    private val panelTextColor get() = if (theme.clearLike) theme.toolbarColor else theme.textColor
+    private val panelTextColor get() = if (theme.clearLike || theme.isAngel) theme.toolbarColor else theme.textColor
 
     private fun panelAlpha(): Int = when {
         theme.isLiquid -> 26 // Kính lỏng: ánh rất nhẹ ≈10% (phím có viền + bóng nên vẫn nổi trên nền trắng)

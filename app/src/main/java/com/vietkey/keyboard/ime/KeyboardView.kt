@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -421,6 +422,11 @@ class KeyboardView @JvmOverloads constructor(
         r.inset(keyGap / 2f, keyGapY / 2f)
         if (r.width() <= 0f || r.height() <= 0f) return
         val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
+        if (theme.isAngel) {
+            drawAngelKey(canvas, key, r, radius, press)
+            drawKeyContent(canvas, key, r)
+            return
+        }
 
         // 1. Bóng đổ
         theme.keyShadowColor?.let { shadow ->
@@ -491,6 +497,95 @@ class KeyboardView @JvmOverloads constructor(
         drawKeyContent(canvas, key, r)
     }
 
+    // ================================================================= giao diện Thiên thần
+
+    private var angelWingL: Bitmap? = null
+    private var angelWingR: Bitmap? = null
+    private val angelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val angelRect = RectF()
+
+    private fun angelWings(): Pair<Bitmap, Bitmap>? {
+        if (angelWingL == null) runCatching {
+            angelWingL = BitmapFactory.decodeResource(resources, R.drawable.angel_wing_l)
+            angelWingR = BitmapFactory.decodeResource(resources, R.drawable.angel_wing_r)
+        }
+        val l = angelWingL ?: return null
+        val rr = angelWingR ?: return null
+        return l to rr
+    }
+
+    /** Phím kính trắng sữa, viền vàng ánh kim, hào quang nhỏ phía trên & đôi cánh nhỏ ở 2 góc dưới (như ảnh mẫu). */
+    private fun drawAngelKey(canvas: Canvas, key: Key, r: RectF, radius: Float, press: Float) {
+        val op = keyOpacity.coerceIn(0.35f, 1f)
+        // 1. bóng vàng nâu mềm
+        theme.keyShadowColor?.let {
+            fillPaint.shader = null
+            fillPaint.color = withOpacity(it, op)
+            r.offset(0f, dp(1.3f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(1.3f))
+        }
+        // 2. mặt kính: đục hơn ở trên, trong hơn ở dưới
+        val base = baseColorFor(key)
+        val face = if (press > 0f) ColorUtils.blendARGB(base, theme.pressedKeyColor, press) else base
+        val a = Color.alpha(face)
+        fillPaint.shader = LinearGradient(0f, r.top, 0f, r.bottom,
+            ColorUtils.setAlphaComponent(face, min(255, a + 45)), ColorUtils.setAlphaComponent(face, (a * 0.72f).toInt()),
+            Shader.TileMode.CLAMP)
+        fillPaint.color = Color.BLACK
+        fillPaint.alpha = (255 * op).toInt()
+        canvas.drawRoundRect(r, radius, radius, fillPaint)
+        // 3. vệt sáng nửa trên
+        val ins = dp(1.5f)
+        angelRect.set(r.left + ins, r.top + ins, r.right - ins, r.top + r.height() * 0.5f)
+        fillPaint.shader = LinearGradient(0f, angelRect.top, 0f, angelRect.bottom,
+            Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(angelRect, radius - ins, radius - ins, fillPaint)
+        fillPaint.shader = null
+        fillPaint.alpha = 255
+        // 4. viền vàng ánh kim + chỉ trắng mảnh bên trong
+        val sw = dp(1.3f)
+        strokePaint.shader = LinearGradient(0f, r.top, 0f, r.bottom, ANGEL_GOLD, ANGEL_GOLD_POS, Shader.TileMode.CLAMP)
+        strokePaint.strokeWidth = sw
+        strokePaint.alpha = 255
+        r.inset(sw / 2f, sw / 2f); canvas.drawRoundRect(r, radius, radius, strokePaint); r.inset(-sw / 2f, -sw / 2f)
+        strokePaint.shader = null
+        strokePaint.color = Color.argb(140, 255, 255, 255)
+        strokePaint.strokeWidth = dp(0.7f)
+        val ii = dp(2f)
+        angelRect.set(r.left + ii, r.top + ii, r.right - ii, r.bottom - ii)
+        canvas.drawRoundRect(angelRect, radius - ii, radius - ii, strokePaint)
+        // 5. trang trí (không vẽ ở bàn phím emoji / phím quá thấp)
+        if (keyboard?.mode == KeyboardMode.EMOJI || r.height() < dp(26f)) return
+        val wings = angelWings() ?: return
+        val (wl, wr) = wings
+        if (key.type == KeyType.SPACE) {
+            val h = r.height() * 0.66f
+            val w = h * wl.width / wl.height
+            angelPaint.alpha = 215
+            angelRect.set(r.centerX() - w - dp(2f), r.centerY() - h / 2f, r.centerX() - dp(2f), r.centerY() + h / 2f)
+            canvas.drawBitmap(wl, null, angelRect, angelPaint)
+            angelRect.set(r.centerX() + dp(2f), r.centerY() - h / 2f, r.centerX() + w + dp(2f), r.centerY() + h / 2f)
+            canvas.drawBitmap(wr, null, angelRect, angelPaint)
+            return
+        }
+        // hào quang
+        val hw = min(r.width() * 0.34f, dp(15f))
+        val hh = hw * 0.28f
+        val hcy = r.top + r.height() * 0.13f + hh / 2f
+        angelRect.set(r.centerX() - hw / 2f, hcy - hh / 2f, r.centerX() + hw / 2f, hcy + hh / 2f)
+        strokePaint.color = Color.argb(215, 222, 178, 88)
+        strokePaint.strokeWidth = dp(0.9f)
+        canvas.drawOval(angelRect, strokePaint)
+        // cánh nhỏ 2 góc dưới
+        val h = r.height() * 0.22f
+        val w = h * wl.width / wl.height
+        val by = r.bottom - dp(2.5f)
+        angelPaint.alpha = 200
+        angelRect.set(r.left + dp(3f), by - h, r.left + dp(3f) + w, by)
+        canvas.drawBitmap(wl, null, angelRect, angelPaint)
+        angelRect.set(r.right - dp(3f) - w, by - h, r.right - dp(3f), by)
+        canvas.drawBitmap(wr, null, angelRect, angelPaint)
+    }
+
     private fun drawGlow(canvas: Canvas, r: RectF, radius: Float, press: Float) {
         run {
             for (i in 3 downTo 1) {
@@ -557,7 +652,8 @@ class KeyboardView @JvmOverloads constructor(
         val color = textColorFor(key)
         val iconRes = iconFor(key)
         if (iconRes != 0) {
-            drawIcon(canvas, iconRes, r, color)
+            // Thiên thần: icon màu vàng đồng (trắng sẽ chìm trên mặt kính trắng sữa)
+            drawIcon(canvas, iconRes, r, if (theme.isAngel && !(key.type == KeyType.SHIFT && shiftLit)) ANGEL_ICON else color)
             return
         }
         val label = displayLabel(key)
@@ -598,6 +694,19 @@ class KeyboardView @JvmOverloads constructor(
         val text = if (label.length <= 2) label else ellipsize(label, maxWidth)
         val cx = r.centerX()
         val cy = r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
+        if (theme.isAngel && !emoji) {
+            // chữ trắng viền vàng + bóng ấm nhẹ (như ảnh mẫu)
+            val fillColor = textPaint.color
+            textPaint.style = Paint.Style.STROKE
+            textPaint.strokeJoin = Paint.Join.ROUND
+            textPaint.strokeWidth = max(dp(1.1f), textPaint.textSize * 0.06f)
+            textPaint.color = ColorUtils.setAlphaComponent(ANGEL_ICON, Color.alpha(fillColor))
+            textPaint.setShadowLayer(dp(1.6f), 0f, dp(0.8f), 0x66784E14)
+            canvas.drawText(text, cx, cy, textPaint)
+            textPaint.style = Paint.Style.FILL
+            textPaint.clearShadowLayer()
+            textPaint.color = fillColor
+        }
         canvas.drawText(text, cx, cy, textPaint)
 
         // Ký tự phụ ở góc trên bên phải
@@ -955,6 +1064,11 @@ class KeyboardView @JvmOverloads constructor(
         private const val TOUCH_LEARN_RATE = 0.02f // ~50 lần gõ gần nhất
         private const val PRESS_FADE_MS = 100L
         private const val LONG_PRESS_MS = 380L
+        private val ANGEL_GOLD = intArrayOf(
+            Color.rgb(255, 242, 204), Color.rgb(216, 172, 90), Color.rgb(238, 206, 138),
+        )
+        private val ANGEL_GOLD_POS = floatArrayOf(0f, 0.55f, 1f)
+        private val ANGEL_ICON = Color.rgb(176, 128, 50)
         private const val REPEAT_START_DELAY_MS = 500L
         private const val REPEAT_INTERVAL_MS = 90L
         private const val REPEAT_WORD_PAUSE_MS = 450L

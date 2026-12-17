@@ -53,6 +53,8 @@ data class KeyboardTheme(
     val isLiquid: Boolean get() = id.startsWith("liquid")
     /** Kiểu iOS (Trong suốt) hoặc Kính lỏng, chưa có hình nền: chữ phím đen, tấm nền trong. */
     val clearLike: Boolean get() = id == "clear" || id == "liquid"
+    /** Bộ giao diện "Thiên thần": hình nền cố định + phím kính viền vàng (vẽ riêng trong KeyboardView). */
+    val isAngel: Boolean get() = id == "angel"
 }
 
 object ThemePresets {
@@ -229,13 +231,45 @@ object ThemePresets {
         keyShadowColor = Color.parseColor("#40000000"),
     )
 
-    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID)
+    /**
+     * Thiên thần: nền trời mây & đôi cánh (cố định, không đổi được), phím kính trắng sữa viền vàng,
+     * chữ trắng viền vàng, hào quang & cánh nhỏ trên phím.
+     */
+    val ANGEL = KeyboardTheme(
+        id = "angel",
+        name = "Thiên thần",
+        backgroundTop = Color.parseColor("#C9D6E6"),
+        backgroundBottom = Color.parseColor("#EBDDC2"),
+        keyColor = Color.parseColor("#80FFFFFF"),
+        specialKeyColor = Color.parseColor("#80FFFFFF"),
+        accentKeyColor = Color.parseColor("#B3FFF1CC"),
+        pressedKeyColor = Color.parseColor("#E6FFF8E6"),
+        textColor = Color.WHITE,
+        specialTextColor = Color.WHITE,
+        accentTextColor = Color.WHITE,
+        hintColor = Color.parseColor("#B8862F"),
+        borderColor = Color.parseColor("#D9AE5C"),
+        borderWidthDp = 1.3f,
+        glowColor = Color.parseColor("#E0A93A"),
+        glassHighlight = false,
+        keyShadowColor = Color.parseColor("#40865A14"),
+        toolbarColor = Color.parseColor("#7A5A22"),
+        previewBackground = Color.parseColor("#FFFFFBF0"),
+        previewTextColor = Color.parseColor("#8A6424"),
+        previewBorderColor = Color.parseColor("#D9AE5C"),
+        isDark = false,
+        iosPanel = true,
+        pillColor = Color.parseColor("#B3FFFFFF"),
+    )
+
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
         GLASS_DARK.id, NEON.id, OBSIDIAN.id -> GLASS_DARK
         CLEAR.id -> CLEAR
         LIQUID.id -> LIQUID
+        ANGEL.id -> ANGEL
         else -> DEFAULT
     }
 
@@ -250,7 +284,8 @@ object ThemePresets {
                 Configuration.UI_MODE_NIGHT_YES
             if (night) GLASS_DARK else DEFAULT
         }
-        return if (settings.bgKind == KeyboardSettings.BG_NONE) base else imageGlass(base)
+        // Thiên thần có hình nền riêng, cố định → bỏ qua lựa chọn hình nền
+        return if (base.isAngel || settings.bgKind == KeyboardSettings.BG_NONE) base else imageGlass(base)
     }
 
     /**

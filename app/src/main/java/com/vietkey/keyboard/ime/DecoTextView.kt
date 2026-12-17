@@ -39,6 +39,7 @@ class DecoTextView @JvmOverloads constructor(
         style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; color = Color.argb(215, 20, 16, 30)
     }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL_AND_STROKE }
+    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.rgb(255, 242, 196) }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bounds = Rect()
     private val dst = RectF()
@@ -74,6 +75,9 @@ class DecoTextView @JvmOverloads constructor(
         val availH = height - dp(4f)
         val gap = dp(5f)
         val hasIcon = iconL != null && iconR != null
+        val gold = s.color == "gold"
+        // icon thiên thần: thêm vòng hào quang trên chữ cái đầu
+        val halo = s.icon == "canh_thien_than"
 
         // cỡ chữ: chiếm ~92% chiều cao, co lại tới khi vừa bề ngang (kể cả icon)
         // bắt đầu ~80% chiều cao; sau đó co tới khi cả nét chữ thật (dấu ngã, đuôi g/y,
@@ -92,13 +96,14 @@ class DecoTextView @JvmOverloads constructor(
                 iconH = minOf(availH * 0.86f, th * 1.6f) // gọn trong khung, cân với chữ
                 iconsW = iconH * iconL!!.width / iconL!!.height + iconH * iconR!!.width / iconR!!.height + gap * 2
             }
-            val inkH = th + maxOf(dp(1.4f), size * 0.06f) * 2f + dp(2f)
+            val inkH = th + maxOf(dp(1.4f), size * 0.06f) * 2f + dp(2f) + (if (halo) size * 0.22f else 0f)
             if ((tw + iconsW <= availW && inkH <= availH * 0.82f) || size <= dp(8f)) break
             size *= 0.94f
         }
         val total = tw + iconsW
         var x = (width - total) / 2f
         val cy = availH / 2f
+        val haloShift = if (halo) size * 0.11f else 0f // chữ lùi xuống nhường chỗ hào quang
 
         if (hasIcon) {
             val l = iconL!!
@@ -108,16 +113,29 @@ class DecoTextView @JvmOverloads constructor(
             x += w + gap
         }
 
-        val baseline = cy - (bounds.top + bounds.bottom) / 2f
+        val baseline = cy - (bounds.top + bounds.bottom) / 2f + haloShift
         val sw = maxOf(dp(1.4f), size * 0.06f)
+        if (gold) {
+            // vàng ánh kim (như ảnh mẫu): quầng sáng trắng ấm + viền nâu vàng mảnh + bóng nhẹ
+            glow.typeface = typeface; glow.textSize = size; glow.strokeWidth = sw * 1.6f
+            glow.color = Color.argb(150, 255, 250, 232)
+            glow.setShadowLayer(dp(6f), 0f, 0f, Color.argb(230, 255, 248, 225))
+            canvas.drawText(text, x, baseline, glow)
+            outline.color = Color.rgb(165, 124, 62)
+            outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 0.9f
+            outline.setShadowLayer(dp(2.5f), 0f, dp(1.6f), Color.argb(120, 110, 70, 20))
+            canvas.drawText(text, x, baseline, outline)
+            outline.color = Color.argb(215, 20, 16, 30)
+        } else {
         // bóng đổ + viền tối
         outline.typeface = typeface
         outline.textSize = size
         outline.strokeWidth = sw * 2f
         outline.setShadowLayer(dp(3f), 0f, dp(1.2f), Color.argb(150, 0, 0, 0))
         canvas.drawText(text, x, baseline, outline)
+        }
         // quầng sáng neon
-        val glowColor = glowOf(s.color)
+        val glowColor = if (gold) null else glowOf(s.color)
         if (glowColor != null) {
             glow.typeface = typeface
             glow.textSize = size
@@ -129,10 +147,23 @@ class DecoTextView @JvmOverloads constructor(
             canvas.drawText(text, x, baseline, glow)
         }
         // chữ
-        fill.shader = shaderOf(s.color, x, x + tw)
+        fill.shader = if (gold) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, GOLD, GOLD_POS, Shader.TileMode.CLAMP)
+            else shaderOf(s.color, x, x + tw)
         fill.color = solidOf(s.color)
         canvas.drawText(text, x, baseline, fill)
         fill.shader = null
+        if (halo) {
+            fill.getTextBounds(text, 0, 1, bounds)
+            val w1 = fill.measureText(text, 0, 1)
+            val hw = maxOf(w1 * 0.95f, size * 0.42f)
+            val hh = hw * 0.26f
+            val hcx = x + w1 / 2f
+            val hcy = baseline + bounds.top - hh * 0.9f
+            dst.set(hcx - hw / 2f, hcy - hh / 2f, hcx + hw / 2f, hcy + hh / 2f)
+            haloPaint.strokeWidth = maxOf(dp(1.2f), size * 0.045f)
+            haloPaint.setShadowLayer(dp(3f), 0f, 0f, Color.argb(220, 255, 236, 170))
+            canvas.drawOval(dst, haloPaint)
+        }
         x += tw + gap
 
         if (hasIcon) {
@@ -172,6 +203,12 @@ class DecoTextView @JvmOverloads constructor(
     }
 
     companion object {
+        // vàng ánh kim lấy mẫu từ ảnh "A Thưởng Pro"
+        private val GOLD = intArrayOf(
+            Color.rgb(255, 251, 222), Color.rgb(250, 239, 182), Color.rgb(240, 214, 144),
+            Color.rgb(222, 186, 110), Color.rgb(214, 174, 96),
+        )
+        private val GOLD_POS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         private val RAINBOW = intArrayOf(
             Color.rgb(255, 59, 48), Color.rgb(255, 149, 0), Color.rgb(255, 214, 10), Color.rgb(52, 199, 89),
             Color.rgb(0, 199, 255), Color.rgb(10, 132, 255), Color.rgb(191, 90, 242),
@@ -186,18 +223,20 @@ class DecoTextView @JvmOverloads constructor(
             "iciel_oldstyle" to "iCiel OldStyle",
             "new_rocker" to "SQT New Rocker",
             "han_zi" to "TP Hàn Zi",
+            "lora" to "Lora (chữ có chân sang trọng)",
         )
         val COLORS = listOf(
-            "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
+            "gold" to "Vàng ánh kim", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
             "green" to "Neon xanh lá", "red" to "Neon đỏ", "purple" to "Neon tím", "yellow" to "Neon vàng",
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )
         val ICONS = listOf(
-            "none" to "Không dùng", "canh_den" to "Cánh đen",
+            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_den" to "Cánh đen",
             "trai_tim" to "Trái tim", "vuong_mien" to "Vương miện",
         )
 
         fun icons(id: String): Pair<Int?, Int?> = when (id) {
+            "canh_thien_than" -> R.drawable.angel_wing_l to R.drawable.angel_wing_r
             "canh_den" -> R.drawable.deco_canh_den_trai to R.drawable.deco_canh_den_phai
             "trai_tim" -> R.drawable.deco_trai_tim to R.drawable.deco_trai_tim
             "vuong_mien" -> R.drawable.deco_vuong_mien to R.drawable.deco_vuong_mien

@@ -827,8 +827,9 @@ class MainActivity : AppCompatActivity() {
 
         // Giao diện: Sáng · Tối · iOS · Kính lỏng
         val card = section(body, "Giao diện")
+        val angel = ThemePresets.byId(st.themeId).isAngel
         val appearance = when (ThemePresets.byId(st.themeId)) {
-            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3; else -> 0
+            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3; ThemePresets.ANGEL -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -838,6 +839,36 @@ class MainActivity : AppCompatActivity() {
         body.addView(label("Kính lỏng: tấm nền kính trong suốt, viền mảnh cong 3D", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(14f), dpi(6f), 0, 0)
         })
+
+        // Bộ giao diện có sẵn: hình nền cố định, chỉ chọn để dùng (vẫn đổi được chữ ở đệm dưới & kích thước)
+        body.addView(label("BỘ GIAO DIỆN", 11.5f, sectionColor(), !GlassStyle.simple).apply {
+            letterSpacing = 0.08f
+            if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
+            setPadding(dpi(14f), 0, 0, 0)
+        }, lp(top = 18f, bottom = 8f))
+        val packs = LinearLayout(this)
+        val tAngel = bgTile("Thiên thần", angel, drumTile(R.drawable.angel_bg), null) {
+            if (!angel) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+                prefs.setTheme(ThemePresets.ANGEL.id)
+                // đi kèm: chữ ở đệm dưới kiểu vàng ánh kim + cánh thiên thần (vẫn đổi được sau)
+                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "lora")
+                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "gold")
+                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_thien_than")
+                refreshCurrent()
+            }
+        }
+        // 3 cột như hàng hình nền (chừa chỗ cho các bộ sau) → ô cân đối
+        listOf(tAngel, View(this), View(this)).forEachIndexed { i, v ->
+            packs.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
+            })
+        }
+        body.addView(packs, lp())
+        body.addView(label("Hình nền cố định, không đổi được · vẫn đổi được chữ ở đệm dưới và kích thước", 11.5f, GlassStyle.TEXT_DIM).apply {
+            setPadding(dpi(14f), dpi(10f), dpi(14f), 0)
+        })
+        if (angel) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
 
         // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
         body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
@@ -908,7 +939,7 @@ class MainActivity : AppCompatActivity() {
         val st = s
         val theme = ThemePresets.resolve(this, st)
         val smallTitle = label("Chủ đề", 14f, bold = true).apply { alpha = 0f }
-        val bgName = when (st.bgKind) {
+        val bgName = if (ThemePresets.byId(st.themeId).isAngel && !st.autoTheme) "Hình nền cố định" else when (st.bgKind) {
             KeyboardSettings.BG_DRUM -> "Trống đồng"; KeyboardSettings.BG_PHOTO -> "Ảnh của bạn"; else -> "Không nền"
         }
         val caption = label((if (st.autoTheme) "Tự động" else ThemePresets.byId(st.themeId).name) + " · " + bgName,
@@ -1004,7 +1035,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Ảnh trống đồng thu nhỏ cho ô "Trống đồng". */
-    private fun drumTile(): View = object : FrameLayout(this) {
+    private fun drumTile(res: Int = R.drawable.app_bg): View = object : FrameLayout(this) {
         override fun onMeasure(w: Int, h: Int) {
             val width = MeasureSpec.getSize(w)
             super.onMeasure(w, MeasureSpec.makeMeasureSpec((width * 0.62f).toInt(), MeasureSpec.EXACTLY))
@@ -1012,7 +1043,7 @@ class MainActivity : AppCompatActivity() {
     }.apply {
         addView(ImageView(this@MainActivity).apply {
             setImageBitmap(runCatching {
-                BitmapFactory.decodeResource(resources, R.drawable.app_bg, BitmapFactory.Options().apply { inSampleSize = 2 })
+                BitmapFactory.decodeResource(resources, res, BitmapFactory.Options().apply { inSampleSize = 2 })
             }.getOrNull())
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
@@ -1142,6 +1173,7 @@ class MainActivity : AppCompatActivity() {
     /** Ô màu tròn (cầu vồng / pha màu vẽ dải màu). */
     private fun colorSwatch(id: String) = View(this).apply {
         val cols = when (id) {
+            "gold" -> intArrayOf(0xFFFFF7D6.toInt(), 0xFFF0D690.toInt(), 0xFFD6AE60.toInt())
             "rainbow" -> intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(), 0xFF34C759.toInt(),
                 0xFF00C7FF.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt())
             "mix" -> intArrayOf(0xFF3CDCFF.toInt(), 0xFFFF465A.toInt(), 0xFFBE64FF.toInt(), 0xFFFFDC3C.toInt())
@@ -1153,7 +1185,7 @@ class MainActivity : AppCompatActivity() {
             "yellow" -> intArrayOf(0xFFFFD43B.toInt(), 0xFFFFD43B.toInt())
             else -> intArrayOf(Color.WHITE, Color.WHITE)
         }
-        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, cols).apply {
+        background = GradientDrawable(if (id == "gold") GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.LEFT_RIGHT, cols).apply {
             shape = GradientDrawable.OVAL
             setStroke(dpi(1f), ColorUtils.setAlphaComponent(GlassStyle.TEXT, 60))
         }
