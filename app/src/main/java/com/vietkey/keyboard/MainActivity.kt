@@ -835,7 +835,7 @@ class MainActivity : AppCompatActivity() {
         val neon = cur.isNeon
         val appearance = when (cur) {
             ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3
-            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR, ThemePresets.NEON -> -1; else -> 0
+            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR, ThemePresets.NEON_PACK -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -890,7 +890,7 @@ class MainActivity : AppCompatActivity() {
         val tNeon = bgTile("Neon", neon, drumTile(R.drawable.neon_thumb), null) {
             if (!neon) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
-                prefs.setTheme(ThemePresets.NEON.id)
+                prefs.setTheme(ThemePresets.NEON_PACK.id)
                 prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
                 refreshCurrent()
             }
