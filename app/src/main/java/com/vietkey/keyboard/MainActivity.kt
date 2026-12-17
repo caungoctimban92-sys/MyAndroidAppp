@@ -830,9 +830,10 @@ class MainActivity : AppCompatActivity() {
         val cur = ThemePresets.byId(st.themeId)
         val angel = cur.isAngel
         val tet = cur.isTet
+        val devil = cur.isDevil
         val appearance = when (cur) {
             ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3
-            ThemePresets.ANGEL, ThemePresets.TET -> -1; else -> 0
+            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -876,8 +877,20 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
-        // 3 cột như hàng hình nền (chừa chỗ cho các bộ sau) → ô cân đối
-        listOf(tAngel, tTet, View(this)).forEachIndexed { i, v ->
+        val tDevil = bgTile("Ác quỷ", devil, drumTile(R.drawable.devil_thumb), null) {
+            if (!devil) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+                prefs.setTheme(ThemePresets.DEVIL.id)
+                // đi kèm: chữ lửa kiểu SQT New Rocker + cánh dơi lửa & sừng (vẫn đổi được sau)
+                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "new_rocker")
+                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "fire")
+                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_ac_quy")
+                prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
+                refreshCurrent()
+            }
+        }
+        // 3 cột như hàng hình nền → ô cân đối
+        listOf(tAngel, tTet, tDevil).forEachIndexed { i, v ->
             packs.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
             })
@@ -886,7 +899,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(label("Hình nền cố định, không đổi được · vẫn đổi được chữ ở đệm dưới và kích thước", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(14f), dpi(10f), dpi(14f), 0)
         })
-        if (angel || tet) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
+        if (angel || tet || devil) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
 
         // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
         body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
@@ -1192,6 +1205,7 @@ class MainActivity : AppCompatActivity() {
     private fun colorSwatch(id: String) = View(this).apply {
         val cols = when (id) {
             "gold" -> intArrayOf(0xFFFFF7D6.toInt(), 0xFFF0D690.toInt(), 0xFFD6AE60.toInt())
+            "fire" -> intArrayOf(0xFFFFEC96.toInt(), 0xFFFF9F32.toInt(), 0xFFB41E0A.toInt())
             "rainbow" -> intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(), 0xFF34C759.toInt(),
                 0xFF00C7FF.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt())
             "mix" -> intArrayOf(0xFF3CDCFF.toInt(), 0xFFFF465A.toInt(), 0xFFBE64FF.toInt(), 0xFFFFDC3C.toInt())
@@ -1203,7 +1217,7 @@ class MainActivity : AppCompatActivity() {
             "yellow" -> intArrayOf(0xFFFFD43B.toInt(), 0xFFFFD43B.toInt())
             else -> intArrayOf(Color.WHITE, Color.WHITE)
         }
-        background = GradientDrawable(if (id == "gold") GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.LEFT_RIGHT, cols).apply {
+        background = GradientDrawable(if (id == "gold" || id == "fire") GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.LEFT_RIGHT, cols).apply {
             shape = GradientDrawable.OVAL
             setStroke(dpi(1f), ColorUtils.setAlphaComponent(GlassStyle.TEXT, 60))
         }

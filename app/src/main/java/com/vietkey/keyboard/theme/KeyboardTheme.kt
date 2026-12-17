@@ -58,7 +58,9 @@ data class KeyboardTheme(
     /** Bộ giao diện "Tết": phím lông đỏ/kem/vàng, nền lông đỏ, đệm dưới kỳ lân & pháo. */
     val isTet: Boolean get() = id == "tet"
     /** Bộ giao diện có hình nền riêng, cố định (không theo lựa chọn hình nền). */
-    val hasFixedBg: Boolean get() = isAngel || isTet
+    val hasFixedBg: Boolean get() = isAngel || isTet || isDevil
+    /** Bộ giao diện "Ác quỷ": phím kính đen viền đỏ, lửa dưới chân phím, phím cách dung nham. */
+    val isDevil: Boolean get() = id == "devil"
 }
 
 object ThemePresets {
@@ -294,7 +296,35 @@ object ThemePresets {
         pillColor = Color.parseColor("#33FFE3A6"),
     )
 
-    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET)
+    /** Ác quỷ: phím vẽ bằng ảnh tách từ ảnh mẫu (KeyboardView), chữ trắng hồng phát sáng đỏ. */
+    val DEVIL = KeyboardTheme(
+        id = "devil",
+        name = "Ác quỷ",
+        backgroundTop = Color.parseColor("#0E0404"),
+        backgroundBottom = Color.parseColor("#1C0706"),
+        keyColor = Color.parseColor("#331A0A0A"),
+        specialKeyColor = Color.parseColor("#331A0A0A"),
+        accentKeyColor = Color.parseColor("#66C0200A"),
+        pressedKeyColor = Color.parseColor("#55FF5A2A"),
+        textColor = Color.parseColor("#FFE6DC"),
+        specialTextColor = Color.parseColor("#FFE6DC"),
+        accentTextColor = Color.parseColor("#FFE6DC"),
+        hintColor = Color.parseColor("#FF9A7A"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#FF4A1A"),
+        glassHighlight = false,
+        keyShadowColor = Color.parseColor("#66000000"),
+        toolbarColor = Color.parseColor("#FFC2B0"),
+        previewBackground = Color.parseColor("#F21A0606"),
+        previewTextColor = Color.parseColor("#FFE6DC"),
+        previewBorderColor = Color.parseColor("#FF4A1A"),
+        isDark = true,
+        iosPanel = true,
+        pillColor = Color.parseColor("#33FF6A3A"),
+    )
+
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET, DEVIL)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
@@ -303,6 +333,7 @@ object ThemePresets {
         LIQUID.id -> LIQUID
         ANGEL.id -> ANGEL
         TET.id -> TET
+        DEVIL.id -> DEVIL
         else -> DEFAULT
     }
 

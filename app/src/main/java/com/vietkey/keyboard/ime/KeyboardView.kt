@@ -448,6 +448,11 @@ class KeyboardView @JvmOverloads constructor(
             drawKeyContent(canvas, key, r)
             return
         }
+        if (theme.isDevil) {
+            drawDevilKey(canvas, key, r, radius)
+            drawKeyContent(canvas, key, r)
+            return
+        }
 
         // 1. Bóng đổ
         theme.keyShadowColor?.let { shadow ->
@@ -537,10 +542,10 @@ class KeyboardView @JvmOverloads constructor(
     }
     private val enterHasBakedArrow get() = enterAction.label == null && enterAction.iconRes == R.drawable.ic_enter
 
-    /** Phím đã có sẵn biểu tượng trong ảnh (Xoá, Enter thường) → không vẽ đè icon. */
-    private fun angelIconBaked(key: Key): Boolean = theme.isAngel && keyboard?.mode != KeyboardMode.EMOJI &&
+    /** Phím đã có sẵn biểu tượng trong ảnh (Xoá, Enter thường, Shift tắt, emoji Ác quỷ) → không vẽ đè icon. */
+    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil) && keyboard?.mode != KeyboardMode.EMOJI &&
         (key.type == KeyType.DELETE || (key.type == KeyType.ENTER && enterHasBakedArrow) ||
-            (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF))
+            (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF) || (theme.isDevil && key.type == KeyType.EMOJI))
 
     private val angelBmps = HashMap<String, Bitmap>()
     private fun angelBmp(name: String, res: Int): Bitmap? = angelBmps[name] ?: runCatching {
@@ -678,6 +683,30 @@ class KeyboardView @JvmOverloads constructor(
         canvas.drawBitmap(fl, null, angelRect, angelPaint)
         angelRect.set(r.right - unitW * 0.07f - w, by - h, r.right - unitW * 0.07f, by)
         canvas.drawBitmap(fr, null, angelRect, angelPaint)
+    }
+
+    // ================================================================= giao diện Ác quỷ
+
+    /** Ảnh phím tách từ ảnh mẫu Ác quỷ. */
+    private fun devilRes(key: Key): Int = when {
+        keyboard?.mode == KeyboardMode.EMOJI -> if (key.type == KeyType.SPACE) R.drawable.devil_space else R.drawable.devil_num
+        key.type == KeyType.SPACE -> R.drawable.devil_space
+        key.type == KeyType.DELETE -> R.drawable.devil_delete
+        key.type == KeyType.SHIFT -> if (shiftState == ShiftState.OFF) R.drawable.devil_shift else R.drawable.devil_shift_blank
+        key.type == KeyType.ENTER -> if (enterHasBakedArrow) R.drawable.devil_enter else R.drawable.devil_enter_blank
+        key.type == KeyType.EMOJI -> R.drawable.devil_emoji
+        key.type == KeyType.MODE || key.type == KeyType.EMOJI_NAV -> R.drawable.devil_mode
+        key.type == KeyType.CHAR && key.label.length == 1 && key.label[0].isDigit() -> R.drawable.devil_num
+        else -> R.drawable.devil_key // phím chữ: kính đen, lửa dưới chân
+    }
+
+    private fun drawDevilKey(canvas: Canvas, key: Key, r: RectF, radius: Float) {
+        val b = angelBmp("d" + devilRes(key), devilRes(key)) ?: return
+        fillPaint.shader = null
+        fillPaint.color = 0x66000000
+        r.offset(0f, dp(1f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(1f))
+        angelPaint.alpha = 255
+        canvas.drawBitmap(b, null, r, angelPaint)
     }
 
     // ================================================================= giao diện Tết
@@ -876,8 +905,9 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet || theme.isAngel) tetTypeface else normalTypeface
-        if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
+        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil) tetTypeface else normalTypeface
+        if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
+        else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
         else if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
             else textPaint.setShadowLayer(dp(2.5f), 0f, 0f, 0xCCFFFFFF.toInt())
