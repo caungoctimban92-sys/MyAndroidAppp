@@ -718,7 +718,7 @@ class KeyboardView @JvmOverloads constructor(
         }
         if (h >= 360f) h -= 360f
         if (h < 0f) h += 360f
-        neonHsv[0] = h; neonHsv[1] = 0.82f; neonHsv[2] = 1f
+        neonHsv[0] = h; neonHsv[1] = 0.68f; neonHsv[2] = 1f
         return Color.HSVToColor(neonHsv)
     }
 
@@ -738,7 +738,7 @@ class KeyboardView @JvmOverloads constructor(
         fillPaint.shader = null
         fillPaint.color = Color.argb(240, 10, 11, 20)
         canvas.drawRoundRect(r, radius, radius, fillPaint)
-        val sw = dp(1.9f)
+        val sw = dp(1.5f)
         val inset = sw / 2f
         angelRect.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
         val c = neonColor(key)
@@ -752,9 +752,10 @@ class KeyboardView @JvmOverloads constructor(
             strokePaint.color = c
         }
         // quầng sáng ngoài (phát sáng neon) + viền sắc nét
-        strokePaint.strokeWidth = sw * 2.2f
-        strokePaint.alpha = 110
-        strokePaint.setShadowLayer(dp(7f), 0f, 0f, c)
+        // quầng sáng sát viền, mỏng (ảnh mẫu nét, không nhoè)
+        strokePaint.strokeWidth = sw * 1.2f
+        strokePaint.alpha = 130
+        strokePaint.setShadowLayer(dp(4.5f), 0f, dp(0.6f), ColorUtils.setAlphaComponent(c, 190))
         canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
         strokePaint.clearShadowLayer()
         strokePaint.alpha = 255
@@ -996,9 +997,9 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar || theme.isNeon) tetTypeface else normalTypeface
+        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else normalTypeface
         if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
-        else if (theme.isNeon && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, textColorFor(key))
+        else if (theme.isNeon && !emoji) textPaint.clearShadowLayer() // chữ neon nét, không quầng
         else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
         else if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
