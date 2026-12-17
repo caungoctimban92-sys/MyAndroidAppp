@@ -1000,6 +1000,22 @@ class KeyboardView @JvmOverloads constructor(
             hintPaint.textSize = rowHeight * 0.19f
             canvas.drawText(languageTag, r.right - dp(8f), r.bottom - dp(7f), hintPaint)
         }
+        if (theme.isNeon && key.type == KeyType.SPACE && keyboard?.mode != KeyboardMode.EMOJI && label.isEmpty()) {
+            // như ảnh mẫu: tên bàn phím giữa phím cách, chữ đậm tím → hồng
+            textPaint.typeface = tetTypeface
+            textPaint.clearShadowLayer()
+            textPaint.textSize = rowHeight * 0.3f
+            val t = "Vie-KeyBoard"
+            val tw = textPaint.measureText(t)
+            if (tw > r.width() - dp(30f)) textPaint.textSize *= (r.width() - dp(30f)) / tw
+            val w2 = textPaint.measureText(t)
+            textPaint.shader = LinearGradient(r.centerX() - w2 / 2f, 0f, r.centerX() + w2 / 2f, 0f,
+                Color.rgb(176, 110, 255), Color.rgb(236, 96, 214), Shader.TileMode.CLAMP)
+            textPaint.color = Color.WHITE
+            canvas.drawText(t, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+            textPaint.shader = null
+            return
+        }
         if (label.isEmpty()) return
 
         val emoji = keyboard?.mode == KeyboardMode.EMOJI && key.type == KeyType.CHAR
