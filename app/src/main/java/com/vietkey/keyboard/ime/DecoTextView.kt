@@ -63,6 +63,18 @@ class DecoTextView @JvmOverloads constructor(
         invalidate()
     }
 
+    private var safeFrom = Float.NaN
+    private var safeTo = Float.NaN
+
+    /** Giới hạn bề ngang chữ trong [from, to] (toạ độ của view này), NaN = cả view. */
+    fun setSafeRange(from: Float, to: Float) {
+        val same = (from.isNaN() && safeFrom.isNaN() || kotlin.math.abs(from - safeFrom) < 0.5f) &&
+            (to.isNaN() && safeTo.isNaN() || kotlin.math.abs(to - safeTo) < 0.5f)
+        if (same) return
+        safeFrom = from; safeTo = to
+        invalidate()
+    }
+
     private fun decode(res: Int): Bitmap? = runCatching { BitmapFactory.decodeResource(resources, res) }.getOrNull()
 
     override fun onDraw(canvas: Canvas) {
@@ -70,7 +82,10 @@ class DecoTextView @JvmOverloads constructor(
         val text = s.text.trim()
         if (text.isEmpty() || width <= 0 || height <= 0) return
         val padX = dp(4f)
-        val availW = width - padX * 2
+        val rangeL = if (safeFrom.isNaN()) padX else maxOf(padX, safeFrom)
+        val rangeR = if (safeTo.isNaN()) width - padX else minOf(width - padX, safeTo)
+        if (rangeR - rangeL < dp(24f)) return
+        val availW = rangeR - rangeL
         // chừa 4dp phía dưới để chữ/icon không chạm thanh vuốt Home
         val availH = height - dp(4f)
         val gap = dp(5f)
@@ -101,7 +116,7 @@ class DecoTextView @JvmOverloads constructor(
             size *= 0.94f
         }
         val total = tw + iconsW
-        var x = (width - total) / 2f
+        var x = (rangeL + rangeR - total) / 2f
         val cy = availH / 2f
         val haloShift = if (halo) size * 0.11f else 0f // chữ lùi xuống nhường chỗ hào quang
 

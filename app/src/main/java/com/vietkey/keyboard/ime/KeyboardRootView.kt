@@ -417,6 +417,7 @@ class KeyboardRootView @JvmOverloads constructor(
         bottomBar.layoutParams = bottomBar.layoutParams.apply { height = dp(38f + raise).toInt() }
         // quả địa cầu, micro & dòng chữ trang trí luôn thẳng hàng giữa phần đệm
         bottomBar.gravity = Gravity.CENTER_VERTICAL
+        if (!theme.isTet) decoText.setSafeRange(Float.NaN, Float.NaN)
         decoText.setStyle(
             if (settings.decoOn && settings.decoText.isNotBlank())
                 DecoTextView.Style(settings.decoText, settings.decoFont, settings.decoColor, settings.decoIcon)
@@ -433,7 +434,7 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private fun loadBackground(settings: KeyboardSettings) {
         val path = settings.bgImagePath
-        val key = if (theme.isAngel) "angel" else when (settings.bgKind) {
+        val key = if (theme.isAngel) "angel" else if (theme.isTet) "tet" else when (settings.bgKind) {
             KeyboardSettings.BG_DRUM -> "drum"
             KeyboardSettings.BG_PHOTO -> path?.let { "$it@${settings.bgImageStamp}" }
             else -> null
@@ -447,9 +448,12 @@ class KeyboardRootView @JvmOverloads constructor(
         val token = ++bgToken
         val targetW = resources.displayMetrics.widthPixels
         BG_EXECUTOR.execute {
-            val bmp = if (key == "drum" || key == "angel") runCatching {
-                BitmapFactory.decodeResource(resources,
-                    if (key == "angel") com.vietkey.keyboard.R.drawable.angel_bg else com.vietkey.keyboard.R.drawable.app_bg)
+            val bmp = if (key == "drum" || key == "angel" || key == "tet") runCatching {
+                BitmapFactory.decodeResource(resources, when (key) {
+                    "angel" -> com.vietkey.keyboard.R.drawable.angel_bg
+                    "tet" -> com.vietkey.keyboard.R.drawable.tet_bg
+                    else -> com.vietkey.keyboard.R.drawable.app_bg
+                })
             }.getOrNull() else decodeSampled(path!!, targetW)
             post {
                 if (token == bgToken) {
@@ -482,7 +486,7 @@ class KeyboardRootView @JvmOverloads constructor(
         dstRect.set(0f, 0f, w.toFloat(), h.toFloat())
         c.drawBitmap(src, srcRect, dstRect, bitmapPaint)
         // Thiên thần: giữ nguyên ảnh sáng (phím tự có viền vàng), không làm tối, không kính khúc xạ
-        if (theme.isAngel) { lensSource = null; return out }
+        if (theme.hasFixedBg) { lensSource = null; return out }
         // Tự đo độ sáng ảnh rồi làm tối vừa đủ để chữ trắng trên phím luôn rõ
         // (ảnh phong cảnh sáng → tối nhiều; trống đồng vốn tối → gần như giữ nguyên). Tối: sâu hơn.
         val dark = theme.id.startsWith(ThemePresets.GLASS_DARK.id)
@@ -836,6 +840,7 @@ class KeyboardRootView @JvmOverloads constructor(
             }
             canvas.drawBitmap(baked, bgRect.left, bgRect.top, bitmapPaint)
             drawLensLayer(canvas)
+            if (theme.isTet && !floating) drawTetPad(canvas)
         } else {
             val key = "${bgRect.top}-${bgRect.bottom}-${theme.id}"
             if (bgShader == null || bgShaderKey != key) {
@@ -992,8 +997,37 @@ class KeyboardRootView @JvmOverloads constructor(
         linePaint.style = Paint.Style.FILL
     }
 
+    // ---- Tết: ảnh kỳ lân & pháo ở đệm dưới — co giãn theo chiều cao đệm, giữ đúng tỉ lệ (không méo)
+    private var tetPad: Bitmap? = null
+    private val padRect = Rect()
+    private val padDst = RectF()
+    private val decoRect = Rect()
+
+    private fun drawTetPad(canvas: Canvas) {
+        if (bottomBar.visibility != View.VISIBLE || bottomBar.height <= 0) return
+        val art = tetPad ?: runCatching {
+            BitmapFactory.decodeResource(resources, com.vietkey.keyboard.R.drawable.tet_pad)
+        }.getOrNull()?.also { tetPad = it } ?: return
+        padRect.set(0, 0, bottomBar.width, bottomBar.height)
+        offsetDescendantRectToMyCoords(bottomBar, padRect)
+        val h = padRect.height().toFloat()
+        // vừa chiều cao; nếu rộng quá màn hình thì vừa chiều ngang (vẫn giữ tỉ lệ)
+        val scale = min(h / art.height, width.toFloat() / art.width)
+        val w = art.width * scale
+        val ah = art.height * scale
+        val left = (width - w) / 2f
+        val top = padRect.top + (h - ah) / 2f
+        padDst.set(left, top, left + w, top + ah)
+        canvas.drawBitmap(art, null, padDst, bitmapPaint)
+        // chữ trang trí nằm giữa kỳ lân (bên trái) và pháo (bên phải)
+        decoRect.set(0, 0, 1, 1)
+        offsetDescendantRectToMyCoords(decoText, decoRect)
+        val off = decoRect.left.toFloat()
+        decoText.setSafeRange(left + w * TET_TEXT_FROM - off, left + w * TET_TEXT_TO - off)
+    }
+
     /** Màu chữ đặt thẳng trên tấm nền (gợi ý, tìm kiếm): Trong suốt có chữ phím đen nhưng nền tấm vẫn tối-trong → chữ trắng. */
-    private val panelTextColor get() = if (theme.clearLike || theme.isAngel) theme.toolbarColor else theme.textColor
+    private val panelTextColor get() = if (theme.clearLike || theme.hasFixedBg) theme.toolbarColor else theme.textColor
 
     private fun panelAlpha(): Int = when {
         theme.isLiquid -> 26 // Kính lỏng: ánh rất nhẹ ≈10% (phím có viền + bóng nên vẫn nổi trên nền trắng)
@@ -1007,6 +1041,9 @@ class KeyboardRootView @JvmOverloads constructor(
         private const val MAX_SUGGESTIONS = 3
         /** Bàn phím thả nổi rộng 84% màn hình → còn chỗ để kéo sang hai bên. */
         private const val FLOAT_WIDTH = 0.84f
+        /** Khoảng trống giữa kỳ lân và pháo trong ảnh đệm Tết (tỉ lệ theo bề ngang ảnh). */
+        private const val TET_TEXT_FROM = 0.30f
+        private const val TET_TEXT_TO = 0.72f
 
         private val BG_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r ->
             Thread(r, "vietkey-bg").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }

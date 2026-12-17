@@ -194,6 +194,8 @@ class KeyboardView @JvmOverloads constructor(
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val normalTypeface: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val tetTypeface: Typeface = Typeface.create("sans-serif", Typeface.BOLD) // chữ đậm như ảnh mẫu Tết
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) // chữ dày hơn như iPhone
@@ -343,7 +345,9 @@ class KeyboardView @JvmOverloads constructor(
             val rh = rowHeightAt(ri)
             val rowWeight = row.sumOf { it.width.toDouble() }.toFloat()
             var x = padSide + (kb.maxRowWeight - rowWeight) * unit / 2f
+            var ci = 0
             for (key in row) {
+                if (key.type != KeyType.SPACER) key.col = ci++
                 val w = key.width * unit
                 key.bounds.set(x, y, x + w, y + rh)
                 cacheValid = false
@@ -406,11 +410,20 @@ class KeyboardView @JvmOverloads constructor(
         else -> theme.specialKeyColor
     }
 
-    private fun textColorFor(key: Key): Int = when (key.type) {
+    private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else when (key.type) {
         KeyType.CHAR, KeyType.SPACE -> theme.textColor
         KeyType.ENTER -> theme.accentTextColor
         KeyType.SHIFT -> if (shiftLit) 0xFF111114.toInt() else if (shiftState != ShiftState.OFF) theme.glowColor else theme.specialTextColor
         else -> theme.specialTextColor
+    }
+
+    /** Tết: chữ kem trên phím đỏ, đỏ sẫm trên phím kem/vàng; Enter mũi tên vàng; Shift bật → vàng. */
+    private fun tetTextColor(key: Key): Int = when {
+        key.type == KeyType.ENTER -> TET_GOLD
+        key.type == KeyType.SHIFT -> if (shiftState != ShiftState.OFF) TET_GOLD else TET_CREAM
+        key.type == KeyType.SPACE -> TET_DARK
+        furOf(key) == Fur.RED -> TET_CREAM
+        else -> TET_DARK
     }
 
     private fun withOpacity(color: Int, factor: Float): Int {
@@ -426,6 +439,11 @@ class KeyboardView @JvmOverloads constructor(
         val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
         if (theme.isAngel) {
             drawAngelKey(canvas, key, r, radius, press)
+            drawKeyContent(canvas, key, r)
+            return
+        }
+        if (theme.isTet) {
+            drawTetKey(canvas, key, r, radius)
             drawKeyContent(canvas, key, r)
             return
         }
@@ -588,6 +606,98 @@ class KeyboardView @JvmOverloads constructor(
         canvas.drawBitmap(wr, null, angelRect, angelPaint)
     }
 
+    // ================================================================= giao diện Tết
+
+    private enum class Fur { RED, CREAM, GOLD }
+    private val tetSkins = HashMap<String, Bitmap>()
+    private val tetSrc = android.graphics.Rect()
+    private val tetDst = RectF()
+
+    private fun tetSkin(name: String, res: Int): Bitmap? = tetSkins[name] ?: runCatching {
+        BitmapFactory.decodeResource(resources, res)
+    }.getOrNull()?.also { tetSkins[name] = it }
+
+    /** Màu lông của phím: đỏ / kem / vàng xen kẽ như ảnh mẫu; số & phím chức năng màu vàng. */
+    private fun furOf(key: Key): Fur = when (key.type) {
+        KeyType.SHIFT, KeyType.ENTER -> Fur.RED
+        KeyType.DELETE, KeyType.MODE, KeyType.EMOJI -> Fur.GOLD
+        KeyType.CHAR -> if (key.label.length == 1 && key.label[0].isDigit()) Fur.GOLD
+            else if (keyboard?.mode == KeyboardMode.EMOJI) Fur.CREAM
+            else when (key.col % 3) { 0 -> Fur.RED; 1 -> Fur.CREAM; else -> Fur.GOLD }
+        else -> Fur.CREAM
+    }
+
+    private fun drawTetKey(canvas: Canvas, key: Key, r: RectF, radius: Float) {
+        // bóng đỏ sẫm mềm dưới phím
+        fillPaint.shader = null
+        fillPaint.color = withOpacity(theme.keyShadowColor ?: 0, 1f)
+        r.offset(0f, dp(1.6f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(1.6f))
+        val emojiMode = keyboard?.mode == KeyboardMode.EMOJI
+        if (key.type == KeyType.EMOJI) {
+            // phím emoji: đầu kỳ lân, giữ tỉ lệ, căn giữa
+            val b = tetSkin("emoji", R.drawable.tet_key_emoji) ?: return
+            val s = min(r.width() / b.width, r.height() / b.height)
+            val w = b.width * s; val h = b.height * s
+            tetDst.set(r.centerX() - w / 2f, r.centerY() - h / 2f, r.centerX() + w / 2f, r.centerY() + h / 2f)
+            canvas.drawBitmap(b, null, tetDst, tetPaint)
+            return
+        }
+        if (key.type == KeyType.SPACE && !emojiMode) {
+            tetSkin("space", R.drawable.tet_key_space)?.let { drawSliced(canvas, it, r, 0.36f) }
+            return
+        }
+        val b = when (furOf(key)) {
+            Fur.RED -> tetSkin("red", R.drawable.tet_key_red)
+            Fur.CREAM -> tetSkin("cream", R.drawable.tet_key_cream)
+            Fur.GOLD -> tetSkin("gold", R.drawable.tet_key_gold)
+        } ?: return
+        drawSliced(canvas, b, r, 0.45f)
+    }
+
+    private val tetPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /**
+     * Vẽ ảnh phím theo 3 lát: 2 đầu giữ tỉ lệ theo chiều cao, phần giữa lặp lại (phản chiếu xen kẽ)
+     * → phím rộng (Space, Enter, Shift) không bị kéo méo lông. Phím hẹp: ghép nửa trái + nửa phải.
+     */
+    private fun drawSliced(canvas: Canvas, b: Bitmap, r: RectF, cap: Float) {
+        val s = r.height() / b.height
+        val capSrc = (b.width * cap).toInt()
+        val capW = capSrc * s
+        if (capW * 2f >= r.width()) {
+            val halfSrc = (r.width() / 2f / s).toInt().coerceIn(1, b.width / 2)
+            tetSrc.set(0, 0, halfSrc, b.height); tetDst.set(r.left, r.top, r.centerX() + 0.5f, r.bottom)
+            canvas.drawBitmap(b, tetSrc, tetDst, tetPaint)
+            tetSrc.set(b.width - halfSrc, 0, b.width, b.height); tetDst.set(r.centerX() - 0.5f, r.top, r.right, r.bottom)
+            canvas.drawBitmap(b, tetSrc, tetDst, tetPaint)
+            return
+        }
+        tetSrc.set(0, 0, capSrc, b.height); tetDst.set(r.left, r.top, r.left + capW, r.bottom)
+        canvas.drawBitmap(b, tetSrc, tetDst, tetPaint)
+        tetSrc.set(b.width - capSrc, 0, b.width, b.height); tetDst.set(r.right - capW, r.top, r.right, r.bottom)
+        canvas.drawBitmap(b, tetSrc, tetDst, tetPaint)
+        // giữa: lát giữa ảnh, lặp & phản chiếu xen kẽ
+        val midSrcW = (b.width - 2 * capSrc).coerceAtLeast(1)
+        val tileW = midSrcW * s
+        val x0 = r.left + capW - 0.5f
+        val x1 = r.right - capW + 0.5f
+        canvas.save()
+        canvas.clipRect(x0, r.top, x1, r.bottom)
+        var x = x0
+        var flip = false
+        tetSrc.set(capSrc, 0, capSrc + midSrcW, b.height)
+        while (x < x1) {
+            tetDst.set(x, r.top, x + tileW + 0.5f, r.bottom)
+            if (flip) {
+                canvas.save(); canvas.scale(-1f, 1f, tetDst.centerX(), 0f)
+                canvas.drawBitmap(b, tetSrc, tetDst, tetPaint); canvas.restore()
+            } else canvas.drawBitmap(b, tetSrc, tetDst, tetPaint)
+            x += tileW
+            flip = !flip
+        }
+        canvas.restore()
+    }
+
     private fun drawGlow(canvas: Canvas, r: RectF, radius: Float, press: Float) {
         run {
             for (i in 3 downTo 1) {
@@ -672,7 +782,9 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        if (theme.id.endsWith("_img")) {
+        textPaint.typeface = if (theme.isTet) tetTypeface else normalTypeface
+        if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
+        else if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
             else textPaint.setShadowLayer(dp(2.5f), 0f, 0f, 0xCCFFFFFF.toInt())
         }
@@ -1071,6 +1183,9 @@ class KeyboardView @JvmOverloads constructor(
         )
         private val ANGEL_GOLD_POS = floatArrayOf(0f, 0.55f, 1f)
         private val ANGEL_ICON = Color.rgb(176, 128, 50)
+        private val TET_CREAM = Color.rgb(255, 241, 214)
+        private val TET_DARK = Color.rgb(142, 26, 26)
+        private val TET_GOLD = Color.rgb(244, 200, 80)
         private const val REPEAT_START_DELAY_MS = 420L
         private const val REPEAT_INTERVAL_MS = 65L // ~15 ký tự/giây
         private const val REPEAT_FAST_MS = 40L // giữ lâu: ~25 ký tự/giây

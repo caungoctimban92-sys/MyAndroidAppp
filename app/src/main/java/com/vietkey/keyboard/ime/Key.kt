@@ -39,6 +39,8 @@ class Key(
 ) {
     /** Vùng chạm (đã tính trong KeyboardView.layoutKeys). */
     val bounds = RectF()
+    /** Thứ tự phím trong hàng (bỏ ô trống) — để tô màu xen kẽ (giao diện Tết). */
+    var col: Int = 0
 
     val output: String get() = text ?: label
     val isRepeatable: Boolean get() = type == KeyType.DELETE

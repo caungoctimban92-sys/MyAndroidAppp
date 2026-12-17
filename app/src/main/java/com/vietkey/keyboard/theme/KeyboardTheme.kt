@@ -55,6 +55,10 @@ data class KeyboardTheme(
     val clearLike: Boolean get() = id == "clear" || id == "liquid"
     /** Bộ giao diện "Thiên thần": hình nền cố định + phím kính viền vàng (vẽ riêng trong KeyboardView). */
     val isAngel: Boolean get() = id == "angel"
+    /** Bộ giao diện "Tết": phím lông đỏ/kem/vàng, nền lông đỏ, đệm dưới kỳ lân & pháo. */
+    val isTet: Boolean get() = id == "tet"
+    /** Bộ giao diện có hình nền riêng, cố định (không theo lựa chọn hình nền). */
+    val hasFixedBg: Boolean get() = isAngel || isTet
 }
 
 object ThemePresets {
@@ -262,7 +266,35 @@ object ThemePresets {
         pillColor = Color.parseColor("#B3FFFFFF"),
     )
 
-    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL)
+    /** Tết: phím lông (vẽ bằng ảnh trong KeyboardView), chữ đỏ sẫm / kem, nền lông đỏ. */
+    val TET = KeyboardTheme(
+        id = "tet",
+        name = "Tết",
+        backgroundTop = Color.parseColor("#9E1418"),
+        backgroundBottom = Color.parseColor("#7E0E12"),
+        keyColor = Color.parseColor("#FFF3E2"),
+        specialKeyColor = Color.parseColor("#F1C878"),
+        accentKeyColor = Color.parseColor("#D3262A"),
+        pressedKeyColor = Color.parseColor("#55FFFFFF"),
+        textColor = Color.parseColor("#8E1A1A"),
+        specialTextColor = Color.parseColor("#8E1A1A"),
+        accentTextColor = Color.parseColor("#F4C850"),
+        hintColor = Color.parseColor("#B86A2A"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#F4C850"),
+        glassHighlight = false,
+        keyShadowColor = Color.parseColor("#6E3C0000"),
+        toolbarColor = Color.parseColor("#FFE3A6"),
+        previewBackground = Color.parseColor("#FFFFF3E2"),
+        previewTextColor = Color.parseColor("#8E1A1A"),
+        previewBorderColor = Color.parseColor("#F1C878"),
+        isDark = true,
+        iosPanel = true,
+        pillColor = Color.parseColor("#33FFE3A6"),
+    )
+
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
@@ -270,6 +302,7 @@ object ThemePresets {
         CLEAR.id -> CLEAR
         LIQUID.id -> LIQUID
         ANGEL.id -> ANGEL
+        TET.id -> TET
         else -> DEFAULT
     }
 
@@ -285,7 +318,7 @@ object ThemePresets {
             if (night) GLASS_DARK else DEFAULT
         }
         // Thiên thần có hình nền riêng, cố định → bỏ qua lựa chọn hình nền
-        return if (base.isAngel || settings.bgKind == KeyboardSettings.BG_NONE) base else imageGlass(base)
+        return if (base.hasFixedBg || settings.bgKind == KeyboardSettings.BG_NONE) base else imageGlass(base)
     }
 
     /**

@@ -827,9 +827,12 @@ class MainActivity : AppCompatActivity() {
 
         // Giao diện: Sáng · Tối · iOS · Kính lỏng
         val card = section(body, "Giao diện")
-        val angel = ThemePresets.byId(st.themeId).isAngel
-        val appearance = when (ThemePresets.byId(st.themeId)) {
-            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3; ThemePresets.ANGEL -> -1; else -> 0
+        val cur = ThemePresets.byId(st.themeId)
+        val angel = cur.isAngel
+        val tet = cur.isTet
+        val appearance = when (cur) {
+            ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3
+            ThemePresets.ANGEL, ThemePresets.TET -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -858,8 +861,21 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
+        val tTet = bgTile("Tết", tet, drumTile(R.drawable.tet_thumb), null) {
+            if (!tet) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+                prefs.setTheme(ThemePresets.TET.id)
+                // đi kèm: chữ vàng kiểu SQT New Rocker, không icon (đã có kỳ lân & pháo ở đệm)
+                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "new_rocker")
+                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "gold")
+                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "none")
+                // đệm cao hơn một chút cho kỳ lân & pháo rõ (vẫn chỉnh lại được)
+                if (st.bottomPadDp < 16) prefs.putInt(KeyboardPrefs.KEY_BOTTOM_PAD, 16)
+                refreshCurrent()
+            }
+        }
         // 3 cột như hàng hình nền (chừa chỗ cho các bộ sau) → ô cân đối
-        listOf(tAngel, View(this), View(this)).forEachIndexed { i, v ->
+        listOf(tAngel, tTet, View(this)).forEachIndexed { i, v ->
             packs.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
             })
@@ -868,7 +884,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(label("Hình nền cố định, không đổi được · vẫn đổi được chữ ở đệm dưới và kích thước", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(14f), dpi(10f), dpi(14f), 0)
         })
-        if (angel) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
+        if (angel || tet) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
 
         // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
         body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
@@ -939,7 +955,7 @@ class MainActivity : AppCompatActivity() {
         val st = s
         val theme = ThemePresets.resolve(this, st)
         val smallTitle = label("Chủ đề", 14f, bold = true).apply { alpha = 0f }
-        val bgName = if (ThemePresets.byId(st.themeId).isAngel && !st.autoTheme) "Hình nền cố định" else when (st.bgKind) {
+        val bgName = if (ThemePresets.byId(st.themeId).hasFixedBg && !st.autoTheme) "Hình nền cố định" else when (st.bgKind) {
             KeyboardSettings.BG_DRUM -> "Trống đồng"; KeyboardSettings.BG_PHOTO -> "Ảnh của bạn"; else -> "Không nền"
         }
         val caption = label((if (st.autoTheme) "Tự động" else ThemePresets.byId(st.themeId).name) + " · " + bgName,
