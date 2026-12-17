@@ -41,6 +41,8 @@ class Key(
     val bounds = RectF()
     /** Thứ tự phím trong hàng (bỏ ô trống) — để tô màu xen kẽ (giao diện Tết). */
     var col: Int = 0
+    /** Hàng của phím (0 = hàng trên cùng) — để tô màu neon theo vị trí. */
+    var row: Int = 0
 
     val output: String get() = text ?: label
     val isRepeatable: Boolean get() = type == KeyType.DELETE

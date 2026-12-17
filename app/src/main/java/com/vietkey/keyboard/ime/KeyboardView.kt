@@ -347,6 +347,7 @@ class KeyboardView @JvmOverloads constructor(
             var x = padSide + (kb.maxRowWeight - rowWeight) * unit / 2f
             var ci = 0
             for (key in row) {
+                key.row = kb.rows.indexOf(row)
                 if (key.type != KeyType.SPACER) key.col = ci++
                 val w = key.width * unit
                 key.bounds.set(x, y, x + w, y + rh)
@@ -411,7 +412,8 @@ class KeyboardView @JvmOverloads constructor(
         else -> theme.specialKeyColor
     }
 
-    private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else if (theme.isCar) carTextColor(key) else when (key.type) {
+    private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else if (theme.isCar) carTextColor(key)
+        else if (theme.isNeon) neonColor(key) else when (key.type) {
         KeyType.CHAR, KeyType.SPACE -> theme.textColor
         KeyType.ENTER -> theme.accentTextColor
         KeyType.SHIFT -> if (shiftLit) 0xFF111114.toInt() else if (shiftState != ShiftState.OFF) theme.glowColor else theme.specialTextColor
@@ -452,6 +454,11 @@ class KeyboardView @JvmOverloads constructor(
         }
         if (theme.isTet) {
             drawTetKey(canvas, key, r, radius)
+            drawKeyContent(canvas, key, r)
+            return
+        }
+        if (theme.isNeon) {
+            drawNeonKey(canvas, key, r, radius)
             drawKeyContent(canvas, key, r)
             return
         }
@@ -692,6 +699,70 @@ class KeyboardView @JvmOverloads constructor(
         canvas.drawBitmap(fr, null, angelRect, angelPaint)
     }
 
+    // ================================================================= giao diện Neon
+
+    private val neonHsv = FloatArray(3)
+
+    /**
+     * Màu neon theo vị trí như ảnh mẫu: 2 hàng trên xanh lá → vàng → cam → đỏ (trái → phải),
+     * 2 hàng dưới xanh ngọc → xanh dương → tím → hồng.
+     */
+    private fun neonColorAt(xFrac: Float, rowIdx: Int, rows: Int): Int {
+        val t = xFrac.coerceIn(0f, 1f)
+        val fromBottom = rows - 1 - rowIdx
+        var h = when {
+            fromBottom <= 0 -> interp(t, NEON_BOTTOM)          // hàng dưới cùng: xanh dương → tím → hồng
+            fromBottom == 1 -> interp(t, NEON_ZROW)            // hàng Z: xanh ngọc → xanh dương → tím → hồng đỏ
+            fromBottom == 2 -> 130f - 130f * t                 // hàng A: xanh lá → vàng → đỏ
+            else -> 130f - 112f * t                            // hàng số & Q: xanh lá → vàng → cam
+        }
+        if (h >= 360f) h -= 360f
+        if (h < 0f) h += 360f
+        neonHsv[0] = h; neonHsv[1] = 0.82f; neonHsv[2] = 1f
+        return Color.HSVToColor(neonHsv)
+    }
+
+    /** Nội suy tuyến tính theo các mốc (t, hue). */
+    private fun interp(t: Float, pts: FloatArray): Float {
+        var i = 0
+        while (i + 3 < pts.size && t > pts[i + 2]) i += 2
+        val t0 = pts[i]; val h0 = pts[i + 1]; val t1 = pts[i + 2]; val h1 = pts[i + 3]
+        return h0 + (h1 - h0) * ((t - t0) / (t1 - t0)).coerceIn(0f, 1f)
+    }
+
+    private fun neonColor(key: Key, xFrac: Float = (key.bounds.centerX() / width.coerceAtLeast(1))): Int =
+        neonColorAt(xFrac, key.row, keyboard?.rows?.size ?: 5)
+
+    private fun drawNeonKey(canvas: Canvas, key: Key, r: RectF, radius: Float) {
+        // mặt phím đen
+        fillPaint.shader = null
+        fillPaint.color = Color.argb(240, 10, 11, 20)
+        canvas.drawRoundRect(r, radius, radius, fillPaint)
+        val sw = dp(1.9f)
+        val inset = sw / 2f
+        angelRect.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
+        val c = neonColor(key)
+        if (key.type == KeyType.SPACE) {
+            // phím cách: viền chuyển màu theo chiều ngang (tím → hồng như ảnh mẫu)
+            val w = width.coerceAtLeast(1).toFloat()
+            strokePaint.shader = LinearGradient(r.left, 0f, r.right, 0f,
+                neonColor(key, r.left / w), neonColor(key, r.right / w), Shader.TileMode.CLAMP)
+        } else {
+            strokePaint.shader = null
+            strokePaint.color = c
+        }
+        // quầng sáng ngoài (phát sáng neon) + viền sắc nét
+        strokePaint.strokeWidth = sw * 2.2f
+        strokePaint.alpha = 110
+        strokePaint.setShadowLayer(dp(7f), 0f, 0f, c)
+        canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
+        strokePaint.clearShadowLayer()
+        strokePaint.alpha = 255
+        strokePaint.strokeWidth = sw
+        canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
+        strokePaint.shader = null
+    }
+
     // ================================================================= giao diện Ác quỷ
 
     /** Ảnh phím tách từ ảnh mẫu Ác quỷ. */
@@ -925,8 +996,9 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else normalTypeface
+        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar || theme.isNeon) tetTypeface else normalTypeface
         if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
+        else if (theme.isNeon && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, textColorFor(key))
         else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
         else if (theme.id.endsWith("_img")) {
             if (theme.isDark) textPaint.setShadowLayer(dp(3f), 0f, dp(0.8f), 0xB3000000.toInt())
@@ -1367,6 +1439,9 @@ class KeyboardView @JvmOverloads constructor(
         private val ANGEL_HALO = Color.rgb(246, 230, 140) // vàng chanh nhạt như ảnh mẫu
         private val ANGEL_HALO_CORE = Color.rgb(255, 252, 214)
         private val ANGEL_HALO_GLOW = Color.argb(220, 255, 236, 150)
+        // màu neon lấy theo ảnh mẫu (mốc vị trí ngang → hue)
+        private val NEON_ZROW = floatArrayOf(0f, 180f, 0.2f, 185f, 0.3f, 200f, 0.4f, 225f, 0.5f, 285f, 0.6f, 330f, 0.75f, 345f, 1f, 355f)
+        private val NEON_BOTTOM = floatArrayOf(0f, 200f, 0.2f, 205f, 0.35f, 255f, 0.5f, 285f, 0.65f, 320f, 0.85f, 350f, 1f, 355f)
         private val TET_CREAM = Color.rgb(255, 241, 214)
         private val TET_DARK = Color.rgb(142, 26, 26)
         private val TET_GOLD = Color.rgb(244, 200, 80)

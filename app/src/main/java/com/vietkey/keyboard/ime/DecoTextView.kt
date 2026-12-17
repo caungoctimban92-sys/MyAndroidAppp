@@ -96,6 +96,7 @@ class DecoTextView @JvmOverloads constructor(
         val gold = s.color == "gold"
         val fire = s.color == "fire"
         val chrome = s.color == "chrome"
+        val neon = s.color == "neon"
         // icon cánh dơi lửa: thêm cặp sừng trên chữ cái đầu
         val horns = s.icon == "canh_ac_quy"
         // icon thiên thần: thêm vòng hào quang trên chữ cái đầu
@@ -138,7 +139,18 @@ class DecoTextView @JvmOverloads constructor(
 
         val baseline = cy - (bounds.top + bounds.bottom) / 2f + haloShift
         val sw = maxOf(dp(1.4f), size * 0.06f)
-        if (chrome) {
+        if (neon) {
+            // tím neon kim loại (như ảnh mẫu): quầng tím, viền trắng mảnh
+            glow.typeface = typeface; glow.textSize = size; glow.strokeWidth = sw * 1.4f
+            glow.color = Color.argb(150, 180, 80, 255)
+            glow.setShadowLayer(dp(8f), 0f, 0f, Color.argb(240, 170, 70, 255))
+            canvas.drawText(text, x, baseline, glow)
+            outline.color = Color.rgb(250, 240, 255)
+            outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 0.9f
+            outline.setShadowLayer(dp(2f), 0f, dp(1f), Color.argb(200, 40, 0, 80))
+            canvas.drawText(text, x, baseline, outline)
+            outline.color = Color.argb(215, 20, 16, 30)
+        } else if (chrome) {
             // vàng → bạc crôm (như chữ ảnh mẫu Siêu xe): viền đen, bóng đổ, ánh vàng nhẹ
             glow.typeface = typeface; glow.textSize = size; glow.strokeWidth = sw * 1.2f
             glow.color = Color.argb(90, 255, 200, 60)
@@ -180,7 +192,7 @@ class DecoTextView @JvmOverloads constructor(
         canvas.drawText(text, x, baseline, outline)
         }
         // quầng sáng neon
-        val glowColor = if (gold || fire || chrome) null else glowOf(s.color)
+        val glowColor = if (gold || fire || chrome || neon) null else glowOf(s.color)
         if (glowColor != null) {
             glow.typeface = typeface
             glow.textSize = size
@@ -193,6 +205,7 @@ class DecoTextView @JvmOverloads constructor(
         }
         // chữ
         fill.shader = if (gold) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, GOLD, GOLD_POS, Shader.TileMode.CLAMP)
+            else if (neon) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, NEON, NEON_POS, Shader.TileMode.CLAMP)
             else if (chrome) chromeShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
             else if (fire) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, FIRE, FIRE_POS, Shader.TileMode.CLAMP)
             else shaderOf(s.color, x, x + tw)
@@ -283,6 +296,9 @@ class DecoTextView @JvmOverloads constructor(
         // lửa: vàng sáng → cam → đỏ (như chữ ảnh mẫu Ác quỷ)
         private val FIRE = intArrayOf(Color.rgb(255, 236, 150), Color.rgb(255, 160, 50), Color.rgb(230, 80, 20), Color.rgb(170, 30, 10))
         private val FIRE_POS = floatArrayOf(0f, 0.35f, 0.7f, 1f)
+        // hồng → tím → xanh ngọc, ánh kim (chữ ảnh mẫu Neon)
+        private val NEON = intArrayOf(Color.rgb(255, 170, 240), Color.rgb(230, 90, 230), Color.rgb(150, 70, 240), Color.rgb(110, 200, 255))
+        private val NEON_POS = floatArrayOf(0f, 0.35f, 0.65f, 1f)
         private val RAINBOW = intArrayOf(
             Color.rgb(255, 59, 48), Color.rgb(255, 149, 0), Color.rgb(255, 214, 10), Color.rgb(52, 199, 89),
             Color.rgb(0, 199, 255), Color.rgb(10, 132, 255), Color.rgb(191, 90, 242),
@@ -301,7 +317,7 @@ class DecoTextView @JvmOverloads constructor(
             "sport" to "Thể thao (đậm nghiêng)",
         )
         val COLORS = listOf(
-            "gold" to "Vàng ánh kim", "fire" to "Lửa", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
+            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
             "green" to "Neon xanh lá", "red" to "Neon đỏ", "purple" to "Neon tím", "yellow" to "Neon vàng",
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )
