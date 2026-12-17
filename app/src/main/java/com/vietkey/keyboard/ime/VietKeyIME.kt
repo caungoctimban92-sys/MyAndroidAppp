@@ -817,6 +817,7 @@ class VietKeyIME : InputMethodService(),
         telex = !telex
         prefs.setTelex(telex)
         root?.setTelexState(telex)
+        root?.keyboardView?.flashLanguage(if (telex) "VI" else "EN")
         notice(getString(if (telex) R.string.telex_on else R.string.telex_off))
         updateSuggestions()
     }

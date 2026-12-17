@@ -378,6 +378,7 @@ class KeyboardView @JvmOverloads constructor(
             drawPressOverlay(canvas, key, p)
         }
         activeKey?.let { k -> drawPressOverlay(canvas, k, 1f) }
+        drawLanguageFlash(canvas)
         if (animating) postInvalidateOnAnimation()
     }
 
@@ -1150,7 +1151,41 @@ class KeyboardView @JvmOverloads constructor(
         return items
     }
 
+    /** Lần chạm phím gần nhất (để quả địa cầu bỏ qua chạm nhầm khi đang gõ). */
+    var lastKeyTime = 0L
+        private set
+    /** Đang có ngón tay đặt trên phím. */
+    val isTouching: Boolean get() = activeKey != null
+
+    // ---- báo đổi ngôn ngữ: chữ VI/EN to ở giữa phím cách, mờ dần ~1 giây
+    private var flashText: String? = null
+    private var flashStart = 0L
+    private val flashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    }
+
+    fun flashLanguage(tag: String) {
+        flashText = tag
+        flashStart = SystemClock.uptimeMillis()
+        invalidate()
+    }
+
+    private fun drawLanguageFlash(canvas: Canvas) {
+        val t = flashText ?: return
+        val k = keyboard?.rows?.flatten()?.firstOrNull { it.type == KeyType.SPACE } ?: run { flashText = null; return }
+        val p = (SystemClock.uptimeMillis() - flashStart) / 1000f
+        if (p >= 1f) { flashText = null; return }
+        val alpha = if (p < 0.7f) 1f else (1f - p) / 0.3f
+        flashPaint.textSize = rowHeight * 0.42f
+        flashPaint.color = ColorUtils.setAlphaComponent(textColorFor(k), (255 * alpha).toInt())
+        val cy = k.bounds.centerY() - (flashPaint.descent() + flashPaint.ascent()) / 2f
+        canvas.drawText(t, k.bounds.centerX(), cy, flashPaint)
+        postInvalidateOnAnimation()
+    }
+
     private fun pressKey(key: Key, fresh: Boolean) {
+        lastKeyTime = SystemClock.uptimeMillis()
         activeKey = key
         longPressFired = false
         releaseTimes.remove(key)
@@ -1216,6 +1251,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun releaseActive(commit: Boolean) {
+        if (activeKey != null) lastKeyTime = SystemClock.uptimeMillis()
         uiHandler.removeCallbacks(longPressRunnable)
         uiHandler.removeCallbacks(repeatRunnable)
         val key = activeKey

@@ -20,6 +20,7 @@ import android.inputmethodservice.InputMethodService
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -193,8 +194,7 @@ class KeyboardRootView @JvmOverloads constructor(
         btnEmoji.setOnClickListener { toolbarListener?.onEmojiClicked() }
         btnTelex.setOnClickListener { toolbarListener?.onTelexClicked() }
         btnFloatDock.setOnClickListener { toolbarListener?.onExitSpecialMode() }
-        btnGlobe.setOnClickListener { toolbarListener?.onTelexClicked() }
-        btnGlobe.setOnLongClickListener { toolbarListener?.onGlobeLongPress(); true }
+        btnGlobe.setOnTouchListener(GlobeGuard())
         btnMic.setOnClickListener { toolbarListener?.onMicClicked() }
         searchField.setOnClickListener { toolbarListener?.onSearchActivate() }
         btnSearchClose.setOnClickListener { toolbarListener?.onSearchClose() }
@@ -995,6 +995,61 @@ class KeyboardRootView @JvmOverloads constructor(
         linePaint.color = Color.WHITE
         linePaint.shader = null
         linePaint.style = Paint.Style.FILL
+    }
+
+    /**
+     * Quả địa cầu chống chạm nhầm (bàn tay cầm máy hay chạm vào góc trái dưới):
+     *  - bỏ qua vùng chạm to (bàn tay / gốc ngón cái), chạm sát mép trái/dưới màn hình;
+     *  - bỏ qua khi vừa gõ phím (< 0,3 giây) hoặc đang có ngón khác trên bàn phím;
+     *  - chỉ đổi khi là cú bấm gọn: nhả trong 0,5 giây, không trượt, nhả vẫn trên nút.
+     * Nhấn giữ (≥ 0,5 giây, không trượt) → chọn bàn phím khác như cũ.
+     */
+    private inner class GlobeGuard : View.OnTouchListener {
+        private var valid = false
+        private var downTime = 0L
+        private var downX = 0f
+        private var downY = 0f
+        private var longFired = false
+        private val longPress = Runnable {
+            if (valid) { longFired = true; btnGlobe.isPressed = false; toolbarListener?.onGlobeLongPress() }
+        }
+
+        override fun onTouch(v: View, ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val dm = resources.displayMetrics
+                    val now = SystemClock.uptimeMillis()
+                    val palm = ev.getTouchMajor(0) > dp(24f) || ev.getSize(0) > 0.45f
+                    val edge = ev.rawX < dp(5f) || ev.rawY > dm.heightPixels - dp(4f)
+                    val typing = now - keyboardView.lastKeyTime < 300L || keyboardView.isTouching
+                    valid = !palm && !edge && !typing
+                    downTime = now; downX = ev.rawX; downY = ev.rawY; longFired = false
+                    if (valid) {
+                        v.isPressed = true
+                        v.postDelayed(longPress, 500L)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> if (valid) {
+                    if (kotlin.math.hypot(ev.rawX - downX, ev.rawY - downY) > dp(10f) || ev.pointerCount > 1 ||
+                        ev.getTouchMajor(0) > dp(24f)) {
+                        valid = false; v.isPressed = false; v.removeCallbacks(longPress)
+                    }
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> { valid = false; v.isPressed = false; v.removeCallbacks(longPress) }
+                MotionEvent.ACTION_UP -> {
+                    v.removeCallbacks(longPress)
+                    v.isPressed = false
+                    val inside = ev.x >= 0 && ev.y >= 0 && ev.x <= v.width && ev.y <= v.height
+                    if (valid && !longFired && inside && SystemClock.uptimeMillis() - downTime < 500L) {
+                        v.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+                        toolbarListener?.onTelexClicked()
+                    }
+                    valid = false
+                }
+                MotionEvent.ACTION_CANCEL -> { valid = false; v.isPressed = false; v.removeCallbacks(longPress) }
+            }
+            return true
+        }
     }
 
     // ---- Tết: ảnh kỳ lân & pháo ở đệm dưới — co giãn theo chiều cao đệm, giữ đúng tỉ lệ (không méo)
