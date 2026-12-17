@@ -524,6 +524,11 @@ class KeyboardView @JvmOverloads constructor(
     private val angelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val angelRect = RectF()
 
+    private var angelHaloBmp: Bitmap? = null
+    private fun angelHalo(): Bitmap? = angelHaloBmp ?: runCatching {
+        BitmapFactory.decodeResource(resources, R.drawable.angel_halo)
+    }.getOrNull()?.also { angelHaloBmp = it }
+
     private fun angelWings(): Pair<Bitmap, Bitmap>? {
         if (angelWingL == null) runCatching {
             angelWingL = BitmapFactory.decodeResource(resources, R.drawable.angel_wing_l)
@@ -595,26 +600,23 @@ class KeyboardView @JvmOverloads constructor(
             drawSparkle(canvas, r.right - r.width() * 0.2f, r.bottom - r.height() * 0.2f, r.width() * 0.06f)
             return
         }
-        // hào quang như ảnh mẫu: vòng vàng chanh nhạt phát sáng, đặt CHÉO ở góc trên bên phải (phím chữ),
-        // phím chức năng: nằm ngang giữa phía trên
+        // hào quang: dùng đúng hình hào quang tách từ ảnh mẫu (vòng vàng chanh nhạt phát sáng, đặt chéo).
+        // Phím chữ: góc trên bên phải; phím chức năng: giữa phía trên (xoay lại cho nằm ngang).
         val corner = key.type == KeyType.CHAR
-        val hw = min(r.width() * (if (corner) 0.42f else 0.3f), dp(17f))
-        val hh = hw * 0.34f
-        val hcx = if (corner) r.right - r.width() * 0.29f else r.centerX()
-        val hcy = r.top + r.height() * (if (corner) 0.19f else 0.13f) + (if (corner) 0f else hh / 2f)
+        val halo = angelHalo() ?: return
+        val hw = r.width() * (if (corner) 0.34f else 0.36f)
+        val hh = hw * halo.height / halo.width
+        val hcx = if (corner) r.left + r.width() * 0.765f else r.centerX()
+        val hcy = r.top + r.height() * (if (corner) 0.175f else 0.15f)
         angelRect.set(hcx - hw / 2f, hcy - hh / 2f, hcx + hw / 2f, hcy + hh / 2f)
         canvas.save()
-        if (corner) canvas.rotate(16f, hcx, hcy)
-        strokePaint.color = ANGEL_HALO
-        strokePaint.strokeWidth = dp(1.05f)
-        strokePaint.setShadowLayer(dp(2.2f), 0f, 0f, ANGEL_HALO_GLOW)
-        canvas.drawOval(angelRect, strokePaint)
-        strokePaint.clearShadowLayer()
-        strokePaint.color = ANGEL_HALO_CORE
-        strokePaint.strokeWidth = dp(0.4f)
-        canvas.drawOval(angelRect, strokePaint)
+        if (!corner) canvas.rotate(-20f, hcx, hcy)
+        angelPaint.alpha = 255
+        // vẽ 2 lớp: mặt phím trắng sữa sáng hơn ảnh mẫu → hào quang cần đậm hơn một chút cho rõ
+        canvas.drawBitmap(halo, null, angelRect, angelPaint)
+        canvas.drawBitmap(halo, null, angelRect, angelPaint)
         canvas.restore()
-        if (corner) drawSparkle(canvas, hcx - hw * 0.8f, hcy + hh * 0.1f, r.width() * 0.045f)
+        if (corner) drawSparkle(canvas, r.right - r.width() * 0.13f, r.top + r.height() * 0.36f, r.width() * 0.04f)
         // cánh nhỏ 2 góc dưới
         val h = r.height() * 0.22f
         val w = h * wl.width / wl.height
