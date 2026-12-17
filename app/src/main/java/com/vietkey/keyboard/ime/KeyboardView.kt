@@ -587,14 +587,27 @@ class KeyboardView @JvmOverloads constructor(
             canvas.drawBitmap(wr, null, angelRect, angelPaint)
             return
         }
-        // hào quang
-        val hw = min(r.width() * 0.34f, dp(15f))
-        val hh = hw * 0.28f
+        val isDigit = key.type == KeyType.CHAR && key.label.length == 1 && key.label[0].isDigit()
+        if (isDigit) {
+            // phím số: lấp lánh như ảnh mẫu (không hào quang)
+            drawSparkle(canvas, r.right - r.width() * 0.22f, r.top + r.height() * 0.2f, r.width() * 0.1f)
+            drawSparkle(canvas, r.left + r.width() * 0.2f, r.bottom - r.height() * 0.24f, r.width() * 0.08f)
+            drawSparkle(canvas, r.right - r.width() * 0.2f, r.bottom - r.height() * 0.2f, r.width() * 0.06f)
+            return
+        }
+        // hào quang vàng nhạt phát sáng: phím chữ ở góc trên bên phải, phím chức năng ở giữa phía trên
+        val corner = key.type == KeyType.CHAR
+        val hw = min(r.width() * (if (corner) 0.36f else 0.3f), dp(15f))
+        val hh = hw * 0.3f
+        val hcx = if (corner) r.right - r.width() * 0.27f else r.centerX()
         val hcy = r.top + r.height() * 0.13f + hh / 2f
-        angelRect.set(r.centerX() - hw / 2f, hcy - hh / 2f, r.centerX() + hw / 2f, hcy + hh / 2f)
-        strokePaint.color = Color.argb(215, 222, 178, 88)
-        strokePaint.strokeWidth = dp(0.9f)
+        angelRect.set(hcx - hw / 2f, hcy - hh / 2f, hcx + hw / 2f, hcy + hh / 2f)
+        strokePaint.color = ANGEL_HALO
+        strokePaint.strokeWidth = dp(1.1f)
+        strokePaint.setShadowLayer(dp(2.5f), 0f, 0f, ANGEL_HALO_GLOW)
         canvas.drawOval(angelRect, strokePaint)
+        strokePaint.clearShadowLayer()
+        if (corner) drawSparkle(canvas, hcx - hw * 0.85f, hcy + hh * 1.6f, r.width() * 0.05f)
         // cánh nhỏ 2 góc dưới
         val h = r.height() * 0.22f
         val w = h * wl.width / wl.height
@@ -696,6 +709,22 @@ class KeyboardView @JvmOverloads constructor(
             flip = !flip
         }
         canvas.restore()
+    }
+
+    private val sparklePath = android.graphics.Path()
+
+    /** Ngôi sao 4 cánh nhỏ lấp lánh (trang trí Thiên thần). */
+    private fun drawSparkle(canvas: Canvas, cx: Float, cy: Float, size: Float) {
+        val t = size * 0.22f
+        sparklePath.reset()
+        sparklePath.moveTo(cx, cy - size); sparklePath.lineTo(cx + t, cy - t); sparklePath.lineTo(cx + size, cy)
+        sparklePath.lineTo(cx + t, cy + t); sparklePath.lineTo(cx, cy + size); sparklePath.lineTo(cx - t, cy + t)
+        sparklePath.lineTo(cx - size, cy); sparklePath.lineTo(cx - t, cy - t); sparklePath.close()
+        fillPaint.shader = null
+        fillPaint.color = ANGEL_HALO
+        fillPaint.setShadowLayer(dp(2f), 0f, 0f, ANGEL_HALO_GLOW)
+        canvas.drawPath(sparklePath, fillPaint)
+        fillPaint.clearShadowLayer()
     }
 
     private fun drawGlow(canvas: Canvas, r: RectF, radius: Float, press: Float) {
@@ -1183,6 +1212,9 @@ class KeyboardView @JvmOverloads constructor(
         )
         private val ANGEL_GOLD_POS = floatArrayOf(0f, 0.55f, 1f)
         private val ANGEL_ICON = Color.rgb(176, 128, 50)
+        // hào quang như ảnh mẫu: vàng kem nhạt, phát sáng
+        private val ANGEL_HALO = Color.rgb(238, 208, 128)
+        private val ANGEL_HALO_GLOW = Color.argb(230, 255, 244, 200)
         private val TET_CREAM = Color.rgb(255, 241, 214)
         private val TET_DARK = Color.rgb(142, 26, 26)
         private val TET_GOLD = Color.rgb(244, 200, 80)
