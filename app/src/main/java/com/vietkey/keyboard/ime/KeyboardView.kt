@@ -387,12 +387,26 @@ class KeyboardView @JvmOverloads constructor(
         if (animating) postInvalidateOnAnimation()
     }
 
+    /**
+     * Bộ giao diện dùng ảnh phím (Thiên Thần, Tết, Ác Quỷ, Siêu Xe): viền/gờ tối trong ảnh làm phím trông nhỏ hơn
+     * phím Neon (viền sáng sát mép) → vẽ to ra lấn bớt khe, cho cảm giác phím to như Neon.
+     * Vùng chạm không đổi (vẫn theo cả ô phím).
+     */
+    private fun growPackKey(r: RectF) {
+        if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar) {
+            val gx = min(dp(1.6f), keyGap * 0.42f)
+            val gy = min(dp(2.4f), keyGapY * 0.3f)
+            r.inset(-gx, -gy)
+        }
+    }
+
     /** Vẽ hiệu ứng nhấn chồng lên phím đã có sẵn trong cache. */
     private fun drawPressOverlay(canvas: Canvas, key: Key, press: Float) {
         if (key.type == KeyType.SPACER) return
         val r = tmpRect
         r.set(key.bounds)
         r.inset(keyGap / 2f, keyGapY / 2f)
+        growPackKey(r)
         if (r.width() <= 0f || r.height() <= 0f) return
         val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
         val pressedColor = if (key.type == KeyType.ENTER)
@@ -449,6 +463,7 @@ class KeyboardView @JvmOverloads constructor(
         val r = tmpRect
         r.set(key.bounds)
         r.inset(keyGap / 2f, keyGapY / 2f)
+        growPackKey(r)
         if (r.width() <= 0f || r.height() <= 0f) return
         val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
         if (theme.isAngel) {
