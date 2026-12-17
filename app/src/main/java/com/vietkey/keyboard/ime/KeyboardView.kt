@@ -752,17 +752,13 @@ class KeyboardView @JvmOverloads constructor(
             strokePaint.color = c
         }
         // quầng sáng ngoài (phát sáng neon) + viền sắc nét
-        // quầng sáng sát viền, mỏng (ảnh mẫu nét, không nhoè)
-        strokePaint.strokeWidth = sw * 1.2f
-        strokePaint.alpha = 130
-        strokePaint.setShadowLayer(dp(4.5f), 0f, dp(0.6f), ColorUtils.setAlphaComponent(c, 190))
-        canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
         // vệt sáng hắt xuống dưới viền đáy (như ảnh mẫu)
         canvas.save()
-        canvas.clipRect(r.left - dp(10f), r.centerY(), r.right + dp(10f), r.bottom + dp(14f))
+        // chỉ cạnh đáy (bỏ 2 cạnh bên & góc) → vệt sáng gọn, không loè
+        canvas.clipRect(r.left + radius * 0.6f, r.bottom - dp(3f), r.right - radius * 0.6f, r.bottom + dp(14f))
         strokePaint.strokeWidth = sw * 1.3f
-        strokePaint.alpha = 140
-        strokePaint.setShadowLayer(dp(4f), 0f, dp(3f), ColorUtils.setAlphaComponent(c, 200))
+        strokePaint.alpha = 180
+        strokePaint.setShadowLayer(dp(4f), 0f, dp(3f), ColorUtils.setAlphaComponent(c, 240))
         canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
         canvas.restore()
         strokePaint.clearShadowLayer()
