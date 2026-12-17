@@ -7,7 +7,8 @@ import java.io.Writer
 /**
  * Học thói quen gõ (như iPhone) – chỉ lưu trên máy:
  *  - từ riêng của người dùng (tên, biệt danh, teencode…) và số lần gõ;
- *  - từ người dùng đã HOÀN TÁC khi bị tự sửa → không bao giờ tự sửa lại;
+ *  - từ người dùng đã HOÀN TÁC khi bị tự sửa 2 lần (2 lúc khác nhau) → không tự sửa nữa;
+ *    hoàn tác 1 lần chỉ giữ nguyên lần đó (cố tình giữ lỗi / lỡ tay không làm bàn phím học sai);
  *  - cặp từ hay đi liền nhau → gợi ý từ tiếp theo ("cảm" → "ơn").
  *
  * Thuần Kotlin (đọc/ghi qua Reader/Writer) để test bằng kotlinc. Mọi truy cập đồng bộ trên [lock].
@@ -17,6 +18,8 @@ object UserDict {
     private val lock = Any()
     private val words = HashMap<String, Int>()
     private val rejected = HashSet<String>()
+    /** Số lần đã hoàn tác (chưa đủ 2 lần để ghi nhớ). */
+    private val pending = HashMap<String, Int>()
     private val bigrams = HashMap<String, HashMap<String, Int>>()
     @Volatile var dirty = false
         private set
@@ -26,6 +29,10 @@ object UserDict {
     private const val MAX_NEXT = 8
     /** Gõ từ này ≥ KNOWN_AT lần → coi là từ của người dùng, không tự sửa. */
     private const val KNOWN_AT = 2
+    /** Từ lạ (không bị tự sửa) phải gõ ≥ KEEP_AT lần mới được giữ nguyên mãi (tránh học nhầm lỗi gõ). */
+    private const val KEEP_AT = 4
+    /** Hoàn tác tự sửa bao nhiêu lần thì ghi nhớ từ gốc. */
+    private const val REJECT_AT = 2
 
     val size: Int get() = synchronized(lock) { words.size }
 
@@ -51,12 +58,17 @@ object UserDict {
         }
     }
 
-    /** Người dùng bấm Xóa ngay sau khi bị tự sửa → nhớ từ gốc, không sửa nữa. */
+    /** Người dùng bấm Xóa ngay sau khi bị tự sửa → đủ [REJECT_AT] lần thì nhớ từ gốc, không sửa nữa. */
     fun reject(original: String) {
         if (!isWord(original)) return
+        val k = key(original)
         synchronized(lock) {
-            rejected += key(original)
-            words[key(original)] = maxOf(words[key(original)] ?: 0, KNOWN_AT)
+            val n = (pending[k] ?: 0) + 1
+            if (n >= REJECT_AT) {
+                pending.remove(k)
+                rejected += k
+                words[k] = maxOf(words[k] ?: 0, KEEP_AT)
+            } else pending[k] = n
             dirty = true
         }
     }
@@ -64,7 +76,7 @@ object UserDict {
     /** Từ của người dùng → giữ nguyên, không tự sửa. */
     fun isKnown(word: String): Boolean {
         val w = key(word)
-        return synchronized(lock) { w in rejected || (words[w] ?: 0) >= KNOWN_AT }
+        return synchronized(lock) { w in rejected || (words[w] ?: 0) >= KEEP_AT }
     }
 
     fun count(word: String): Int = synchronized(lock) { words[key(word)] ?: 0 }
@@ -91,7 +103,7 @@ object UserDict {
         }
     }
 
-    fun clear() = synchronized(lock) { words.clear(); rejected.clear(); bigrams.clear(); dirty = true }
+    fun clear() = synchronized(lock) { words.clear(); rejected.clear(); pending.clear(); bigrams.clear(); dirty = true }
 
     private fun trimWords() {
         // bỏ bớt 10% từ ít dùng nhất (giữ từ đã hoàn tác)
@@ -112,6 +124,7 @@ object UserDict {
         synchronized(lock) {
             for ((w, c) in words) sb.append("W\t").append(w).append('\t').append(c).append('\n')
             for (w in rejected) sb.append("R\t").append(w).append('\n')
+            for ((w, c) in pending) sb.append("P\t").append(w).append('\t').append(c).append('\n')
             for ((p, m) in bigrams) for ((n, c) in m) sb.append("B\t").append(p).append('\t').append(n).append('\t').append(c).append('\n')
             dirty = false
         }
@@ -128,6 +141,7 @@ object UserDict {
                 when (f.getOrNull(0)) {
                     "W" -> if (f.size == 3) f[2].toIntOrNull()?.let { words[f[1]] = maxOf(words[f[1]] ?: 0, it) }
                     "R" -> if (f.size == 2) rejected += f[1]
+                    "P" -> if (f.size == 3) f[2].toIntOrNull()?.let { pending[f[1]] = maxOf(pending[f[1]] ?: 0, it) }
                     "B" -> if (f.size == 4) f[3].toIntOrNull()?.let {
                         val m = bigrams.getOrPut(f[1]) { HashMap(4) }
                         m[f[2]] = maxOf(m[f[2]] ?: 0, it)
