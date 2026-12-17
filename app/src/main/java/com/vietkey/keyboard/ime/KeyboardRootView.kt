@@ -420,7 +420,8 @@ class KeyboardRootView @JvmOverloads constructor(
         if (!theme.isTet) decoText.setSafeRange(Float.NaN, Float.NaN)
         decoText.setStyle(
             if (settings.decoOn && settings.decoText.isNotBlank())
-                DecoTextView.Style(settings.decoText, settings.decoFont, settings.decoColor, settings.decoIcon)
+                theme.packDeco?.let { (f, c, i) -> DecoTextView.Style(settings.decoText, f, c, i) }
+                    ?: DecoTextView.Style(settings.decoText, settings.decoFont, settings.decoColor, settings.decoIcon)
             else null
         )
         if (!previewMode) ViewCompat.requestApplyInsets(this)

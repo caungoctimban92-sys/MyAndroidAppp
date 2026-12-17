@@ -61,6 +61,17 @@ data class KeyboardTheme(
     val hasFixedBg: Boolean get() = isAngel || isTet || isDevil || isCar
     /** Bộ giao diện "Siêu xe": phím đen kim tuyến, Shift/Xoá/Enter vàng bóng, nền carbon. */
     val isCar: Boolean get() = id == "car"
+    /**
+     * Bộ giao diện có kiểu chữ ở đệm dưới thiết kế sẵn (font, màu, icon) — người dùng chỉ đổi nội dung chữ.
+     * Trả về (font, màu, icon) hoặc null nếu không phải bộ giao diện.
+     */
+    val packDeco: Triple<String, String, String>? get() = when (id) {
+        "angel" -> Triple("lora", "gold", "canh_thien_than")
+        "tet" -> Triple("new_rocker", "gold", "none")
+        "devil" -> Triple("new_rocker", "fire", "canh_ac_quy")
+        "car" -> Triple("sport", "chrome", "canh_toc_do")
+        else -> null
+    }
     /** Bộ giao diện "Ác quỷ": phím kính đen viền đỏ, lửa dưới chân phím, phím cách dung nham. */
     val isDevil: Boolean get() = id == "devil"
 }

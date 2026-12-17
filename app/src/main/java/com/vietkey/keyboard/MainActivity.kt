@@ -856,10 +856,6 @@ class MainActivity : AppCompatActivity() {
             if (!angel) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.ANGEL.id)
-                // đi kèm: chữ ở đệm dưới kiểu vàng ánh kim + cánh thiên thần (vẫn đổi được sau)
-                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "lora")
-                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "gold")
-                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_thien_than")
                 // khe phím hẹp như ảnh mẫu (vẫn chỉnh lại được ở Bố cục bàn phím)
                 prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
                 refreshCurrent()
@@ -869,10 +865,6 @@ class MainActivity : AppCompatActivity() {
             if (!tet) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.TET.id)
-                // đi kèm: chữ vàng kiểu SQT New Rocker, không icon (đã có kỳ lân & pháo ở đệm)
-                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "new_rocker")
-                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "gold")
-                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "none")
                 // đệm cao hơn một chút cho kỳ lân & pháo rõ (vẫn chỉnh lại được)
                 if (st.bottomPadDp < 16) prefs.putInt(KeyboardPrefs.KEY_BOTTOM_PAD, 16)
                 refreshCurrent()
@@ -882,10 +874,6 @@ class MainActivity : AppCompatActivity() {
             if (!devil) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.DEVIL.id)
-                // đi kèm: chữ lửa kiểu SQT New Rocker + cánh dơi lửa & sừng (vẫn đổi được sau)
-                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "new_rocker")
-                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "fire")
-                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_ac_quy")
                 prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
                 refreshCurrent()
             }
@@ -894,10 +882,6 @@ class MainActivity : AppCompatActivity() {
             if (!car) {
                 prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
                 prefs.setTheme(ThemePresets.CAR.id)
-                // đi kèm: chữ đậm nghiêng vàng - bạc crôm + cánh tốc độ (vẫn đổi được sau)
-                prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "sport")
-                prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "chrome")
-                prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_toc_do")
                 prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
                 refreshCurrent()
             }
@@ -1255,6 +1239,15 @@ class MainActivity : AppCompatActivity() {
         card.addView(glassField("Vd: A Thưởng Pro", st.decoText, false) { prefs.putString(KeyboardPrefs.KEY_DECO_TEXT, it); updatePreview() }
             .apply { filters = arrayOf(android.text.InputFilter.LengthFilter(40)) },
             lp(top = 10f, bottom = 10f).apply { marginStart = dpi(14f); marginEnd = dpi(14f) })
+
+        // Bộ giao diện (Thiên Thần, Tết, Ác Quỷ, Siêu Xe): kiểu chữ thiết kế sẵn → chỉ đổi nội dung
+        val pack = (if (st.autoTheme) null else ThemePresets.byId(st.themeId)).takeIf { it?.packDeco != null }
+        if (pack != null) {
+            p.body.addView(label("Bộ giao diện \"${pack.name}\" đã có kiểu chữ, màu và hoạ tiết thiết kế sẵn cho đẹp nhất — " +
+                "bạn chỉ cần đổi nội dung chữ. Chọn giao diện khác để tự chỉnh font, màu và icon.",
+                12.5f, GlassStyle.TEXT_DIM).apply { setLineSpacing(0f, 1.3f); setPadding(dpi(16f), dpi(14f), dpi(16f), dpi(8f)) })
+            return p
+        }
 
         card = section(p.body, "Font chữ")
         for ((id, name) in com.vietkey.keyboard.ime.DecoTextView.FONTS) {
