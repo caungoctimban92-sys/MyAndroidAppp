@@ -525,6 +525,22 @@ class KeyboardView @JvmOverloads constructor(
     private val angelRect = RectF()
 
     private val glossPath = android.graphics.Path()
+    /** Phím vẽ bằng ảnh tách từ ảnh mẫu (0 = tự vẽ). Enter: có mũi tên sẵn khi là Enter thường. */
+    private fun angelBakedRes(key: Key): Int = when {
+        keyboard?.mode == KeyboardMode.EMOJI -> 0
+        key.type == KeyType.SPACE -> R.drawable.angel_space
+        key.type == KeyType.DELETE -> R.drawable.angel_delete
+        key.type == KeyType.SHIFT -> if (shiftState == ShiftState.OFF) R.drawable.angel_shift else R.drawable.angel_shift_blank
+        key.type == KeyType.ENTER -> if (enterHasBakedArrow) R.drawable.angel_enter else R.drawable.angel_enter_blank
+        else -> 0
+    }
+    private val enterHasBakedArrow get() = enterAction.label == null && enterAction.iconRes == R.drawable.ic_enter
+
+    /** Phím đã có sẵn biểu tượng trong ảnh (Xoá, Enter thường) → không vẽ đè icon. */
+    private fun angelIconBaked(key: Key): Boolean = theme.isAngel && keyboard?.mode != KeyboardMode.EMOJI &&
+        (key.type == KeyType.DELETE || (key.type == KeyType.ENTER && enterHasBakedArrow) ||
+            (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF))
+
     private val angelBmps = HashMap<String, Bitmap>()
     private fun angelBmp(name: String, res: Int): Bitmap? = angelBmps[name] ?: runCatching {
         BitmapFactory.decodeResource(resources, res)
@@ -548,13 +564,14 @@ class KeyboardView @JvmOverloads constructor(
     /** Phím kính trắng sữa, viền vàng ánh kim, hào quang nhỏ phía trên & đôi cánh nhỏ ở 2 góc dưới (như ảnh mẫu). */
     private fun drawAngelKey(canvas: Canvas, key: Key, r: RectF, radius: Float, press: Float) {
         val op = keyOpacity.coerceIn(0.35f, 1f)
-        if (key.type == KeyType.SPACE && keyboard?.mode != KeyboardMode.EMOJI) {
-            angelBmp("space", R.drawable.angel_space)?.let { sp ->
+        val bakedRes = angelBakedRes(key)
+        if (bakedRes != 0) {
+            angelBmp("k$bakedRes", bakedRes)?.let { sp ->
                 theme.keyShadowColor?.let {
                     fillPaint.shader = null; fillPaint.color = withOpacity(it, op * 0.45f)
                     r.offset(0f, dp(0.8f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(0.8f))
                 }
-                // phím cách như ảnh mẫu: khung hoa văn vàng + đôi cánh lớn
+                // phím lấy nguyên từ ảnh mẫu: Space (khung hoa văn + cánh lớn), Xoá, Enter
                 angelPaint.alpha = 255
                 canvas.drawBitmap(sp, null, r, angelPaint)
                 if (press > 0f) { fillPaint.color = Color.argb((60 * press).toInt(), 255, 255, 255); canvas.drawRoundRect(r, radius, radius, fillPaint) }
@@ -833,6 +850,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun drawKeyContent(canvas: Canvas, key: Key, r: RectF) {
+        if (angelIconBaked(key)) return
         val color = textColorFor(key)
         val iconRes = iconFor(key)
         if (iconRes != 0) {
