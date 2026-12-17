@@ -284,7 +284,8 @@ class KeyboardView @JvmOverloads constructor(
         if (landscape) return dp(BASE_ROW_HEIGHT_DP) * 0.72f
         val units = keyboard?.maxRowWeight?.takeIf { it > 0f } ?: 10f
         val keyW = (widthPx - padSide * 2) / units - keyGap
-        val keyH = (keyW * KEY_ASPECT).coerceIn(dp(36f), dp(54f))
+        // Thiên thần: phím gần vuông như ảnh mẫu
+        val keyH = (keyW * (if (theme.isAngel) 1.1f else KEY_ASPECT)).coerceIn(dp(36f), dp(54f))
         return keyH + keyGapY
     }
 
@@ -551,8 +552,9 @@ class KeyboardView @JvmOverloads constructor(
         }
         // 2. mặt kính TRONG: lớp trắng rất mỏng, nhìn xuyên thấy nền (trong hơn ở dưới)
         val face = if (press > 0f) ColorUtils.blendARGB(Color.argb(70, 255, 255, 255), theme.pressedKeyColor, press)
-            else if (key.type == KeyType.ENTER || (key.type == KeyType.SHIFT && shiftLit)) Color.argb(95, 255, 241, 204)
-            else Color.argb(62, 255, 255, 255)
+            // Shift / Xoá / Enter: kính vàng ấm như ảnh mẫu
+            else if (key.type == KeyType.ENTER || key.type == KeyType.SHIFT || key.type == KeyType.DELETE) Color.argb(150, 255, 232, 178)
+            else Color.argb(78, 226, 236, 246) // kính ánh xanh bạc như ảnh mẫu
         val a = Color.alpha(face)
         fillPaint.shader = LinearGradient(0f, r.top, 0f, r.bottom,
             ColorUtils.setAlphaComponent(face, min(255, a + 30)), ColorUtils.setAlphaComponent(face, (a * 0.55f).toInt()),
@@ -814,8 +816,11 @@ class KeyboardView @JvmOverloads constructor(
         val color = textColorFor(key)
         val iconRes = iconFor(key)
         if (iconRes != 0) {
-            // Thiên thần: icon màu vàng đồng (trắng sẽ chìm trên mặt kính trắng sữa)
-            drawIcon(canvas, iconRes, r, if (theme.isAngel && !(key.type == KeyType.SHIFT && shiftLit)) ANGEL_ICON else color)
+            if (theme.isAngel) {
+                // như ảnh mẫu: icon trắng có viền vàng (vẽ bóng vàng hơi to hơn phía sau)
+                drawIcon(canvas, iconRes, r, ANGEL_TEXT_EDGE, 1.14f)
+                drawIcon(canvas, iconRes, r, Color.WHITE)
+            } else drawIcon(canvas, iconRes, r, color)
             return
         }
         val label = displayLabel(key)
@@ -908,12 +913,12 @@ class KeyboardView @JvmOverloads constructor(
         else -> 0
     }
 
-    private fun drawIcon(canvas: Canvas, res: Int, r: RectF, color: Int) {
+    private fun drawIcon(canvas: Canvas, res: Int, r: RectF, color: Int, scale: Float = 1f) {
         val d = drawableCache.getOrPut(res) {
             ContextCompat.getDrawable(context, res)!!.mutate()
         }
         d.setTint(color)
-        val size = (min(r.height(), r.width()) * 0.48f).toInt()
+        val size = (min(r.height(), r.width()) * 0.48f * scale).toInt()
         val left = (r.centerX() - size / 2f).toInt()
         val top = (r.centerY() - size / 2f).toInt()
         d.setBounds(left, top, left + size, top + size)
