@@ -195,6 +195,10 @@ class KeyboardView @JvmOverloads constructor(
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val normalTypeface: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    // Neon: nét vừa (semi-bold, ~600) như ảnh mẫu — không mảnh như thường, không dày như bold
+    private val neonTypeface: Typeface =
+        if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.SANS_SERIF, 600, false)
+        else Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val tetTypeface: Typeface = Typeface.create("sans-serif", Typeface.BOLD) // chữ đậm như ảnh mẫu Tết
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -1024,7 +1028,7 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar || theme.isNeon) tetTypeface else normalTypeface
+        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else if (theme.isNeon) neonTypeface else normalTypeface
         if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
         else if (theme.isNeon && !emoji) textPaint.clearShadowLayer() // chữ neon nét, không quầng
         else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
