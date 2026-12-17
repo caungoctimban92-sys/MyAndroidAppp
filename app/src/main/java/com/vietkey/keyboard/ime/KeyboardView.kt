@@ -524,6 +524,7 @@ class KeyboardView @JvmOverloads constructor(
     private val angelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val angelRect = RectF()
 
+    private val glossPath = android.graphics.Path()
     private var angelHaloBmp: Bitmap? = null
     private fun angelHalo(): Bitmap? = angelHaloBmp ?: runCatching {
         BitmapFactory.decodeResource(resources, R.drawable.angel_halo)
@@ -559,12 +560,17 @@ class KeyboardView @JvmOverloads constructor(
         fillPaint.color = Color.BLACK
         fillPaint.alpha = (255 * op).toInt()
         canvas.drawRoundRect(r, radius, radius, fillPaint)
-        // 3. vệt bóng kính chéo ở góc trên bên trái (như ảnh mẫu)
+        // 3. vệt bóng kính hình lưỡi liềm ở góc trên bên trái (như ảnh mẫu)
         val ins = dp(1.6f)
-        angelRect.set(r.left + ins, r.top + ins, r.right - ins, r.top + r.height() * 0.42f)
-        fillPaint.shader = LinearGradient(r.left, r.top, r.left + r.width() * 0.6f, r.top + r.height() * 0.35f,
-            Color.argb(130, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(angelRect, radius - ins, radius - ins, fillPaint)
+        canvas.save()
+        angelRect.set(r.left + ins, r.top + ins, r.right - ins, r.bottom - ins)
+        glossPath.reset(); glossPath.addRoundRect(angelRect, radius - ins, radius - ins, android.graphics.Path.Direction.CW)
+        canvas.clipPath(glossPath)
+        angelRect.set(r.left - r.width() * 0.25f, r.top - r.height() * 0.55f, r.left + r.width() * 0.62f, r.top + r.height() * 0.3f)
+        fillPaint.shader = LinearGradient(r.left, r.top, r.left + r.width() * 0.5f, r.top + r.height() * 0.3f,
+            Color.argb(210, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        canvas.drawOval(angelRect, fillPaint)
+        canvas.restore()
         fillPaint.shader = null
         fillPaint.alpha = 255
         // 4. viền vàng MẢNH + chỉ trắng rất mảnh bên trong
@@ -617,15 +623,20 @@ class KeyboardView @JvmOverloads constructor(
         canvas.drawBitmap(halo, null, angelRect, angelPaint)
         canvas.drawBitmap(halo, null, angelRect, angelPaint)
         canvas.restore()
-        if (corner) drawSparkle(canvas, r.right - r.width() * 0.13f, r.top + r.height() * 0.36f, r.width() * 0.04f)
+        if (corner) {
+            drawSparkle(canvas, r.right - r.width() * 0.13f, r.top + r.height() * 0.36f, r.width() * 0.045f)
+            drawSparkle(canvas, r.left + r.width() * 0.13f, r.top + r.height() * 0.4f, r.width() * 0.03f)
+        }
         // cánh nhỏ 2 góc dưới
-        val h = r.height() * 0.22f
-        val w = h * wl.width / wl.height
-        val by = r.bottom - dp(2.5f)
-        angelPaint.alpha = 200
-        angelRect.set(r.left + dp(3f), by - h, r.left + dp(3f) + w, by)
+        // to & rõ như ảnh mẫu (~1/3 chiều cao phím mỗi bên)
+        // cánh xoè ra ngoài ở 2 góc dưới, như ảnh mẫu
+        val h = r.height() * 0.26f
+        val w = min(h * wl.width / wl.height, r.width() * 0.4f)
+        val by = r.bottom - dp(1.8f)
+        angelPaint.alpha = 240
+        angelRect.set(r.left + dp(2f), by - h, r.left + dp(2f) + w, by)
         canvas.drawBitmap(wl, null, angelRect, angelPaint)
-        angelRect.set(r.right - dp(3f) - w, by - h, r.right - dp(3f), by)
+        angelRect.set(r.right - dp(2f) - w, by - h, r.right - dp(2f), by)
         canvas.drawBitmap(wr, null, angelRect, angelPaint)
     }
 
