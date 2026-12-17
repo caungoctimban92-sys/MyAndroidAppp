@@ -284,8 +284,7 @@ class KeyboardView @JvmOverloads constructor(
         if (landscape) return dp(BASE_ROW_HEIGHT_DP) * 0.72f
         val units = keyboard?.maxRowWeight?.takeIf { it > 0f } ?: 10f
         val keyW = (widthPx - padSide * 2) / units - keyGap
-        // Thiên thần: phím gần vuông như ảnh mẫu
-        val keyH = (keyW * (if (theme.isAngel) 1.1f else KEY_ASPECT)).coerceIn(dp(36f), dp(54f))
+        val keyH = (keyW * KEY_ASPECT).coerceIn(dp(36f), dp(54f))
         return keyH + keyGapY
     }
 

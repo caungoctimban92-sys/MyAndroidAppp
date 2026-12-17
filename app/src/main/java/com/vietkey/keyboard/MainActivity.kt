@@ -858,6 +858,8 @@ class MainActivity : AppCompatActivity() {
                 prefs.putString(KeyboardPrefs.KEY_DECO_FONT, "lora")
                 prefs.putString(KeyboardPrefs.KEY_DECO_COLOR, "gold")
                 prefs.putString(KeyboardPrefs.KEY_DECO_ICON, "canh_thien_than")
+                // khe phím hẹp như ảnh mẫu (vẫn chỉnh lại được ở Bố cục bàn phím)
+                prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
                 refreshCurrent()
             }
         }
