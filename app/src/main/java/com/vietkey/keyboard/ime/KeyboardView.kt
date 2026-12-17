@@ -227,7 +227,9 @@ class KeyboardView @JvmOverloads constructor(
             repeatCount++
             // như iPhone: ~11 ký tự/giây; dừng 1 nhịp ở ranh giới từ để không lấn sang chữ trước
             val pause = listener?.consumeRepeatPause() == true
-            uiHandler.postDelayed(this, if (pause) REPEAT_WORD_PAUSE_MS else REPEAT_INTERVAL_MS)
+            // giữ lâu (~1,3 giây) → tăng tốc như iPhone
+            val step = if (repeatCount > 15) REPEAT_FAST_MS else REPEAT_INTERVAL_MS
+            uiHandler.postDelayed(this, if (pause) REPEAT_WORD_PAUSE_MS else step)
         }
     }
     private val hidePreviewRunnable = Runnable { previewListener?.hidePreview() }
@@ -1069,9 +1071,10 @@ class KeyboardView @JvmOverloads constructor(
         )
         private val ANGEL_GOLD_POS = floatArrayOf(0f, 0.55f, 1f)
         private val ANGEL_ICON = Color.rgb(176, 128, 50)
-        private const val REPEAT_START_DELAY_MS = 500L
-        private const val REPEAT_INTERVAL_MS = 90L
-        private const val REPEAT_WORD_PAUSE_MS = 450L
+        private const val REPEAT_START_DELAY_MS = 420L
+        private const val REPEAT_INTERVAL_MS = 65L // ~15 ký tự/giây
+        private const val REPEAT_FAST_MS = 40L // giữ lâu: ~25 ký tự/giây
+        private const val REPEAT_WORD_PAUSE_MS = 280L
         private const val PREVIEW_LINGER_MS = 70L
         private const val SWIPE_START_DP = 14f
         private const val SWIPE_STEP_DP = 11f
