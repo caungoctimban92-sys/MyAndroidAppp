@@ -525,6 +525,11 @@ class KeyboardView @JvmOverloads constructor(
     private val angelRect = RectF()
 
     private val glossPath = android.graphics.Path()
+    private val angelBmps = HashMap<String, Bitmap>()
+    private fun angelBmp(name: String, res: Int): Bitmap? = angelBmps[name] ?: runCatching {
+        BitmapFactory.decodeResource(resources, res)
+    }.getOrNull()?.also { angelBmps[name] = it }
+
     private var angelHaloBmp: Bitmap? = null
     private fun angelHalo(): Bitmap? = angelHaloBmp ?: runCatching {
         BitmapFactory.decodeResource(resources, R.drawable.angel_halo)
@@ -543,6 +548,19 @@ class KeyboardView @JvmOverloads constructor(
     /** Phím kính trắng sữa, viền vàng ánh kim, hào quang nhỏ phía trên & đôi cánh nhỏ ở 2 góc dưới (như ảnh mẫu). */
     private fun drawAngelKey(canvas: Canvas, key: Key, r: RectF, radius: Float, press: Float) {
         val op = keyOpacity.coerceIn(0.35f, 1f)
+        if (key.type == KeyType.SPACE && keyboard?.mode != KeyboardMode.EMOJI) {
+            angelBmp("space", R.drawable.angel_space)?.let { sp ->
+                theme.keyShadowColor?.let {
+                    fillPaint.shader = null; fillPaint.color = withOpacity(it, op * 0.45f)
+                    r.offset(0f, dp(0.8f)); canvas.drawRoundRect(r, radius, radius, fillPaint); r.offset(0f, -dp(0.8f))
+                }
+                // phím cách như ảnh mẫu: khung hoa văn vàng + đôi cánh lớn
+                angelPaint.alpha = 255
+                canvas.drawBitmap(sp, null, r, angelPaint)
+                if (press > 0f) { fillPaint.color = Color.argb((60 * press).toInt(), 255, 255, 255); canvas.drawRoundRect(r, radius, radius, fillPaint) }
+                return
+            }
+        }
         // 1. bóng rất nhẹ, sát phím (như ảnh mẫu: phím kính nổi nhẹ, không có gờ dày)
         theme.keyShadowColor?.let {
             fillPaint.shader = null
@@ -630,15 +648,18 @@ class KeyboardView @JvmOverloads constructor(
         }
         // cánh nhỏ 2 góc dưới
         // to & rõ như ảnh mẫu (~1/3 chiều cao phím mỗi bên)
-        // cánh xoè ra ngoài ở 2 góc dưới, như ảnh mẫu
-        val h = r.height() * 0.26f
-        val w = min(h * wl.width / wl.height, r.width() * 0.4f)
-        val by = r.bottom - dp(1.8f)
-        angelPaint.alpha = 240
-        angelRect.set(r.left + dp(2f), by - h, r.left + dp(2f) + w, by)
-        canvas.drawBitmap(wl, null, angelRect, angelPaint)
-        angelRect.set(r.right - dp(2f) - w, by - h, r.right - dp(2f), by)
-        canvas.drawBitmap(wr, null, angelRect, angelPaint)
+        // lông vũ ở 2 góc dưới: tách đúng từ ảnh mẫu, to rõ (~30% bề ngang phím mỗi bên)
+        val fl = angelBmp("fl", R.drawable.angel_feather_l) ?: wl
+        val fr = angelBmp("fr", R.drawable.angel_feather_r) ?: wr
+        val unitW = min(r.width(), r.height() / 1.2f) // phím rộng (Shift, Enter) vẫn giữ cỡ lông như phím chữ
+        val w = unitW * 0.32f
+        val h = w * fl.height / fl.width
+        val by = r.bottom - r.height() * 0.07f
+        angelPaint.alpha = 255
+        angelRect.set(r.left + unitW * 0.07f, by - h, r.left + unitW * 0.07f + w, by)
+        canvas.drawBitmap(fl, null, angelRect, angelPaint)
+        angelRect.set(r.right - unitW * 0.07f - w, by - h, r.right - unitW * 0.07f, by)
+        canvas.drawBitmap(fr, null, angelRect, angelPaint)
     }
 
     // ================================================================= giao diện Tết
