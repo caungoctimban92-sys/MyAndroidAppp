@@ -757,6 +757,14 @@ class KeyboardView @JvmOverloads constructor(
         strokePaint.alpha = 130
         strokePaint.setShadowLayer(dp(4.5f), 0f, dp(0.6f), ColorUtils.setAlphaComponent(c, 190))
         canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
+        // vệt sáng hắt xuống dưới viền đáy (như ảnh mẫu)
+        canvas.save()
+        canvas.clipRect(r.left - dp(10f), r.centerY(), r.right + dp(10f), r.bottom + dp(14f))
+        strokePaint.strokeWidth = sw * 1.3f
+        strokePaint.alpha = 140
+        strokePaint.setShadowLayer(dp(4f), 0f, dp(3f), ColorUtils.setAlphaComponent(c, 200))
+        canvas.drawRoundRect(angelRect, radius, radius, strokePaint)
+        canvas.restore()
         strokePaint.clearShadowLayer()
         strokePaint.alpha = 255
         strokePaint.strokeWidth = sw
