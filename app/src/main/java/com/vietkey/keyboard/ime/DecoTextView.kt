@@ -193,14 +193,11 @@ class DecoTextView @JvmOverloads constructor(
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )
         val ICONS = listOf(
-            "none" to "Không dùng", "canh_bac" to "Cánh bạc",
-            "canh_vang_bac" to "Cánh vàng bạc", "canh_den" to "Cánh đen",
+            "none" to "Không dùng", "canh_den" to "Cánh đen",
             "trai_tim" to "Trái tim", "vuong_mien" to "Vương miện",
         )
 
         fun icons(id: String): Pair<Int?, Int?> = when (id) {
-            "canh_bac" -> R.drawable.deco_canh_bac_trai to R.drawable.deco_canh_bac_phai
-            "canh_vang_bac" -> R.drawable.deco_canh_vang_bac_trai to R.drawable.deco_canh_vang_bac_phai
             "canh_den" -> R.drawable.deco_canh_den_trai to R.drawable.deco_canh_den_phai
             "trai_tim" -> R.drawable.deco_trai_tim to R.drawable.deco_trai_tim
             "vuong_mien" -> R.drawable.deco_vuong_mien to R.drawable.deco_vuong_mien
