@@ -1103,6 +1103,8 @@ class KeyboardRootView @JvmOverloads constructor(
     companion object {
         /** Hình nền đã giải nén (3 nền gần nhất) → đổi bộ giao diện qua lại hiện nền ngay. */
         private val BG_CACHE = object : android.util.LruCache<String, Bitmap>(3) {}
+        /** Hệ thống thiếu RAM → bỏ hình nền & ảnh phím đã nhớ. */
+        fun trimSharedCaches() { BG_CACHE.evictAll(); KeyboardView.trimSharedCaches() }
         private const val MAX_SUGGESTIONS = 3
         /** Bàn phím thả nổi rộng 84% màn hình → còn chỗ để kéo sang hai bên. */
         private const val FLOAT_WIDTH = 0.84f

@@ -54,7 +54,7 @@ object SpellChecker {
         "thui", "hum", "ak", "ah", "oh", "ơi", "dzậy", "dzô", "zậy", "zui", "lun", "bít", "hôk",
         "bik", "nma", "khum", "hong", "hông", "hem", "iu", "ik", "ikk", "nhaa", "nhoa", "oki", "okii",
         "kaka", "keke", "hjhj", "hjx", "huhu", "hic", "zô", "dô", "lém", "nhiu", "bùn", "khom", "hok",
-        "ạ", "momo", "shopee", "lazada", "tiki", "vnpay", "vietcombank", "techcombank", "mbbank",
+        "ạ", "ig", "fb", "yt", "tt", "ins", "momo", "shopee", "lazada", "tiki", "vnpay", "vietcombank", "techcombank", "mbbank",
     )
 
     /**
@@ -62,8 +62,65 @@ object SpellChecker {
      * @param autoCorrect bật sửa lỗi chính tả
      * @param restoreEnglish bật khôi phục từ tiếng Anh
      */
+    /** Kết quả sửa gần nhất (tính sẵn ở luồng nền lúc đang gõ → bấm Space lấy ngay, không khựng). */
+    private val correctMemo = object : LinkedHashMap<String, Any>(96, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Any>?) = size > 64
+    }
+
     fun correct(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String? = null): String? {
         if (word.isEmpty() || !word.all { it.isLetter() }) return null
+        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}"
+        synchronized(correctMemo) { correctMemo[key]?.let { return it as? String } }
+        val res = correctFull(word, raw, autoCorrect, restoreEnglish, prev)
+        synchronized(correctMemo) { correctMemo[key] = res ?: NONE }
+        return res
+    }
+
+    private fun correctFull(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String?): String? {
+        val res = correctInner(word, raw, autoCorrect, restoreEnglish, prev)
+        if (!word[0].isUpperCase() || !Lexicon.loaded) return res
+        val lower = word.lowercase()
+        val rawLower = raw.lowercase()
+        val typedLetters = raw.isNotEmpty() && raw.all { it.isLetter() }
+        // gõ lặp phím dấu ở cuối (Maxx → Max) là cố ý bỏ dấu → giữ như cũ
+        val dupToneEnd = rawLower.length >= 2 && rawLower.last() == rawLower[rawLower.length - 2] && rawLower.last() in "sfrxj"
+        val restore = if (typedLetters && raw != word && !dupToneEnd) raw else null
+        if (Lexicon.isReal(lower)) return res
+        // viết tắt không nguyên âm (SĐT, ĐH, TP) → giữ đúng chữ đã ghép
+        if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return res
+        // tên riêng có phím dấu gõ lặp ở giữa (Messi, Jessica: "ss" bị hiểu là bỏ dấu) → trả lại đúng phím đã gõ
+        val dupToneMid = (0 until rawLower.length - 2).any { rawLower[it] == rawLower[it + 1] && rawLower[it] in "sfrxj" }
+        if (res == null && dupToneMid && restore != null && !Lexicon.isReal(lower)) return restore
+        // Viết hoa GIỮA câu mà không phải chữ Việt có thật → tên riêng / thương hiệu (Oppo, Gojek, Messi):
+        // giữ đúng các phím đã gõ, không "sửa" thành chữ Việt
+        if (prev != null) return restore ?: res?.takeIf { it.equals(raw, ignoreCase = true) }
+        // Đầu câu: chỉ nhận bản sửa rất gần chữ đã gõ (Khogn → Không); xa quá thì coi là tên riêng
+        if (res != null && !res.equals(raw, ignoreCase = true) && Lexicon.isReal(res.lowercase())) {
+            val n1 = osaDistance(Dictionary.removeDiacritics(lower), Dictionary.removeDiacritics(res.lowercase()), 2)
+            val n2 = osaDistance(rawLower, toTelexKeys(res.lowercase()), 2)
+            if (n1 > 1 && n2 > 1) return restore
+        }
+        return res
+    }
+
+    /** Chữ → chuỗi phím Telex ("người" → "nguwowif"), để so độ gần với phím đã gõ. */
+    private fun toTelexKeys(w: String): String {
+        val nfd = java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD)
+        var tone = ""
+        val sb = StringBuilder()
+        for (ch in nfd) when (ch) {
+            '\u0301' -> tone = "s"; '\u0300' -> tone = "f"; '\u0309' -> tone = "r"; '\u0303' -> tone = "x"; '\u0323' -> tone = "j"
+            else -> sb.append(ch)
+        }
+        val base = java.text.Normalizer.normalize(sb, java.text.Normalizer.Form.NFC)
+        val o = StringBuilder()
+        for (ch in base) o.append(when (ch) {
+            'đ' -> "dd"; 'ă' -> "aw"; 'â' -> "aa"; 'ê' -> "ee"; 'ô' -> "oo"; 'ơ' -> "ow"; 'ư' -> "uw"; else -> ch.toString()
+        })
+        return o.toString() + tone
+    }
+
+    private fun correctInner(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String?): String? {
         val lower = word.lowercase()
         // đặt dấu kiểu mới/cũ đều đúng: "thuý" = "thúy", "hoà" = "hòa" → giữ nguyên như đã gõ
         if (Lexicon.loaded && !Lexicon.isReal(lower) && ToneStyle.alt(lower)?.let { Lexicon.isReal(it) } == true) return null
@@ -96,7 +153,8 @@ object SpellChecker {
             // âm tiết tiếng Việt đúng cấu tạo nhưng hiếm, không có trong từ điển ("lườn", "nhoẻn") → giữ nguyên,
             // trừ khi chỉ lệch 1 chút so với một từ rất phổ biến ("nhữnh" → "những")
             if (rareButValid(word, raw, lower)) {
-                val f = if (autoCorrect) bestFix(lower, raw, prev) else null
+                // chữ đúng cấu tạo, có dấu rõ (thuý, lườn…): bỏ/thêm 1 phím đoán mò quá → không dùng
+                val f = if (autoCorrect) bestFix(lower, raw, prev, allowFat = false) else null
                 // đã gõ dấu thanh rõ ràng mà bản sửa đổi/bỏ dấu đó ("thuý" → "thủy", "lườn" → "lương")
                 // → người dùng cố ý, giữ nguyên
                 if (f != null && keepsTypedTone(lower, f).not()) return null
@@ -163,7 +221,7 @@ object SpellChecker {
         if (Lexicon.loaded) {
             if (Lexicon.isReal(lower)) return null
             if (rareButValid(word, raw, lower)) {
-                val f = bestFix(lower, raw)
+                val f = bestFix(lower, raw, allowFat = false)
                 if (f != null && keepsTypedTone(lower, f).not()) return null
                 return if (f != null && Lexicon.count(f) >= 1500) matchCase(word, f) else null
             }
@@ -191,14 +249,14 @@ object SpellChecker {
     }
 
     /** Sửa theo chữ đã ghép; nếu không được (hoặc kém xa) thì thử sửa 1 phím trượt ở chuỗi phím gốc. */
-    private fun bestFix(lower: String, raw: String, prev: String? = null, allowRaw: Boolean = true): String? {
+    private fun bestFix(lower: String, raw: String, prev: String? = null, allowRaw: Boolean = true, allowFat: Boolean = true): String? {
         // ngữ cảnh: ứng viên đi với chữ trước thành cặp quen thuộc được cộng điểm (≈ phổ biến hơn ~500 lần)
         val bonus: ((String) -> Double)? = if (prev == null) null else { w -> if (WordPairs.has(prev, w)) 25.0 else 0.0 }
         val lc = Lexicon.correct(lower, bonus)
-        val slip = if (allowRaw) fixMissedVowel(raw, vowelsOnly = false, minCount = 100) else null
+        val slip = if (allowRaw && raw.length >= 3) fixMissedVowel(raw, vowelsOnly = false, minCount = 100) else null
         val swap = if (allowRaw) fixSwapped(raw, minCount = 100) else null
         // ngón tay to / gõ nhanh: chạm thừa phím sát bên, hoặc sót 1 phím
-        val fat = if (allowRaw) fixFatFinger(raw, prev) else null
+        val fat = if (allowRaw && allowFat) fixFatFinger(raw, prev) else null
         val rf0 = listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
         // trượt/đảo phím là lời giải thích tự nhiên hơn → chỉ nhường cho thừa/sót phím khi kém xa
         val rf = when {

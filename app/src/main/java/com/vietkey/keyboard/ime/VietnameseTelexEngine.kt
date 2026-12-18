@@ -205,6 +205,13 @@ object VietnameseTelexEngine {
         val s = structure(chars) ?: return false
         val idx = (s[0] until s[1]).lastOrNull { chars[it].base == base } ?: return false
         val ch = chars[idx]
+        // nguyên âm có mũ chỉ đứng trước một số nguyên âm: âu ây · êu · ôi. "oe" + o = "oeo"
+        // (ngoẹo, khoèo), không phải "ôe"; "ao" + a, "eo" + e cũng vậy → gõ thêm chữ, không đặt mũ
+        if (ch.mark != MARK_HAT && idx + 1 < s[1]) {
+            val next = chars[idx + 1].base
+            val ok = when (base) { 'a' -> next == 'u' || next == 'y'; 'e' -> next == 'u'; else -> next == 'i' }
+            if (!ok) return false
+        }
         if (ch.mark == MARK_HAT) {
             ch.mark = MARK_NONE
             chars.add(toCh(key))

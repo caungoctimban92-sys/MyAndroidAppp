@@ -1311,6 +1311,8 @@ class KeyboardView @JvmOverloads constructor(
     }.also { touchPrefs.registerOnSharedPreferenceChangeListener(it) }
     private var downRawX = 0f
     private var downRawY = 0f
+    /** Phím nhận được lúc chạm xuống (để chỉ học thói quen chạm từ những lần gõ gọn, không trượt). */
+    private var downKey: Key? = null
 
     private fun keyUnitW(): Float {
         val kb = keyboard ?: return 0f
@@ -1319,6 +1321,8 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun learnTouch(key: Key) {
         if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return
+        // ngón tay đã trượt sang phím khác → điểm chạm không nói gì về thói quen chạm phím này
+        if (key !== downKey) return
         val b = key.bounds
         if (b.width() <= 0f || rowHeight <= 0f) return
         val fx = ((downRawX - b.centerX()) / keyUnitW().coerceAtLeast(1f)).coerceIn(-0.5f, 0.5f)
@@ -1399,9 +1403,11 @@ class KeyboardView @JvmOverloads constructor(
                 val x = event.getX(idx)
                 downRawX = x
                 downRawY = event.getY(idx)
+                downKey = null
                 findKey(x, downRawY)?.let {
                     downX = x
                     swipeAnchorX = x
+                    downKey = it
                     pressKey(it, fresh = true)
                 }
             }
@@ -1454,7 +1460,12 @@ class KeyboardView @JvmOverloads constructor(
 
         // Trượt sang phím khác: chuyển highlight + preview, không commit phím cũ
         if (longPressFired || current.isRepeatable || current.type == KeyType.SPACE) return
-        val key = findKey(x, y)
+        // Gõ nhanh, ngón tay lăn nhẹ 1–2mm lúc nhấc lên → KHÔNG đổi sang phím bên cạnh (lỗi "chạm ra chữ kế bên").
+        // Chỉ đổi phím khi ngón tay thật sự trượt đi (≥ ~nửa bề ngang phím) so với chỗ chạm xuống.
+        val slop = max(dp(10f), keyUnitW() * 0.5f)
+        if (current === downKey && abs(x - downRawX) < slop && abs(y - downRawY) < max(slop, rowHeight * 0.45f)) return
+        // khi trượt: lấy đúng phím dưới ngón tay (không hỏi từ điển – nhanh, không nhảy phím)
+        val key = findKeyExact(x - keyUnitW() * biasX.coerceIn(-0.15f, 0.15f), y - rowHeight * biasY.coerceIn(-0.05f, 0.25f))
         if (key != null && key !== current) {
             releaseTimes[current] = SystemClock.uptimeMillis()
             uiHandler.removeCallbacks(longPressRunnable)
@@ -1598,6 +1609,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     fun cancelAllTouches() {
+        downKey = null
         uiHandler.removeCallbacks(longPressRunnable)
         uiHandler.removeCallbacks(repeatRunnable)
         activeKey = null
@@ -1618,6 +1630,8 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     companion object {
+        /** Hệ thống thiếu RAM → bỏ ảnh phím đã nhớ (sẽ giải nén lại khi cần). */
+        fun trimSharedCaches() = SKIN_CACHE.evictAll()
         const val BASE_ROW_HEIGHT_DP = 56f
         /** Ảnh phím các bộ giao diện đã giải nén, giới hạn ~40MB (đủ 2–3 bộ gần nhất). */
         private val SKIN_CACHE = object : android.util.LruCache<Int, Bitmap>(40 * 1024 * 1024) {

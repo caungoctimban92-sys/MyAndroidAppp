@@ -71,6 +71,14 @@ object Lexicon {
     // ------------------------------------------------------------------ gợi ý theo tiền tố
 
     /** Các âm tiết bắt đầu bằng [prefix] (không phân biệt dấu), từ có dấu khớp & phổ biến lên trước. */
+    /** Âm tiết đúng cấu tạo tiếng Việt; vần tắc (c, ch, p, t) phải mang dấu sắc hoặc nặng. */
+    private fun wellFormed(w: String): Boolean {
+        if (!VietnameseTelexEngine.isValidSyllable(w)) return false
+        val base = Dictionary.removeDiacritics(w)
+        val stop = base.endsWith("c") || base.endsWith("ch") || base.endsWith("p") || base.endsWith("t")
+        return !stop || w.any { it in "áắấéếíóốớúứýạặậẹệịọộợụựỵ" }
+    }
+
     fun suggest(prefix: String, limit: Int): List<String> {
         val key = Dictionary.removeDiacritics(prefix)
         val lowerPrefix = prefix.lowercase()
@@ -83,7 +91,9 @@ object Lexicon {
         val cand = ArrayList<Entry>()
         var i = lo
         while (i < sorted.size && sorted[i].norm.startsWith(key) && cand.size < 400) {
-            if (sorted[i].word != lowerPrefix) cand += sorted[i]
+            val w = sorted[i].word
+            // không gợi ý chữ vô nghĩa / sai cấu tạo có lẫn trong dữ liệu ("ăc", vần c/ch/p/t thiếu sắc-nặng)
+            if (w != lowerPrefix && sorted[i].count >= 3 && wellFormed(w)) cand += sorted[i]
             i++
         }
         val typed = marks(lowerPrefix)

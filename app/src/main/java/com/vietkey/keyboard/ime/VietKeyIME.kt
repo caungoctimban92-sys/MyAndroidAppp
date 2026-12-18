@@ -136,6 +136,8 @@ class VietKeyIME : InputMethodService(),
         @Suppress("DEPRECATION")
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && !isInputViewShown) {
             root?.releaseCaches()
+            // ảnh phím & hình nền bộ giao diện nhớ dùng chung → trả RAM khi bàn phím đang ẩn
+            KeyboardRootView.trimSharedCaches()
         }
     }
 
@@ -781,8 +783,14 @@ class VietKeyIME : InputMethodService(),
         val raw = rawKeys.toString()
         val learn = settings.learnHabits
         val autoCorrect = settings.autoCorrect
+        val restoreEnglish = settings.restoreEnglish
+        val prevCtx = ctxPrev
+        val precompute = !isPasswordField()
         suggestExec.execute {
             if (seq != suggestSeq) return@execute // đã có phím mới → bỏ qua lượt cũ
+            // tính sẵn bản tự sửa cho lúc bấm Space (lấy từ bộ nhớ, không chạy trên luồng giao diện)
+            if (precompute && !(learn && UserDict.isKnown(word))) SpellChecker.correct(word, raw, autoCorrect, restoreEnglish, prevCtx)
+            if (seq != suggestSeq) return@execute
             val mine = learn && UserDict.isKnown(word)
             val fix = if (autoCorrect && !mine) SpellChecker.suggestion(word, raw)?.takeIf { it != word } else null
             // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
