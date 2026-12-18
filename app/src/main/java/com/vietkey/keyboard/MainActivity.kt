@@ -315,12 +315,21 @@ class MainActivity : AppCompatActivity() {
         stack += newPage
         pageHost.addView(newPage.root, if (idx >= 0) idx else pageHost.childCount, FrameLayout.LayoutParams(-1, -1))
         padPage(newPage)
-        // cuộn về đúng chỗ cũ TRƯỚC khung hình đầu tiên (không hiện đầu trang rồi mới nhảy xuống → giật)
-        newPage.scroll.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+        // Trang dựng lại (vd. vừa chọn bộ giao diện) phải hiện ra ĐÚNG như trang cũ ngay khung hình đầu:
+        // cuộn về chỗ cũ, thẻ xem trước thu đúng cỡ theo chỗ cuộn. Lần vẽ đầu bị huỷ (màn hình giữ khung cũ
+        // ~1/60 giây) để kịp dàn trang lại → không còn cảnh thẻ to ra rồi co lại, trang nhảy lên xuống (nháy).
+        val vto = newPage.scroll.viewTreeObserver
+        vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            var passes = 0
             override fun onPreDraw(): Boolean {
-                newPage.scroll.viewTreeObserver.removeOnPreDrawListener(this)
-                newPage.scroll.scrollTo(0, scrollY)
-                return true
+                passes++
+                if (newPage.scroll.scrollY != scrollY) newPage.scroll.scrollTo(0, scrollY)
+                val settled = newPage.scroll.scrollY == scrollY || passes >= 3
+                if (settled || passes >= 3) {
+                    if (newPage.scroll.viewTreeObserver.isAlive) newPage.scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                }
+                // lần đầu luôn bỏ khung để thẻ xem trước kịp đổi cỡ theo chỗ cuộn
+                return passes > 1 && settled
             }
         })
     }
