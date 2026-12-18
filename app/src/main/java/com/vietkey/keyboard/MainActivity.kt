@@ -834,9 +834,10 @@ class MainActivity : AppCompatActivity() {
         val car = cur.isCar
         val neon = cur.isNeon
         val xmas = cur.isXmas
+        val cute = cur.isCute
         val appearance = when (cur) {
             ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3
-            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR, ThemePresets.NEON_PACK, ThemePresets.XMAS -> -1; else -> 0
+            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR, ThemePresets.NEON_PACK, ThemePresets.XMAS, ThemePresets.CUTE -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -904,8 +905,16 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
+        val tCute = bgTile("Cute", cute, drumTile(R.drawable.cute_thumb), null) {
+            if (!cute) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+                prefs.setTheme(ThemePresets.CUTE.id)
+                prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
+                refreshCurrent()
+            }
+        }
         // lưới 3 cột (mỗi hàng 3 ô) → ô cân đối, thêm bộ mới tự xuống hàng
-        listOf(tAngel, tTet, tDevil, tCar, tNeon, tXmas).chunked(3).forEachIndexed { ri, rowTiles ->
+        listOf(tAngel, tTet, tDevil, tCar, tNeon, tXmas, tCute).chunked(3).forEachIndexed { ri, rowTiles ->
             val row = if (ri == 0) packs else LinearLayout(this)
             (rowTiles + List(3 - rowTiles.size) { View(this) }).forEachIndexed { i, v ->
                 row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -1228,6 +1237,7 @@ class MainActivity : AppCompatActivity() {
             "gold" -> intArrayOf(0xFFFFF7D6.toInt(), 0xFFF0D690.toInt(), 0xFFD6AE60.toInt())
             "fire" -> intArrayOf(0xFFFFEC96.toInt(), 0xFFFF9F32.toInt(), 0xFFB41E0A.toInt())
             "xmas" -> intArrayOf(0xFFE83A3C.toInt(), 0xFFE83A3C.toInt(), 0xFF40A04C.toInt())
+            "cute" -> intArrayOf(0xFFF07AA0.toInt(), 0xFFEC608C.toInt(), 0xFFD44E74.toInt())
             "neon" -> intArrayOf(0xFFFFAAF0.toInt(), 0xFF9646F0.toInt(), 0xFF6EC8FF.toInt())
             "chrome" -> intArrayOf(0xFFFFC428.toInt(), 0xFFF0F0F0.toInt(), 0xFFC8CDD4.toInt())
             "rainbow" -> intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(), 0xFF34C759.toInt(),

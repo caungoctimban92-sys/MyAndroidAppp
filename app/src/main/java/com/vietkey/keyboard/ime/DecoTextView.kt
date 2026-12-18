@@ -100,6 +100,7 @@ class DecoTextView @JvmOverloads constructor(
         val chrome = s.color == "chrome"
         val neon = s.color == "neon"
         val xmas = s.color == "xmas"
+        val cute = s.color == "cute"
         // nhựa ruồi: thêm mũ ông già Noel trên chữ cái đầu & cuối
         val hats = s.icon == "holly"
         // icon cánh dơi lửa: thêm cặp sừng trên chữ cái đầu
@@ -144,7 +145,7 @@ class DecoTextView @JvmOverloads constructor(
 
         val baseline = cy - (bounds.top + bounds.bottom) / 2f + haloShift
         val sw = maxOf(dp(1.4f), size * 0.06f)
-        if (xmas) {
+        if (xmas || cute) {
             // chữ tròn bóng đỏ → xanh lá (như ảnh mẫu): viền trắng mảnh + bóng đổ nhẹ
             outline.color = Color.WHITE
             outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 1.1f
@@ -204,7 +205,7 @@ class DecoTextView @JvmOverloads constructor(
         canvas.drawText(text, x, baseline, outline)
         }
         // quầng sáng neon
-        val glowColor = if (gold || fire || chrome || neon || xmas) null else glowOf(s.color)
+        val glowColor = if (gold || fire || chrome || neon || xmas || cute) null else glowOf(s.color)
         if (glowColor != null) {
             glow.typeface = typeface
             glow.textSize = size
@@ -218,6 +219,8 @@ class DecoTextView @JvmOverloads constructor(
         // chữ
         fill.shader = if (gold) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, GOLD, GOLD_POS, Shader.TileMode.CLAMP)
             else if (xmas) xmasShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
+            else if (cute) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom,
+                intArrayOf(Color.rgb(240, 122, 160), Color.rgb(236, 96, 140), Color.rgb(204, 78, 116)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
             else if (neon) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, NEON, NEON_POS, Shader.TileMode.CLAMP)
             else if (chrome) chromeShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
             else if (fire) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, FIRE, FIRE_POS, Shader.TileMode.CLAMP)
@@ -357,7 +360,7 @@ class DecoTextView @JvmOverloads constructor(
             "nunito" to "Nunito (tròn đậm)",
         )
         val COLORS = listOf(
-            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "xmas" to "Giáng Sinh (đỏ - xanh)", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
+            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "xmas" to "Giáng Sinh (đỏ - xanh)", "cute" to "Hồng dễ thương", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
             "green" to "Neon xanh lá", "red" to "Neon đỏ", "purple" to "Neon tím", "yellow" to "Neon vàng",
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )

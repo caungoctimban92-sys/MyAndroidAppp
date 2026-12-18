@@ -134,6 +134,7 @@ class KeyboardView @JvmOverloads constructor(
         for (row in kb.rows) for (key in row) {
             if (key.type != KeyType.SPACER) drawKey(c, key, 0f)
         }
+        if (theme.isCute) drawCuteDecor(c, kb)
         cacheValid = true
         return bmp
     }
@@ -393,7 +394,7 @@ class KeyboardView @JvmOverloads constructor(
      * Vùng chạm không đổi (vẫn theo cả ô phím).
      */
     private fun growPackKey(r: RectF) {
-        if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar || theme.isXmas) {
+        if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute) {
             // Thiên Thần: viền vàng sáng sát mép nên chỉ to ra một nửa, chừa khe như ảnh mẫu
             val k = if (theme.isAngel) 0.5f else 1f
             val gx = min(dp(1.6f), keyGap * 0.42f) * k
@@ -434,6 +435,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else if (theme.isCar) carTextColor(key)
         else if (theme.isNeon) neonColor(key)
+        else if (theme.isCute) cuteTextColor(key)
         else if (theme.isXmas) (if (key.type == KeyType.MODE || key.type == KeyType.ENTER || key.type == KeyType.SHIFT ||
             key.type == KeyType.DELETE || key.type == KeyType.EMOJI_NAV) Color.WHITE else 0xFF1E1E1E.toInt())
         else when (key.type) {
@@ -483,6 +485,11 @@ class KeyboardView @JvmOverloads constructor(
         }
         if (theme.isNeon) {
             drawNeonKey(canvas, key, r, radius)
+            drawKeyContent(canvas, key, r)
+            return
+        }
+        if (theme.isCute) {
+            drawCuteKey(canvas, key, r)
             drawKeyContent(canvas, key, r)
             return
         }
@@ -581,7 +588,7 @@ class KeyboardView @JvmOverloads constructor(
     private val enterHasBakedArrow get() = enterAction.label == null && enterAction.iconRes == R.drawable.ic_enter
 
     /** Phím đã có sẵn biểu tượng trong ảnh (Xoá, Enter thường, Shift tắt, emoji Ác quỷ) → không vẽ đè icon. */
-    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil || theme.isCar || theme.isXmas) && keyboard?.mode != KeyboardMode.EMOJI &&
+    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute) && keyboard?.mode != KeyboardMode.EMOJI &&
         (key.type == KeyType.DELETE || (key.type == KeyType.ENTER && enterHasBakedArrow) ||
             (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF) ||
             ((theme.isDevil || theme.isCar || theme.isXmas) && key.type == KeyType.EMOJI))
@@ -854,6 +861,126 @@ class KeyboardView @JvmOverloads constructor(
         canvas.drawBitmap(b, null, r, angelPaint)
     }
 
+    // ================================================================= giao diện Cute
+
+    private val isDigitKey: (Key) -> Boolean = { it.type == KeyType.CHAR && it.label.length == 1 && it.label[0].isDigit() }
+
+    /** Ảnh phím tách từ ảnh mẫu Cute; phím trắng/số hồng xen 3 & 2 vân lông cho tự nhiên. */
+    private fun cuteRes(key: Key): Int {
+        val v = (key.col * 7 + key.row * 3) % 3
+        return when {
+            keyboard?.mode == KeyboardMode.EMOJI -> if (key.type == KeyType.SPACE) R.drawable.cute_space else R.drawable.cute_key
+            key.type == KeyType.SPACE -> R.drawable.cute_space
+            key.type == KeyType.DELETE -> R.drawable.cute_delete
+            key.type == KeyType.SHIFT -> if (shiftState == ShiftState.OFF) R.drawable.cute_shift else R.drawable.cute_shift_blank
+            key.type == KeyType.ENTER -> if (enterHasBakedArrow) R.drawable.cute_enter else R.drawable.cute_enter_blank
+            key.type == KeyType.EMOJI -> R.drawable.cute_emoji
+            key.type == KeyType.MODE || key.type == KeyType.EMOJI_NAV -> R.drawable.cute_mode
+            isDigitKey(key) -> if (v == 2) R.drawable.cute_num2 else R.drawable.cute_num
+            else -> when (v) { 1 -> R.drawable.cute_key2; 2 -> R.drawable.cute_key3; else -> R.drawable.cute_key }
+        }
+    }
+
+    /** Ảnh phím Cute có lề 7px quanh mặt phím (mép lông mềm + bóng đổ sẵn) → vẽ tràn ra đúng phần lề. */
+    private fun drawCuteKey(canvas: Canvas, key: Key, r: RectF) {
+        val res = cuteRes(key)
+        val b = angelBmp("c$res", res) ?: return
+        val mx = r.width() * CUTE_MARGIN / (b.width - 2 * CUTE_MARGIN)
+        val my = r.height() * CUTE_MARGIN / (b.height - 2 * CUTE_MARGIN)
+        angelRect.set(r.left - mx, r.top - my, r.right + mx, r.bottom + my)
+        angelPaint.alpha = 255
+        canvas.drawBitmap(b, null, angelRect, angelPaint)
+    }
+
+    /** Nơ hồng chéo góc Shift & Xoá, tim lông hai bên hàng A…L (như ảnh mẫu). */
+    private fun drawCuteDecor(c: Canvas, kb: Keyboard) {
+        if (kb.mode != KeyboardMode.ALPHA) return
+        val bow = angelBmp("cute_bow", R.drawable.cute_bow)
+        val heart = angelBmp("cute_heart", R.drawable.cute_heart)
+        for (row in kb.rows) {
+            for (key in row) if (bow != null && (key.type == KeyType.SHIFT || key.type == KeyType.DELETE)) {
+                val r = tmpRect; r.set(key.bounds); r.inset(keyGap / 2f, keyGapY / 2f); growPackKey(r)
+                val w = min(r.height() * 0.62f, r.width() * 0.55f); val h = w * bow.height / bow.width
+                val cx = r.right - w * 0.18f; val cy = r.top + h * 0.12f
+                c.save(); c.rotate(-12f, cx, cy)
+                angelRect.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+                c.drawBitmap(bow, null, angelRect, angelPaint); c.restore()
+            }
+            val first = row.firstOrNull { it.type != KeyType.SPACER } ?: continue
+            val last = row.lastOrNull { it.type != KeyType.SPACER } ?: continue
+            if (heart == null || first.type != KeyType.CHAR || isDigitKey(first)) continue
+            val gapL = first.bounds.left + keyGap / 2f
+            val gapR = width - (last.bounds.right - keyGap / 2f)
+            if (gapL < dp(9f) || gapR < dp(9f)) continue
+            val hw = min(min(gapL, gapR) * 0.78f, dp(16f)); val hh = hw * heart.height / heart.width
+            val cy = first.bounds.centerY()
+            for ((cx, rot) in listOf(gapL / 2f to 12f, width - gapR / 2f to -12f)) {
+                c.save(); c.rotate(rot, cx, cy)
+                angelRect.set(cx - hw / 2f, cy - hh / 2f, cx + hw / 2f, cy + hh / 2f)
+                c.drawBitmap(heart, null, angelRect, angelPaint); c.restore()
+            }
+        }
+    }
+
+    /** Chữ hồng thêu trên phím trắng; chỉ trắng viền hồng trên phím số / 123; trắng trên phím đỏ. */
+    private fun cuteTextColor(key: Key): Int = when {
+        key.type == KeyType.SPACE || key.type == KeyType.EMOJI -> CUTE_PINK
+        key.type == KeyType.CHAR && !isDigitKey(key) && keyboard?.mode != KeyboardMode.EMOJI -> CUTE_PINK
+        else -> CUTE_WHITE
+    }
+
+    private val cuteTypeface: Typeface by lazy {
+        runCatching { Typeface.createFromAsset(context.assets, "fonts/nunito.ttf") }.getOrDefault(tetTypeface)
+    }
+
+    /** Vân chỉ chéo (nhân lên màu chữ) cho chữ thêu. */
+    private var cuteStitch: Bitmap? = null
+    private fun cuteStitchShader(color: Int, top: Float, bottom: Float): Shader {
+        val n = max(4, dp(2.4f).toInt())
+        val bmp = cuteStitch ?: Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { b ->
+            val cv = Canvas(b); cv.drawColor(Color.WHITE)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = n * 0.38f; color = Color.rgb(214, 214, 214) }
+            // vạch chéo liền mạch khi lát
+            for (o in -1..1) cv.drawLine(o * n.toFloat(), n.toFloat(), o * n + n.toFloat(), 0f, p)
+            cuteStitch = b
+        }
+        val stitch = android.graphics.BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        val light = ColorUtils.blendARGB(color, Color.WHITE, 0.16f)
+        val dark = ColorUtils.blendARGB(color, Color.BLACK, 0.12f)
+        val vert = LinearGradient(0f, top, 0f, bottom, intArrayOf(light, color, dark), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        return android.graphics.ComposeShader(vert, stitch, android.graphics.PorterDuff.Mode.MULTIPLY)
+    }
+
+    /** Chữ thêu nổi: bóng đổ mềm, viền chỉ đậm, mặt chữ vân chỉ chéo sáng trên tối dưới. */
+    private fun drawCuteText(canvas: Canvas, text: String, cx: Float, cy: Float) {
+        val fillColor = textPaint.color
+        val white = fillColor == CUTE_WHITE
+        val ts = textPaint.textSize
+        val top = cy + textPaint.ascent() * 0.72f; val bottom = cy + textPaint.descent() * 0.2f
+        textPaint.style = Paint.Style.STROKE
+        textPaint.strokeJoin = Paint.Join.ROUND
+        if (white) {
+            // chỉ trắng viền hồng như phím số ảnh mẫu
+            textPaint.strokeWidth = max(dp(1.4f), ts * 0.11f)
+            textPaint.color = CUTE_EDGE
+            textPaint.setShadowLayer(dp(1.3f), 0f, dp(0.9f), 0x665A2837)
+        } else {
+            textPaint.strokeWidth = max(dp(0.8f), ts * 0.045f)
+            textPaint.color = ColorUtils.blendARGB(fillColor, Color.BLACK, 0.3f)
+            textPaint.setShadowLayer(dp(1.3f), 0f, dp(1f), 0x735A2837)
+        }
+        canvas.drawText(text, cx, cy, textPaint)
+        textPaint.clearShadowLayer()
+        // mép trên sáng (gờ chỉ nổi)
+        textPaint.style = Paint.Style.FILL
+        textPaint.color = if (white) 0xFFFFFFFF.toInt() else ColorUtils.blendARGB(fillColor, Color.WHITE, 0.45f)
+        canvas.drawText(text, cx, cy - max(0.6f, ts * 0.025f), textPaint)
+        textPaint.color = fillColor
+        textPaint.shader = cuteStitchShader(fillColor, top, bottom)
+        canvas.drawText(text, cx, cy, textPaint)
+        textPaint.shader = null
+    }
+
     // ================================================================= giao diện Tết
 
     private enum class Fur { RED, CREAM, GOLD }
@@ -1066,7 +1193,7 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else if (theme.isNeon) neonTypeface else normalTypeface
+        textPaint.typeface = if (theme.isCute && !emoji) cuteTypeface else if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else if (theme.isNeon) neonTypeface else normalTypeface
         if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
         else if (theme.isNeon && !emoji) textPaint.clearShadowLayer() // chữ neon nét, không quầng
         else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
@@ -1107,7 +1234,10 @@ class KeyboardView @JvmOverloads constructor(
             textPaint.clearShadowLayer()
             textPaint.color = fillColor
         }
-        canvas.drawText(text, cx, cy, textPaint)
+        if (theme.isCute && !emoji && key.type != KeyType.SPACE) {
+            if (label.length == 1 && key.type == KeyType.CHAR) textPaint.textSize *= 1.12f // Nunito tròn → to hơn chút như ảnh mẫu
+            drawCuteText(canvas, text, cx, r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f)
+        } else canvas.drawText(text, cx, cy, textPaint)
 
         // Ký tự phụ ở góc trên bên phải
         val hint = key.hint
@@ -1492,6 +1622,10 @@ class KeyboardView @JvmOverloads constructor(
 
     companion object {
         const val BASE_ROW_HEIGHT_DP = 56f
+        private const val CUTE_MARGIN = 7 // lề quanh mặt phím trong ảnh phím Cute (px ảnh gốc)
+        private const val CUTE_PINK = 0xFFD44E74.toInt()
+        private const val CUTE_WHITE = 0xFFFCF6F8.toInt()
+        private const val CUTE_EDGE = 0xFFE27092.toInt()
         /** Tỷ lệ cao / rộng của mặt phím chữ trên iPhone. */
         private const val KEY_ASPECT = 1.22f // đo theo ảnh iPhone thật (iOS 26): phím ~1,23 cao/rộng khi nhìn
         private const val NUMBER_ROW_SCALE = 0.84f
