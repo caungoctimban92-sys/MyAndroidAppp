@@ -1297,6 +1297,7 @@ class KeyboardView @JvmOverloads constructor(
         val key = findKeyExact(x, y) ?: return null
         if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return key
         val alt = neighbourNear(key, x, y) ?: return key
+        InputStats.borderTap()
         return listener?.chooseKey(key, alt) ?: key
     }
 
@@ -1307,12 +1308,16 @@ class KeyboardView @JvmOverloads constructor(
     private var biasY = touchPrefs.getFloat("by", TOUCH_LIFT)
     private var learnTaps = 0
     private val touchResetListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, k ->
-        if (k == "gen") { biasX = sp.getFloat("bx", 0f); biasY = sp.getFloat("by", TOUCH_LIFT) }
+        if (k == "gen") { biasX = sp.getFloat("bx", 0f); biasY = sp.getFloat("by", TOUCH_LIFT); touchDirty = false }
     }.also { touchPrefs.registerOnSharedPreferenceChangeListener(it) }
     private var downRawX = 0f
     private var downRawY = 0f
     /** Phím nhận được lúc chạm xuống (để chỉ học thói quen chạm từ những lần gõ gọn, không trượt). */
     private var downKey: Key? = null
+    /** Thời điểm sự kiện chạm gần nhất (để đo độ trễ xử lý phím). */
+    private var touchEventTime = 0L
+    /** Lần chạm này đã được tính "ngón lăn nhẹ nhưng vẫn giữ đúng phím". */
+    private var rollCounted = false
 
     private fun keyUnitW(): Float {
         val kb = keyboard ?: return 0f
@@ -1330,16 +1335,24 @@ class KeyboardView @JvmOverloads constructor(
         val fy = ((downRawY - b.centerY()) / rowHeight).coerceIn(-0.5f, 0.5f)
         biasX += (fx - biasX) * TOUCH_LEARN_RATE
         biasY += (fy - biasY) * TOUCH_LEARN_RATE
+        touchDirty = true
         if (++learnTaps % 40 == 0) saveTouchModel()
     }
 
+    /** Bàn phím này đã học thêm từ lần nạp/lưu gần nhất. Bàn phím xem trước trong app chưa học gì
+     *  thì KHÔNG được ghi (nếu không sẽ đè giá trị cũ của nó lên dữ liệu bàn phím thật vừa học). */
+    private var touchDirty = false
+
     fun saveTouchModel() {
+        if (!touchDirty) return
+        touchDirty = false
         touchPrefs.edit().putFloat("bx", biasX).putFloat("by", biasY).apply()
     }
 
     /** Xoá thói quen chạm đã học (cùng lúc với "Xoá dữ liệu đã học"). */
     fun resetTouchModel() {
         biasX = 0f; biasY = TOUCH_LIFT
+        touchDirty = true
         saveTouchModel()
     }
 
@@ -1396,8 +1409,10 @@ class KeyboardView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                touchEventTime = event.eventTime
                 // Gõ nhanh 2 ngón: ngón trước được "nhả" (commit) ngay khi ngón sau chạm
                 if (activeKey != null) releaseActive(commit = true)
+                rollCounted = false
                 val idx = event.actionIndex
                 activePointerId = event.getPointerId(idx)
                 val x = event.getX(idx)
@@ -1417,6 +1432,7 @@ class KeyboardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (event.getPointerId(event.actionIndex) == activePointerId) {
+                    touchEventTime = event.eventTime
                     releaseActive(commit = true)
                 }
             }
@@ -1463,7 +1479,14 @@ class KeyboardView @JvmOverloads constructor(
         // Gõ nhanh, ngón tay lăn nhẹ 1–2mm lúc nhấc lên → KHÔNG đổi sang phím bên cạnh (lỗi "chạm ra chữ kế bên").
         // Chỉ đổi phím khi ngón tay thật sự trượt đi (≥ ~nửa bề ngang phím) so với chỗ chạm xuống.
         val slop = max(dp(10f), keyUnitW() * 0.5f)
-        if (current === downKey && abs(x - downRawX) < slop && abs(y - downRawY) < max(slop, rowHeight * 0.45f)) return
+        if (current === downKey && abs(x - downRawX) < slop && abs(y - downRawY) < max(slop, rowHeight * 0.45f)) {
+            // (thống kê) ngón tay đã lăn qua ranh giới nhưng vẫn giữ đúng phím ban đầu
+            if (!rollCounted) {
+                val under = findKeyExact(x - keyUnitW() * biasX.coerceIn(-0.15f, 0.15f), y - rowHeight * biasY.coerceIn(-0.05f, 0.25f))
+                if (under != null && under !== current) { rollCounted = true; InputStats.rollKept() }
+            }
+            return
+        }
         // khi trượt: lấy đúng phím dưới ngón tay (không hỏi từ điển – nhanh, không nhảy phím)
         val key = findKeyExact(x - keyUnitW() * biasX.coerceIn(-0.15f, 0.15f), y - rowHeight * biasY.coerceIn(-0.05f, 0.25f))
         if (key != null && key !== current) {
@@ -1531,6 +1554,7 @@ class KeyboardView @JvmOverloads constructor(
         if (key.isRepeatable) {
             if (fresh) {
                 listener?.onKey(key)
+                InputStats.keyDone(key.type, touchEventTime, SystemClock.uptimeMillis())
                 repeatCount = 0
                 listener?.consumeRepeatPause() // nhấn 1 lần không tính
                 uiHandler.postDelayed(repeatRunnable, REPEAT_START_DELAY_MS)
@@ -1596,6 +1620,7 @@ class KeyboardView @JvmOverloads constructor(
                     if (commit && !longPressFired && !key.isRepeatable) {
                         learnTouch(key)
                         listener?.onKey(key)
+                        InputStats.keyDone(key.type, touchEventTime, SystemClock.uptimeMillis())
                     }
             }
             releaseTimes[key] = SystemClock.uptimeMillis()

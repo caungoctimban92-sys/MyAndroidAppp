@@ -88,6 +88,7 @@ class VietKeyIME : InputMethodService(),
         telex = settings.telex
         feedback = KeyFeedback(this)
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
+        InputStats.load(statsPrefs) // số liệu đo nhập liệu (kiểm thử trên máy thật)
         com.vietkey.keyboard.update.UpdateJob.schedule(this) // ai chỉ dùng bàn phím, ít mở app vẫn được báo cập nhật
         // Nạp sẵn từ điển + bộ gõ ở luồng nền → phím đầu tiên không bị khựng
         Thread({
@@ -227,6 +228,7 @@ class VietKeyIME : InputMethodService(),
         recognizer?.let { r -> mainHandler.postDelayed({ if (!isInputViewShown && recognizer === r) { r.destroy(); recognizer = null } }, 1500) }
         commitComposing()
         saveUserDict()
+        InputStats.save(statsPrefs)
         root?.keyboardView?.cancelAllTouches()
         super.onFinishInputView(finishingInput)
     }
@@ -442,6 +444,7 @@ class VietKeyIME : InputMethodService(),
             refreshSearch(); updateSuggestions()
             return
         }
+        if (statsCommand()) { updateSuggestions(); return }
         if (expandShortcut()) { updateSuggestions(); return }
         commitComposing(correct = true)
         val conn = ic ?: return
@@ -462,6 +465,26 @@ class VietKeyIME : InputMethodService(),
         lastSpaceTime = now
         conn.commitText(" ", 1)
         updateSuggestions()
+    }
+
+    private val statsPrefs by lazy { getSharedPreferences("input_stats", MODE_PRIVATE) }
+
+    /** Kiểm thử trên máy thật: gõ "vkstat" + Space → dán bảng đo; "vkreset" + Space → đo lại từ đầu. */
+    private fun statsCommand(): Boolean {
+        if (isPasswordField()) return false
+        val cmd = rawKeys.toString().lowercase()
+        if (cmd != "vkstat" && cmd != "vkreset") return false
+        val conn = ic ?: return false
+        if (cmd == "vkreset") InputStats.reset()
+        val text = if (cmd == "vkstat") InputStats.report() else "[Vie-KeyBoard] Đã xoá số liệu đo, bắt đầu đo lại."
+        conn.beginBatchEdit()
+        showComposing(conn, "")
+        conn.finishComposingText()
+        resetComposing()
+        conn.commitText(text, 1)
+        conn.endBatchEdit()
+        InputStats.save(statsPrefs)
+        return true
     }
 
     /**
@@ -536,6 +559,7 @@ class VietKeyIME : InputMethodService(),
     override fun consumeRepeatPause(): Boolean = deleteHitBoundary.also { deleteHitBoundary = false }
 
     private fun handleDelete() {
+        InputStats.delete(SystemClock.uptimeMillis())
         ambiguous.clear()
         deleteHitBoundary = false
         if (searchActive) {
@@ -556,6 +580,7 @@ class VietKeyIME : InputMethodService(),
             val expect = "$corrected "
             val before = conn.getTextBeforeCursor(expect.length, 0)?.toString()
             if (before == expect) {
+                InputStats.undo()
                 conn.beginBatchEdit()
                 conn.deleteSurroundingText(expect.length, 0)
                 conn.commitText(original, 1)
@@ -683,6 +708,7 @@ class VietKeyIME : InputMethodService(),
                 else touchCorrection(word)
             val fixed = spell ?: touchFix
             if (fixed != null && fixed != word) {
+                InputStats.autocorrect()
                 showComposing(conn, fixed)
                 lastAutocorrect = word to fixed
                 finalWord = fixed

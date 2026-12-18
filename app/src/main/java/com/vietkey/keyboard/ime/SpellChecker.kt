@@ -69,7 +69,7 @@ object SpellChecker {
 
     fun correct(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String? = null): String? {
         if (word.isEmpty() || !word.all { it.isLetter() }) return null
-        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}"
+        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
         synchronized(correctMemo) { correctMemo[key]?.let { return it as? String } }
         val res = correctFull(word, raw, autoCorrect, restoreEnglish, prev)
         synchronized(correctMemo) { correctMemo[key] = res ?: NONE }
@@ -96,6 +96,21 @@ object SpellChecker {
         if (prev != null) return restore ?: res?.takeIf { it.equals(raw, ignoreCase = true) }
         // Đầu câu: chỉ nhận bản sửa rất gần chữ đã gõ (Khogn → Không); xa quá thì coi là tên riêng
         if (res != null && !res.equals(raw, ignoreCase = true) && Lexicon.isReal(res.lowercase())) {
+            // Tên nước ngoài: Telex ghép ra chữ sai cấu tạo (Oppo → "Ôpp", Canva → "Cânv", Vietjet → "Việtt")
+            // và muốn thành chữ Việt phải BỎ BỚT chữ cái. Khác gõ nhầm chữ Việt ở chỗ:
+            //  - dấu xuất hiện dù không gõ phím Telex rõ ràng (aa, oo, dd, uw…, phím dấu ở cuối): "o" cuối Oppo
+            //    biến "o" đầu thành "ô"; còn "Conb" (chạm thừa b) không có dấu nào;
+            //  - hoặc chữ có 2 cụm nguyên âm tách rời ("Opo") → không phải một âm tiết Việt gõ nhầm.
+            val normTyped = Dictionary.removeDiacritics(lower)
+            val hasMarks = normTyped != lower
+            val rawMarked = listOf("aa", "ee", "oo", "dd", "aw", "ow", "uw").any { rawLower.contains(it) } ||
+                rawLower.last() in "sfrxj"
+            val vowelGroups = Regex("[aeiouy]+").findAll(normTyped).count()
+            val dropsLetters = normTyped.length != Dictionary.removeDiacritics(res.lowercase()).length
+            val foreign = (hasMarks && !rawMarked) || vowelGroups >= 2
+            //  - và phải sửa ≥ 2 phím mới ra chữ Việt (gõ nhầm thật chỉ lệch 1 phím: Acis → cais, Chire → chir)
+            val keyEdits = osaDistance(rawLower, toTelexKeys(res.lowercase()), 2)
+            if (foreign && dropsLetters && keyEdits >= 2 && !VietnameseTelexEngine.isValidSyllable(lower)) return restore
             val n1 = osaDistance(Dictionary.removeDiacritics(lower), Dictionary.removeDiacritics(res.lowercase()), 2)
             val n2 = osaDistance(rawLower, toTelexKeys(res.lowercase()), 2)
             if (n1 > 1 && n2 > 1) return restore
@@ -202,7 +217,7 @@ object SpellChecker {
     private val NONE = Any()
 
     fun suggestion(word: String, raw: String = word): String? {
-        val key = "$word\u0000$raw\u0000${Lexicon.loaded}"
+        val key = "$word\u0000$raw\u0000${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
         synchronized(memo) { memo[key]?.let { return it as? String } }
         val res = compute(word, raw)
         synchronized(memo) { memo[key] = res ?: NONE }

@@ -14,7 +14,7 @@ object VietnameseTelexEngine {
 
     /** Kiểu đặt dấu: true = kiểu mới (oà, uý — mặc định), false = kiểu cũ (òa, úy). */
     @JvmStatic
-    var modernToneStyle: Boolean = true
+    @Volatile var modernToneStyle: Boolean = true // đọc cả ở luồng gợi ý / tự sửa
 
     private val ACCENT_VARIANTS = mapOf(
         'a' to "áàảãạâă",
@@ -106,6 +106,9 @@ object VietnameseTelexEngine {
         }
         if (!handled) chars.add(toCh(key))
         fixUoHorn(chars)
+        // "ưo" cuối chữ (không phụ âm cuối) không có trong tiếng Việt; khi đã đặt dấu thanh thì đó là "uơ"
+        // (gõ "thuwor" → "thuở", "huwof" → "huờ"). Chỉ xét lúc bấm phím dấu: đang gõ dở "ngưo" + i vẫn ra "ươi".
+        if (TONE_KEYS.containsKey(k) && handled) fixTrailingHornUo(chars)
         normalizeTone(chars)
         return render(chars)
     }
@@ -299,6 +302,17 @@ object VietnameseTelexEngine {
     }
 
     /** "uơ" có ký tự phía sau (người, đường, rượu) → "ươ". */
+    private fun fixTrailingHornUo(chars: MutableList<Ch>) {
+        val s = structure(chars) ?: return
+        if (s[1] != chars.size || s[1] - s[0] < 2) return // phải là nguyên âm cuối chữ
+        val u = chars[s[1] - 2]
+        val o = chars[s[1] - 1]
+        if (u.base == 'u' && u.mark == MARK_HORN && o.base == 'o' && o.mark == MARK_NONE) {
+            u.mark = MARK_NONE
+            o.mark = MARK_HORN
+        }
+    }
+
     private fun fixUoHorn(chars: MutableList<Ch>) {
         val s = structure(chars) ?: return
         for (i in s[0] until s[1] - 1) {

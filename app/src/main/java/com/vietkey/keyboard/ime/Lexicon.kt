@@ -22,14 +22,14 @@ object Lexicon {
     @Volatile var loaded = false
         private set
 
-    private var counts: HashMap<String, Int> = HashMap()
-    private var byNorm: HashMap<String, Array<String>> = HashMap()
-    private var english: HashMap<String, Int> = HashMap()
+    @Volatile private var counts: HashMap<String, Int> = HashMap()
+    @Volatile private var byNorm: HashMap<String, Array<String>> = HashMap()
+    @Volatile private var english: HashMap<String, Int> = HashMap()
     /** Mọi tiền tố (bỏ dấu) của âm tiết Việt & từ Anh → biết chuỗi đang gõ có thể thành từ thật không. */
-    private var prefixes: HashSet<String> = HashSet()
+    @Volatile private var prefixes: HashSet<String> = HashSet()
 
     private class Entry(val norm: String, val word: String, val count: Int)
-    private var sorted: Array<Entry> = emptyArray()
+    @Volatile private var sorted: Array<Entry> = emptyArray()
 
     /** Nạp dữ liệu: [vi] mỗi dòng "từ số_lần", [en] mỗi dòng một từ theo thứ tự phổ biến. */
     fun load(vi: Reader, en: Reader) {
