@@ -388,8 +388,10 @@ class VietKeyIME : InputMethodService(),
             val ch = if (shiftState != ShiftState.OFF) text[0].uppercaseChar() else text[0]
             if (telex && !isPasswordField()) {
                 if (composing.isEmpty()) reattachWordBeforeCursor(conn, ch)
-                val newWord = VietnameseTelexEngine.process(composing.toString(), ch)
                 rawKeys.append(ch)
+                // lệnh kiểm thử (vkstat / vkreset): hiện nguyên phím, Telex không ghép dấu ("vkrết")
+                val newWord = if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
+                    else VietnameseTelexEngine.process(composing.toString(), ch)
                 lastAutocorrect = null
                 composing.setLength(0)
                 composing.append(newWord)
@@ -429,7 +431,9 @@ class VietKeyIME : InputMethodService(),
         val before = conn.getTextBeforeCursor(16, 0)?.toString() ?: return
         val word = before.takeLastWhile { it.isLetter() }
         if (word.isEmpty() || word.length > 7) return
-        if (word.none { Dictionary.removeDiacritics(it.lowercaseChar().toString()) in "aeiouy" }) return
+        // phần đầu lệnh kiểm thử bị app chốt sẵn ("vkr" + e) → luôn kéo về để nhận đủ lệnh
+        val cmdPart = StatsCommand.keepLiteral(word + ch)
+        if (!cmdPart && word.none { Dictionary.removeDiacritics(it.lowercaseChar().toString()) in "aeiouy" }) return
         // Luôn kéo cả chữ về, kể cả khi phím vừa bấm là phụ âm thường: nếu không, app chốt
         // "thữ" giữa chừng → "c" mở từ mới → "j" không còn đặt dấu được → "thữcj".
         conn.deleteSurroundingText(word.length, 0)
@@ -469,20 +473,35 @@ class VietKeyIME : InputMethodService(),
 
     private val statsPrefs by lazy { getSharedPreferences("input_stats", MODE_PRIVATE) }
 
-    /** Kiểm thử trên máy thật: gõ "vkstat" + Space → dán bảng đo; "vkreset" + Space → đo lại từ đầu. */
+    /**
+     * Kiểm thử trên máy thật: gõ "vkstat" + Space → dán bảng đo; "vkreset" + Space → đo lại từ đầu.
+     * Chạy TRƯỚC tự sửa / gõ tắt / chèn dấu cách. Nhận được cả khi gõ EN hoặc app tự chốt chữ giữa chừng
+     * (lệnh nằm sẵn trong ô). Lệnh đã nhận thì chữ lệnh bị xoá khỏi ô. vkreset chỉ xoá số liệu đo
+     * (không đụng thói quen gõ, từ điển cá nhân, thói quen chạm). Tắt trong ô mật khẩu.
+     */
     private fun statsCommand(): Boolean {
-        if (isPasswordField()) return false
-        val cmd = rawKeys.toString().lowercase()
-        if (cmd != "vkstat" && cmd != "vkreset") return false
+        if (isPasswordField() || searchActive) return false
         val conn = ic ?: return false
-        if (cmd == "vkreset") InputStats.reset()
-        val text = if (cmd == "vkstat") InputStats.report() else "[Vie-KeyBoard] Đã xoá số liệu đo, bắt đầu đo lại."
+        val word = composing.toString()
+        // chữ ngay trước con trỏ (gồm cả chữ đang soạn nếu app giữ vùng soạn). App không cho đọc (null) → chỉ dựa vào phím đã gõ
+        val before = conn.getTextBeforeCursor(32, 0)?.toString()
+        val tail = StatsCommand.committedTail(before, if (directMode) shown else word)
+        val cmd = StatsCommand.match(rawKeys.toString(), word, tail) ?: return false
+        // phần lệnh đã nằm sẵn trong ô mà không đọc được để xoá → không chạy (tránh để sót chữ lệnh)
+        if (tail.isNotEmpty() && before == null) return false
         conn.beginBatchEdit()
-        showComposing(conn, "")
-        conn.finishComposingText()
+        if (word.isNotEmpty()) {
+            showComposing(conn, "")
+            conn.finishComposingText()
+        }
         resetComposing()
+        if (tail.isNotEmpty()) conn.deleteSurroundingText(tail.length, 0)
+        if (cmd == StatsCommand.RESET) InputStats.reset()
+        val text = if (cmd == StatsCommand.STAT) InputStats.report() else "[Vie-KeyBoard] Đã xoá số liệu đo, bắt đầu đo lại."
         conn.commitText(text, 1)
         conn.endBatchEdit()
+        lastAutocorrect = null
+        lastSpaceTime = 0L
         InputStats.save(statsPrefs)
         return true
     }
