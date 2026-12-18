@@ -855,6 +855,49 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpi(14f), dpi(6f), 0, 0)
         })
 
+        // Hình nền chỉ áp dụng cho Sáng/Tối/iOS/Kính lỏng → đặt ngay dưới, bộ giao diện có nền cố định thì ẩn
+        if (!cur.hasFixedBg) {
+            // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
+            body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
+                letterSpacing = 0.08f
+                if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
+                setPadding(dpi(14f), 0, 0, 0)
+            }, lp(top = 18f, bottom = 8f))
+            val kind = st.bgKind
+            val hasPhoto = st.bgImagePath != null
+            val baseTheme = if (st.autoTheme) ThemePresets.resolve(this, st.copy(bgKind = KeyboardSettings.BG_NONE))
+                else ThemePresets.byId(st.themeId)
+            val tiles = LinearLayout(this)
+            fun choose(k: String) { prefs.setBgKind(k); refreshCurrent() }
+            val tNone = bgTile("Không", kind == KeyboardSettings.BG_NONE, ThemePreviewView(this, baseTheme), null) {
+                choose(KeyboardSettings.BG_NONE)
+            }
+            val tDrum = bgTile("Trống đồng", kind == KeyboardSettings.BG_DRUM, drumTile(), null) {
+                choose(KeyboardSettings.BG_DRUM)
+            }
+            val tPhoto = bgTile("Ảnh của bạn", kind == KeyboardSettings.BG_PHOTO, photoTile(st), if (hasPhoto) ({
+                st.bgImagePath?.let { File(it).delete() }
+                prefs.setBackgroundImage(null)
+                if (kind == KeyboardSettings.BG_PHOTO) prefs.setBgKind(KeyboardSettings.BG_DRUM)
+                refreshCurrent()
+            }) else null) {
+                // chưa có ảnh, hoặc đang dùng ảnh rồi → chọn ảnh (mới); có ảnh mà chưa dùng → dùng ảnh đó
+                if (!hasPhoto || kind == KeyboardSettings.BG_PHOTO) {
+                    pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } else choose(KeyboardSettings.BG_PHOTO)
+            }
+            listOf(tNone, tDrum, tPhoto).forEachIndexed { i, v ->
+                tiles.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
+                })
+            }
+            body.addView(tiles, lp())
+            body.addView(label(
+                if (kind == KeyboardSettings.BG_PHOTO) "Chạm lại ô ảnh để đổi ảnh khác · ✕ để gỡ ảnh"
+                else "Có hình nền: phím thành kính lỏng, bẻ cong nhẹ hình phía sau",
+                11.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(10f), dpi(14f), 0) })
+        }
+
         // Bộ giao diện có sẵn: hình nền cố định, chỉ chọn để dùng (vẫn đổi được chữ ở đệm dưới & kích thước)
         body.addView(label("BỘ GIAO DIỆN", 11.5f, sectionColor(), !GlassStyle.simple).apply {
             letterSpacing = 0.08f
@@ -933,47 +976,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(label("Hình nền cố định, không đổi được · vẫn đổi được chữ ở đệm dưới và kích thước", 11.5f, GlassStyle.TEXT_DIM).apply {
             setPadding(dpi(14f), dpi(10f), dpi(14f), 0)
         })
-        if (angel || tet || devil || car || neon || xmas) return withCollapsingPreview(p, placeholder, expandedH) // bộ giao diện: không có mục chọn hình nền
 
-        // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
-        body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
-            letterSpacing = 0.08f
-            if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
-            setPadding(dpi(14f), 0, 0, 0)
-        }, lp(top = 18f, bottom = 8f))
-        val kind = st.bgKind
-        val hasPhoto = st.bgImagePath != null
-        val baseTheme = if (st.autoTheme) ThemePresets.resolve(this, st.copy(bgKind = KeyboardSettings.BG_NONE))
-            else ThemePresets.byId(st.themeId)
-        val tiles = LinearLayout(this)
-        fun choose(k: String) { prefs.setBgKind(k); refreshCurrent() }
-        val tNone = bgTile("Không", kind == KeyboardSettings.BG_NONE, ThemePreviewView(this, baseTheme), null) {
-            choose(KeyboardSettings.BG_NONE)
-        }
-        val tDrum = bgTile("Trống đồng", kind == KeyboardSettings.BG_DRUM, drumTile(), null) {
-            choose(KeyboardSettings.BG_DRUM)
-        }
-        val tPhoto = bgTile("Ảnh của bạn", kind == KeyboardSettings.BG_PHOTO, photoTile(st), if (hasPhoto) ({
-            st.bgImagePath?.let { File(it).delete() }
-            prefs.setBackgroundImage(null)
-            if (kind == KeyboardSettings.BG_PHOTO) prefs.setBgKind(KeyboardSettings.BG_DRUM)
-            refreshCurrent()
-        }) else null) {
-            // chưa có ảnh, hoặc đang dùng ảnh rồi → chọn ảnh (mới); có ảnh mà chưa dùng → dùng ảnh đó
-            if (!hasPhoto || kind == KeyboardSettings.BG_PHOTO) {
-                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            } else choose(KeyboardSettings.BG_PHOTO)
-        }
-        listOf(tNone, tDrum, tPhoto).forEachIndexed { i, v ->
-            tiles.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                marginStart = if (i == 0) 0 else dpi(5f); marginEnd = if (i == 2) 0 else dpi(5f)
-            })
-        }
-        body.addView(tiles, lp())
-        body.addView(label(
-            if (kind == KeyboardSettings.BG_PHOTO) "Chạm lại ô ảnh để đổi ảnh khác · ✕ để gỡ ảnh"
-            else "Có hình nền: phím thành kính lỏng, bẻ cong nhẹ hình phía sau",
-            11.5f, GlassStyle.TEXT_DIM).apply { setPadding(dpi(14f), dpi(10f), dpi(14f), 0) })
         return withCollapsingPreview(p, placeholder, expandedH)
     }
 
