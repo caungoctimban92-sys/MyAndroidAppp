@@ -1318,6 +1318,15 @@ class KeyboardView @JvmOverloads constructor(
     private var touchEventTime = 0L
     /** Lần chạm này đã được tính "ngón lăn nhẹ nhưng vẫn giữ đúng phím". */
     private var rollCounted = false
+    /** Ngưỡng chạm chuẩn của Android (px): di chuyển quá mức này trước khi đủ 380 ms = lăn/trượt, không phải giữ. */
+    private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    /** Điểm neo để đo di chuyển cho nhấn giữ: chỗ chạm xuống, hoặc chỗ ngón tay vừa trượt sang phím mới. */
+    private var lpAnchorX = 0f
+    private var lpAnchorY = 0f
+    /** Nhấn giữ của phím đang chạm đã bị huỷ vì ngón tay di chuyển. */
+    private var lpCanceled = false
+    /** Thời điểm chạm xuống (để thống kê thời gian giữ ngón tay của lần chạm thường). */
+    private var downEventTime = 0L
 
     private fun keyUnitW(): Float {
         val kb = keyboard ?: return 0f
@@ -1419,6 +1428,8 @@ class KeyboardView @JvmOverloads constructor(
                 downRawX = x
                 downRawY = event.getY(idx)
                 downKey = null
+                downEventTime = event.eventTime
+                lpAnchorX = x; lpAnchorY = downRawY; lpCanceled = false
                 findKey(x, downRawY)?.let {
                     downX = x
                     swipeAnchorX = x
@@ -1443,6 +1454,15 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun onPointerMove(x: Float, y: Float) {
         val current = activeKey ?: return
+        // Ngón tay đã di chuyển rõ (vượt ngưỡng chạm chuẩn) khi nhấn giữ chưa kích hoạt → đây là lăn/trượt,
+        // không phải giữ: huỷ nhấn giữ (G lăn sang H không ra "&"). Đứng yên vẫn nhấn giữ như cũ.
+        // Không áp dụng: phím lặp (Xoá), bảng chọn dấu đã mở, nhấn giữ đã kích hoạt; vuốt Space tự huỷ riêng.
+        if (gesture == Gesture.NONE && !longPressFired && !lpCanceled && !current.isRepeatable &&
+            TouchRules.movedBeyondSlop(x - lpAnchorX, y - lpAnchorY, touchSlop)) {
+            uiHandler.removeCallbacks(longPressRunnable)
+            lpCanceled = true
+            if (current.hint != null || accentVariantsFor(current).isNotEmpty()) InputStats.longPressCanceled()
+        }
         when (gesture) {
             Gesture.ACCENT_PANEL -> {
                 // Trượt ngón tay để chọn biến thể dấu
@@ -1478,8 +1498,7 @@ class KeyboardView @JvmOverloads constructor(
         if (longPressFired || current.isRepeatable || current.type == KeyType.SPACE) return
         // Gõ nhanh, ngón tay lăn nhẹ 1–2mm lúc nhấc lên → KHÔNG đổi sang phím bên cạnh (lỗi "chạm ra chữ kế bên").
         // Chỉ đổi phím khi ngón tay thật sự trượt đi (≥ ~nửa bề ngang phím) so với chỗ chạm xuống.
-        val slop = max(dp(10f), keyUnitW() * 0.5f)
-        if (current === downKey && abs(x - downRawX) < slop && abs(y - downRawY) < max(slop, rowHeight * 0.45f)) {
+        if (current === downKey && TouchRules.isRoll(x - downRawX, y - downRawY, keyUnitW(), rowHeight, dp(10f))) {
             // (thống kê) ngón tay đã lăn qua ranh giới nhưng vẫn giữ đúng phím ban đầu
             if (!rollCounted) {
                 val under = findKeyExact(x - keyUnitW() * biasX.coerceIn(-0.15f, 0.15f), y - rowHeight * biasY.coerceIn(-0.05f, 0.25f))
@@ -1492,6 +1511,9 @@ class KeyboardView @JvmOverloads constructor(
         if (key != null && key !== current) {
             releaseTimes[current] = SystemClock.uptimeMillis()
             uiHandler.removeCallbacks(longPressRunnable)
+            InputStats.slideSwitch()
+            // phím mới: đo lại từ chỗ này (đứng yên trên phím mới vẫn nhấn giữ được như trước)
+            lpAnchorX = x; lpAnchorY = y; lpCanceled = false
             pressKey(key, fresh = false)
         }
     }
@@ -1574,6 +1596,7 @@ class KeyboardView @JvmOverloads constructor(
             keyboard?.mode == KeyboardMode.ALPHA && key.hint != null -> {
                 longPressFired = true
                 listener?.onLongPressText(key.hint)
+                InputStats.longPressHint(key.hint, SystemClock.uptimeMillis())
                 if (popupEnabled) previewListener?.showPreview(key.hint, key.bounds)
             }
             key.type == KeyType.EMOJI -> {
@@ -1588,6 +1611,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun openAccentPanel(key: Key, items: List<String>) {
+        InputStats.accentOpened()
         longPressFired = true
         gesture = Gesture.ACCENT_PANEL
         accentItems = items
@@ -1614,13 +1638,14 @@ class KeyboardView @JvmOverloads constructor(
         if (key != null) {
             when (gesture) {
                 Gesture.ACCENT_PANEL ->
-                    if (commit) accentItems.getOrNull(accentIndex)?.let { listener?.onLongPressText(it) }
+                    if (commit) accentItems.getOrNull(accentIndex)?.let { listener?.onLongPressText(it); InputStats.accentChosen() }
                 Gesture.SPACE_SWIPE -> Unit // vuốt xong không gõ dấu cách
                 Gesture.NONE ->
                     if (commit && !longPressFired && !key.isRepeatable) {
                         learnTouch(key)
                         listener?.onKey(key)
                         InputStats.keyDone(key.type, touchEventTime, SystemClock.uptimeMillis())
+                        InputStats.tap(touchEventTime - downEventTime)
                     }
             }
             releaseTimes[key] = SystemClock.uptimeMillis()
@@ -1672,7 +1697,7 @@ class KeyboardView @JvmOverloads constructor(
         private const val TOUCH_LIFT = 0.07f // ban đầu ≈ 3,5dp (5dp làm hàng dưới hay lọt lên hàng trên: m → k)
         private const val TOUCH_LEARN_RATE = 0.02f // ~50 lần gõ gần nhất
         private const val PRESS_FADE_MS = 100L
-        private const val LONG_PRESS_MS = 380L
+        private const val LONG_PRESS_MS = TouchRules.LONG_PRESS_MS
         private val ANGEL_GOLD = intArrayOf(
             Color.rgb(246, 222, 160), Color.rgb(205, 160, 80), Color.rgb(228, 192, 118),
         )

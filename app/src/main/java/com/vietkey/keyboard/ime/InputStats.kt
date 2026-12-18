@@ -28,6 +28,20 @@ object InputStats {
     private var lastLetterAt = 0L
     private var dirty = false
 
+    // ---- cử chỉ: chạm thường / nhấn giữ / di chuyển
+    /** Thời gian giữ ngón tay của lần chạm thường (ms): <100, 100–200, 200–300, 300–380, ≥380. */
+    private val TAP_EDGES = longArrayOf(100, 200, 300, 380)
+    private val tapHist = IntArray(TAP_EDGES.size + 1)
+    private var taps = 0L
+    private var hintLong = 0L
+    private val hintChars = HashMap<String, Int>()
+    private var lpCanceled = 0L
+    private var accentOpen = 0L
+    private var accentPick = 0L
+    private var slides = 0L
+    private var deleteAfterHint = 0L
+    private var lastHintAt = 0L
+
     private fun bucket(ms: Long): Int { for (i in EDGES.indices) if (ms < EDGES[i]) return i; return EDGES.size }
 
     /** Ngón tay nhấc lên lúc [upTime] (SystemClock.uptimeMillis), bàn phím xử lý xong lúc [doneTime]. */
@@ -43,12 +57,31 @@ object InputStats {
         dirty = true
     }
 
-    /** Bấm Xoá: ngay sau một chữ cái (< 1,5 giây) → có thể là chạm nhầm. */
+    /** Bấm Xoá: ngay sau một chữ cái (< 1,5 giây) → có thể là chạm nhầm; ngay sau ký tự phụ → có thể nhấn giữ nhầm. */
     fun delete(now: Long) {
         if (lastLetterAt > 0L && now - lastLetterAt < 1500L) quickDeletes++
+        if (lastHintAt > 0L && now - lastHintAt < 1500L) deleteAfterHint++
         lastLetterAt = 0L
+        lastHintAt = 0L
         dirty = true
     }
+
+    /** Lần chạm thường (nhấc tay ra ký tự), giữ ngón tay [heldMs]. */
+    fun tap(heldMs: Long) {
+        if (heldMs < 0) return
+        taps++
+        var i = 0
+        while (i < TAP_EDGES.size && heldMs >= TAP_EDGES[i]) i++
+        tapHist[i]++
+        dirty = true
+    }
+    fun longPressHint(hint: String, now: Long) {
+        hintLong++; hintChars[hint] = (hintChars[hint] ?: 0) + 1; lastHintAt = now; lastLetterAt = 0L; dirty = true
+    }
+    fun longPressCanceled() { lpCanceled++; dirty = true }
+    fun accentOpened() { accentOpen++; dirty = true }
+    fun accentChosen() { accentPick++; dirty = true }
+    fun slideSwitch() { slides++; dirty = true }
 
     fun borderTap() { borderTaps++; dirty = true }
     fun rollKept() { rollKept++; dirty = true }
@@ -71,7 +104,13 @@ object InputStats {
         append("Space: $spaceCount lần · TB ${if (spaceCount > 0) spaceSum / spaceCount else 0}ms · 95% ${percentile(spaceHist, spaceCount, 0.95)} · chậm nhất ${spaceMax}ms\n")
         append("Chữ cái: $letters · xoá ngay sau chữ (có thể chạm nhầm): $quickDeletes (${pct(quickDeletes, letters)}%)\n")
         append("Chạm sát ranh giới: $borderTaps (${pct(borderTaps, letters)}%) · ngón lăn được giữ đúng phím: $rollKept\n")
-        append("Tự sửa: $autocorrects · bị hoàn tác: $undos")
+        append("Tự sửa: $autocorrects · bị hoàn tác: $undos\n")
+        append("Chạm thường: $taps · giữ <100/100–200/200–300/300–380/≥380ms: ${tapHist.joinToString("/")}\n")
+        val top = hintChars.entries.sortedByDescending { it.value }.take(3).joinToString(", ") { "${it.key}×${it.value}" }
+        append("Nhấn giữ ra ký tự phụ: $hintLong${if (top.isNotEmpty()) " ($top)" else ""} · xoá ngay sau đó: $deleteAfterHint\n")
+        append("Nhấn giữ bị huỷ do ngón di chuyển: $lpCanceled\n")
+        append("Bảng chọn dấu: mở $accentOpen · chọn $accentPick\n")
+        append("Trượt hẳn sang phím khác: $slides")
     }
 
     fun reset() {
@@ -79,6 +118,8 @@ object InputStats {
         keyCount = 0; keySum = 0; keyMax = 0; spaceCount = 0; spaceSum = 0; spaceMax = 0
         letters = 0; quickDeletes = 0; borderTaps = 0; rollKept = 0; autocorrects = 0; undos = 0
         lastLetterAt = 0; dirty = true
+        tapHist.fill(0); taps = 0; hintLong = 0; hintChars.clear(); lpCanceled = 0
+        accentOpen = 0; accentPick = 0; slides = 0; deleteAfterHint = 0; lastHintAt = 0
     }
 
     fun load(sp: SharedPreferences) {
@@ -89,6 +130,16 @@ object InputStats {
         spaceCount = sp.getLong("sc", 0); spaceSum = sp.getLong("ss", 0); spaceMax = sp.getLong("sm", 0)
         letters = sp.getLong("l", 0); quickDeletes = sp.getLong("qd", 0); borderTaps = sp.getLong("bt", 0)
         rollKept = sp.getLong("rk", 0); autocorrects = sp.getLong("ac", 0); undos = sp.getLong("un", 0)
+        sp.getString("th", null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.let { v ->
+            if (v.size == tapHist.size) for (i in tapHist.indices) tapHist[i] = v[i]
+        }
+        taps = sp.getLong("tp", 0); hintLong = sp.getLong("hl", 0); lpCanceled = sp.getLong("lc", 0)
+        accentOpen = sp.getLong("ao", 0); accentPick = sp.getLong("ap", 0); slides = sp.getLong("sw", 0)
+        deleteAfterHint = sp.getLong("dh", 0)
+        hintChars.clear()
+        sp.getString("hc", null)?.split('\u0001')?.forEach { e ->
+            val i = e.lastIndexOf('\u0002'); if (i > 0) e.substring(i + 1).toIntOrNull()?.let { hintChars[e.substring(0, i)] = it }
+        }
     }
 
     fun save(sp: SharedPreferences) {
@@ -100,6 +151,10 @@ object InputStats {
             .putLong("sc", spaceCount).putLong("ss", spaceSum).putLong("sm", spaceMax)
             .putLong("l", letters).putLong("qd", quickDeletes).putLong("bt", borderTaps)
             .putLong("rk", rollKept).putLong("ac", autocorrects).putLong("un", undos)
+            .putString("th", tapHist.joinToString(","))
+            .putLong("tp", taps).putLong("hl", hintLong).putLong("lc", lpCanceled)
+            .putLong("ao", accentOpen).putLong("ap", accentPick).putLong("sw", slides).putLong("dh", deleteAfterHint)
+            .putString("hc", hintChars.entries.joinToString("\u0001") { "${it.key}\u0002${it.value}" })
             .apply()
     }
 }
