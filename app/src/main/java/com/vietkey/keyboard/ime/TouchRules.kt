@@ -2,6 +2,7 @@ package com.vietkey.keyboard.ime
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Quy tắc phân biệt cử chỉ khi chạm phím (thuần Kotlin, dùng chung cho KeyboardView và kiểm thử tự động).
@@ -14,6 +15,26 @@ import kotlin.math.max
 object TouchRules {
     /** Thời gian nhấn giữ (ms) để ra ký tự phụ / mở bảng chọn dấu. */
     const val LONG_PRESS_MS = 380L
+
+    /** Ngưỡng huỷ nhấn giữ (dp): lăn đầu ngón tại chỗ thường dịch 4–8dp, giữ yên chỉ rung < 1–2dp. */
+    const val LONG_PRESS_SLOP_DP = 4f
+
+    /** Ngưỡng huỷ nhấn giữ (px) = nhỏ hơn giữa ngưỡng chạm chuẩn Android và 4dp. */
+    fun longPressSlop(touchSlop: Float, density: Float): Float = min(touchSlop, LONG_PRESS_SLOP_DP * density)
+
+    /**
+     * Màn cảm ứng báo "nhấc tay rồi chạm lại" khi đầu ngón tay lăn / biến dạng tại chỗ: lần chạm mới đến quá sớm
+     * (≤ 30ms sau lần nhấc) và quá gần (< 0,35 phím) — người không thể nhấc rồi gõ lại nhanh như vậy → bỏ qua.
+     */
+    fun isChatter(gapMs: Long, dist: Float, keyUnitW: Float): Boolean =
+        gapMs in 0..30 && dist < keyUnitW * 0.35f
+
+    /**
+     * Màn cảm ứng tách một đầu ngón tay thành "ngón thứ hai" ngay sát bên (< 0,5 phím) trong 100ms đầu → bỏ qua,
+     * không coi là gõ hai ngón. Gõ hai ngón thật vào phím bên cạnh cách nhau ≈ 1 phím, không bị ảnh hưởng.
+     */
+    fun isSplitPointer(sinceDownMs: Long, dist: Float, keyUnitW: Float): Boolean =
+        sinceDownMs in 0..100 && dist < keyUnitW * 0.5f
 
     /** Ngón tay đã rời điểm neo quá [touchSlop] (px) theo chiều ngang hoặc dọc. */
     fun movedBeyondSlop(dx: Float, dy: Float, touchSlop: Float): Boolean =

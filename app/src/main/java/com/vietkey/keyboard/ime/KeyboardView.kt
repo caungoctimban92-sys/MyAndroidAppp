@@ -1298,7 +1298,9 @@ class KeyboardView @JvmOverloads constructor(
         if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return key
         val alt = neighbourNear(key, x, y) ?: return key
         InputStats.borderTap()
-        return listener?.chooseKey(key, alt) ?: key
+        val chosen = listener?.chooseKey(key, alt) ?: key
+        downHow = if (chosen === key) "ranh giới, giữ ${key.label}" else "ranh giới→${chosen.label} (từ điển)"
+        return chosen
     }
 
     // ---- học thói quen chạm: mỗi người chạm lệch tâm phím theo một kiểu riêng (thường thấp hơn,
@@ -1320,6 +1322,8 @@ class KeyboardView @JvmOverloads constructor(
     private var rollCounted = false
     /** Ngưỡng chạm chuẩn của Android (px): di chuyển quá mức này trước khi đủ 380 ms = lăn/trượt, không phải giữ. */
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    /** Ngưỡng huỷ nhấn giữ: nhỏ hơn giữa ngưỡng chạm chuẩn và 4dp (lăn đầu ngón tại chỗ chỉ dịch vài dp). */
+    private val lpSlop = TouchRules.longPressSlop(touchSlop, resources.displayMetrics.density)
     /** Điểm neo để đo di chuyển cho nhấn giữ: chỗ chạm xuống, hoặc chỗ ngón tay vừa trượt sang phím mới. */
     private var lpAnchorX = 0f
     private var lpAnchorY = 0f
@@ -1327,6 +1331,18 @@ class KeyboardView @JvmOverloads constructor(
     private var lpCanceled = false
     /** Thời điểm chạm xuống (để thống kê thời gian giữ ngón tay của lần chạm thường). */
     private var downEventTime = 0L
+    /** Lần nhấc tay gần nhất (để nhận ra màn hình báo "nhấc rồi chạm lại" tức thì khi ngón tay lăn). */
+    private var lastUpTime = -1000L
+    private var lastUpX = 0f
+    private var lastUpY = 0f
+    /** Vị trí hiện tại của ngón đang gõ (để nhận ra "ngón thứ hai" do màn hình tách một đầu ngón). */
+    private var curX = 0f
+    private var curY = 0f
+    // ---- nhật ký chạm (vktouch)
+    private var downHow = ""
+    private var maxDx = 0f
+    private var maxDy = 0f
+    private var lpState = ""
 
     private fun keyUnitW(): Float {
         val kb = keyboard ?: return 0f
@@ -1418,6 +1434,23 @@ class KeyboardView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx0 = event.actionIndex
+                val nx = event.getX(idx0); val ny = event.getY(idx0)
+                val unit = keyUnitW()
+                // Màn cảm ứng báo nhiễu khi đầu ngón lăn / biến dạng tại chỗ → bỏ qua, không sinh thêm ký tự:
+                //  - "nhấc rồi chạm lại" tức thì, ngay chỗ cũ (ra thêm g, hoặc h nếu điểm chạm đã lệch qua ranh giới);
+                //  - "ngón thứ hai" ngay sát ngón đang gõ (bị hiểu là gõ hai ngón → chốt g rồi nhận phím mới).
+                if (event.actionMasked == MotionEvent.ACTION_DOWN && activeKey == null &&
+                    TouchRules.isChatter(event.eventTime - lastUpTime, kotlin.math.hypot(nx - lastUpX, ny - lastUpY), unit)) {
+                    TouchLog.chatter(findKeyExact(nx, ny)?.label ?: "?", event.eventTime - lastUpTime,
+                        kotlin.math.hypot(nx - lastUpX, ny - lastUpY) / density)
+                    return true
+                }
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && activeKey != null &&
+                    TouchRules.isSplitPointer(event.eventTime - downEventTime, kotlin.math.hypot(nx - curX, ny - curY), unit)) {
+                    TouchLog.split(activeKey?.label ?: "?", event.eventTime - downEventTime, kotlin.math.hypot(nx - curX, ny - curY) / density)
+                    return true
+                }
                 touchEventTime = event.eventTime
                 // Gõ nhanh 2 ngón: ngón trước được "nhả" (commit) ngay khi ngón sau chạm
                 if (activeKey != null) releaseActive(commit = true)
@@ -1430,6 +1463,8 @@ class KeyboardView @JvmOverloads constructor(
                 downKey = null
                 downEventTime = event.eventTime
                 lpAnchorX = x; lpAnchorY = downRawY; lpCanceled = false
+                curX = x; curY = downRawY
+                downHow = "chính xác"; maxDx = 0f; maxDy = 0f; lpState = ""
                 findKey(x, downRawY)?.let {
                     downX = x
                     swipeAnchorX = x
@@ -1439,11 +1474,17 @@ class KeyboardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val idx = event.findPointerIndex(activePointerId)
-                if (idx >= 0) onPointerMove(event.getX(idx), event.getY(idx))
+                if (idx >= 0) {
+                    curX = event.getX(idx); curY = event.getY(idx)
+                    maxDx = max(maxDx, abs(curX - downRawX)); maxDy = max(maxDy, abs(curY - downRawY))
+                    onPointerMove(curX, curY)
+                }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (event.getPointerId(event.actionIndex) == activePointerId) {
                     touchEventTime = event.eventTime
+                    lastUpTime = event.eventTime
+                    lastUpX = event.getX(event.actionIndex); lastUpY = event.getY(event.actionIndex)
                     releaseActive(commit = true)
                 }
             }
@@ -1458,9 +1499,10 @@ class KeyboardView @JvmOverloads constructor(
         // không phải giữ: huỷ nhấn giữ (G lăn sang H không ra "&"). Đứng yên vẫn nhấn giữ như cũ.
         // Không áp dụng: phím lặp (Xoá), bảng chọn dấu đã mở, nhấn giữ đã kích hoạt; vuốt Space tự huỷ riêng.
         if (gesture == Gesture.NONE && !longPressFired && !lpCanceled && !current.isRepeatable &&
-            TouchRules.movedBeyondSlop(x - lpAnchorX, y - lpAnchorY, touchSlop)) {
+            TouchRules.movedBeyondSlop(x - lpAnchorX, y - lpAnchorY, lpSlop)) {
             uiHandler.removeCallbacks(longPressRunnable)
             lpCanceled = true
+            lpState = "huỷ (dịch ${"%.0f".format(max(abs(x - lpAnchorX), abs(y - lpAnchorY)) / density)}dp)"
             if (current.hint != null || accentVariantsFor(current).isNotEmpty()) InputStats.longPressCanceled()
         }
         when (gesture) {
@@ -1597,6 +1639,7 @@ class KeyboardView @JvmOverloads constructor(
                 longPressFired = true
                 listener?.onLongPressText(key.hint)
                 InputStats.longPressHint(key.hint, SystemClock.uptimeMillis())
+                lpState = "kích hoạt → ${key.hint}"
                 if (popupEnabled) previewListener?.showPreview(key.hint, key.bounds)
             }
             key.type == KeyType.EMOJI -> {
@@ -1612,6 +1655,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun openAccentPanel(key: Key, items: List<String>) {
         InputStats.accentOpened()
+        lpState = "mở bảng dấu"
         longPressFired = true
         gesture = Gesture.ACCENT_PANEL
         accentItems = items
@@ -1636,6 +1680,18 @@ class KeyboardView @JvmOverloads constructor(
         activeKey = null
         activePointerId = -1
         if (key != null) {
+            // nhật ký chạm (vktouch): phím lúc chạm xuống → phím cuối, ký tự ra, độ dịch, thời gian giữ, nhấn giữ
+            val out = when {
+                !commit -> "(huỷ)"
+                gesture == Gesture.ACCENT_PANEL -> accentItems.getOrNull(accentIndex) ?: ""
+                gesture == Gesture.SPACE_SWIPE -> "(vuốt)"
+                longPressFired -> ""
+                key.isRepeatable -> "(lặp)"
+                else -> key.label.ifEmpty { key.type.name }
+            }
+            TouchLog.add(downKey?.label?.ifEmpty { downKey?.type?.name ?: "" } ?: "?", downHow,
+                key.label.ifEmpty { key.type.name }, out, maxDx / density, maxDy / density,
+                touchEventTime - downEventTime, lpState)
             when (gesture) {
                 Gesture.ACCENT_PANEL ->
                     if (commit) accentItems.getOrNull(accentIndex)?.let { listener?.onLongPressText(it); InputStats.accentChosen() }

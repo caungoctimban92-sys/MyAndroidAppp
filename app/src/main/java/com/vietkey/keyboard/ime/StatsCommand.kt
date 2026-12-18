@@ -12,7 +12,8 @@ package com.vietkey.keyboard.ime
 object StatsCommand {
     const val STAT = "vkstat"
     const val RESET = "vkreset"
-    private val COMMANDS = arrayOf(STAT, RESET)
+    const val TOUCH = "vktouch"
+    private val COMMANDS = arrayOf(STAT, RESET, TOUCH)
 
     /**
      * Chuỗi phím đang gõ là phần đầu của một lệnh ("vk", "vkre"…) → hiện nguyên phím, không cho Telex ghép dấu.
@@ -37,7 +38,7 @@ object StatsCommand {
         )
         for (c in candidates) {
             val w = c.lowercase()
-            if (w == STAT || w == RESET) return w
+            if (w in COMMANDS) return w
         }
         return null
     }

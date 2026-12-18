@@ -496,8 +496,12 @@ class VietKeyIME : InputMethodService(),
         }
         resetComposing()
         if (tail.isNotEmpty()) conn.deleteSurroundingText(tail.length, 0)
-        if (cmd == StatsCommand.RESET) InputStats.reset()
-        val text = if (cmd == StatsCommand.STAT) InputStats.report() else "[Vie-KeyBoard] Đã xoá số liệu đo, bắt đầu đo lại."
+        if (cmd == StatsCommand.RESET) { InputStats.reset(); TouchLog.reset() }
+        val text = when (cmd) {
+            StatsCommand.STAT -> InputStats.report()
+            StatsCommand.TOUCH -> TouchLog.report()
+            else -> "[Vie-KeyBoard] Đã xoá số liệu đo, bắt đầu đo lại."
+        }
         conn.commitText(text, 1)
         conn.endBatchEdit()
         lastAutocorrect = null
