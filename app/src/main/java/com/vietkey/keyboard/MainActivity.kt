@@ -315,7 +315,14 @@ class MainActivity : AppCompatActivity() {
         stack += newPage
         pageHost.addView(newPage.root, if (idx >= 0) idx else pageHost.childCount, FrameLayout.LayoutParams(-1, -1))
         padPage(newPage)
-        newPage.scroll.post { newPage.scroll.scrollTo(0, scrollY) }
+        // cuộn về đúng chỗ cũ TRƯỚC khung hình đầu tiên (không hiện đầu trang rồi mới nhảy xuống → giật)
+        newPage.scroll.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                newPage.scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                newPage.scroll.scrollTo(0, scrollY)
+                return true
+            }
+        })
     }
 
     private fun refreshCurrent() = replaceTop(stack.last().rebuild())
@@ -1103,9 +1110,9 @@ class MainActivity : AppCompatActivity() {
         }
     }.apply {
         addView(ImageView(this@MainActivity).apply {
-            setImageBitmap(runCatching {
+            setImageBitmap(THUMBS[res] ?: runCatching {
                 BitmapFactory.decodeResource(resources, res, BitmapFactory.Options().apply { inSampleSize = 2 })
-            }.getOrNull())
+            }.getOrNull()?.also { THUMBS[res] = it })
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -1805,6 +1812,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Ảnh xem trước các bộ giao diện đã giải nén (nhỏ) → dựng lại trang Chủ đề không phải giải nén lại. */
+        private val THUMBS = HashMap<Int, android.graphics.Bitmap>()
         /** Bàn phím mở app kèm cờ này khi cần xin quyền micro. */
         const val EXTRA_REQUEST_MIC = "request_mic"
     }

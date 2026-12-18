@@ -594,10 +594,10 @@ class KeyboardView @JvmOverloads constructor(
             (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF) ||
             ((theme.isDevil || theme.isCar || theme.isXmas) && key.type == KeyType.EMOJI))
 
-    private val angelBmps = HashMap<String, Bitmap>()
-    private fun angelBmp(name: String, res: Int): Bitmap? = angelBmps[name] ?: runCatching {
+    /** Ảnh phím của bộ giao diện: dùng chung cho mọi bàn phím (cả bản xem trước) → đổi qua lại không giải nén lại. */
+    private fun angelBmp(name: String, res: Int): Bitmap? = SKIN_CACHE.get(res) ?: runCatching {
         BitmapFactory.decodeResource(resources, res)
-    }.getOrNull()?.also { angelBmps[name] = it }
+    }.getOrNull()?.also { SKIN_CACHE.put(res, it) }
 
     private var angelHaloBmp: Bitmap? = null
     private fun angelHalo(): Bitmap? = angelHaloBmp ?: runCatching {
@@ -985,13 +985,10 @@ class KeyboardView @JvmOverloads constructor(
     // ================================================================= giao diện Tết
 
     private enum class Fur { RED, CREAM, GOLD }
-    private val tetSkins = HashMap<String, Bitmap>()
     private val tetSrc = android.graphics.Rect()
     private val tetDst = RectF()
 
-    private fun tetSkin(name: String, res: Int): Bitmap? = tetSkins[name] ?: runCatching {
-        BitmapFactory.decodeResource(resources, res)
-    }.getOrNull()?.also { tetSkins[name] = it }
+    private fun tetSkin(@Suppress("UNUSED_PARAMETER") name: String, res: Int): Bitmap? = angelBmp(name, res)
 
     /** Màu lông của phím: đỏ / kem / vàng xen kẽ như ảnh mẫu; số & phím chức năng màu vàng. */
     private fun furOf(key: Key): Fur = when (key.type) {
@@ -1622,6 +1619,10 @@ class KeyboardView @JvmOverloads constructor(
 
     companion object {
         const val BASE_ROW_HEIGHT_DP = 56f
+        /** Ảnh phím các bộ giao diện đã giải nén, giới hạn ~40MB (đủ 2–3 bộ gần nhất). */
+        private val SKIN_CACHE = object : android.util.LruCache<Int, Bitmap>(40 * 1024 * 1024) {
+            override fun sizeOf(key: Int, value: Bitmap) = value.allocationByteCount
+        }
         private const val CUTE_MARGIN = 7 // lề quanh mặt phím trong ảnh phím Cute (px ảnh gốc)
         private const val CUTE_PINK = 0xFFD44E74.toInt()
         private const val CUTE_WHITE = 0xFFFCF6F8.toInt()

@@ -447,6 +447,7 @@ class KeyboardRootView @JvmOverloads constructor(
         lensSource = null
         if (key == null) return
         val token = ++bgToken
+        BG_CACHE.get(key)?.let { bgSource = it; invalidate(); return }
         val targetW = resources.displayMetrics.widthPixels
         BG_EXECUTOR.execute {
             val bmp = if (key == "drum" || key == "angel" || key == "tet" || key == "devil" || key == "car" || key == "neon" || key == "xmas" || key == "cute") runCatching {
@@ -461,6 +462,7 @@ class KeyboardRootView @JvmOverloads constructor(
                     else -> com.vietkey.keyboard.R.drawable.app_bg
                 })
             }.getOrNull() else decodeSampled(path!!, targetW)
+            if (bmp != null) BG_CACHE.put(key, bmp)
             post {
                 if (token == bgToken) {
                     bgSource = bmp
@@ -1099,6 +1101,8 @@ class KeyboardRootView @JvmOverloads constructor(
 
 
     companion object {
+        /** Hình nền đã giải nén (3 nền gần nhất) → đổi bộ giao diện qua lại hiện nền ngay. */
+        private val BG_CACHE = object : android.util.LruCache<String, Bitmap>(3) {}
         private const val MAX_SUGGESTIONS = 3
         /** Bàn phím thả nổi rộng 84% màn hình → còn chỗ để kéo sang hai bên. */
         private const val FLOAT_WIDTH = 0.84f
