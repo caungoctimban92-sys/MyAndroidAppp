@@ -396,7 +396,8 @@ class KeyboardView @JvmOverloads constructor(
     private fun growPackKey(r: RectF) {
         if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute) {
             // Thiên Thần: viền vàng sáng sát mép nên chỉ to ra một nửa, chừa khe như ảnh mẫu
-            val k = if (theme.isAngel) 0.5f else 1f
+            // Giáng Sinh: viền sáng sát mép → gần như không phóng, chừa khe rõ như ảnh mẫu
+            val k = if (theme.isAngel) 0.5f else if (theme.isXmas) 0.15f else 1f
             val gx = min(dp(1.6f), keyGap * 0.42f) * k
             val gy = min(dp(2.4f), keyGapY * 0.3f) * k
             r.inset(-gx, -gy)
@@ -1235,7 +1236,6 @@ class KeyboardView @JvmOverloads constructor(
             textPaint.color = fillColor
         }
         if (theme.isCute && !emoji && key.type != KeyType.SPACE) {
-            if (label.length == 1 && key.type == KeyType.CHAR) textPaint.textSize *= 1.12f // Nunito tròn → to hơn chút như ảnh mẫu
             drawCuteText(canvas, text, cx, r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f)
         } else canvas.drawText(text, cx, cy, textPaint)
 

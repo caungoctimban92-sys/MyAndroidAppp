@@ -111,7 +111,8 @@ class DecoTextView @JvmOverloads constructor(
         // cỡ chữ: chiếm ~92% chiều cao, co lại tới khi vừa bề ngang (kể cả icon)
         // bắt đầu ~80% chiều cao; sau đó co tới khi cả nét chữ thật (dấu ngã, đuôi g/y,
         // viền + bóng) nằm gọn trong 82% khung và vừa bề ngang
-        var size = availH * 0.80f
+        // Neon (New Rocker bè) & Cute (Nunito tròn đậm): chữ trông to hơn các bộ khác → cỡ nhỏ lại
+        var size = availH * (if (neon || cute) 0.6f else 0.80f)
         var iconH = 0f
         var iconsW = 0f
         var tw: Float

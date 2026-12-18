@@ -197,7 +197,17 @@ object SpellChecker {
         val lc = Lexicon.correct(lower, bonus)
         val slip = if (allowRaw) fixMissedVowel(raw, vowelsOnly = false, minCount = 100) else null
         val swap = if (allowRaw) fixSwapped(raw, minCount = 100) else null
-        val rf = listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
+        // ngón tay to / gõ nhanh: chạm thừa phím sát bên, hoặc sót 1 phím
+        val fat = if (allowRaw) fixFatFinger(raw, prev) else null
+        val rf0 = listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
+        // trượt/đảo phím là lời giải thích tự nhiên hơn → chỉ nhường cho thừa/sót phím khi kém xa
+        val rf = when {
+            fat == null -> rf0
+            rf0 == null -> fat
+            WordPairs.has(prev, fat) && !WordPairs.has(prev, rf0) -> fat
+            Lexicon.count(fat) > Lexicon.count(rf0) * 3 -> fat
+            else -> rf0
+        }
         if (prev != null && lc != null && rf != null && lc != rf) {
             val a = WordPairs.has(prev, lc)
             val b = WordPairs.has(prev, rf)
@@ -209,6 +219,42 @@ object SpellChecker {
             rf != null && Lexicon.count(rf) * 4 >= Lexicon.count(lc) -> rf
             else -> lc
         }
+    }
+
+    /**
+     * Lỗi ngón tay to khi gõ nhanh, xét trên chuỗi phím gốc:
+     *  - thừa 1 phím: chạm cùng lúc phím sát bên ("banjj", "ngayfr", "roopif") hoặc bấm đúp;
+     *  - sót 1 phím ("moons" → "muốn", "thaas" → "thấy").
+     * Chấm điểm = độ phổ biến (log) − giá phép sửa; thừa phím sát bên rẻ nhất, sót phím đắt hơn.
+     * Chỉ nhận từ thông dụng; ứng viên đi với chữ trước thành cặp quen thuộc được cộng điểm.
+     */
+    private fun fixFatFinger(raw: String, prev: String?): String? {
+        if (!Lexicon.loaded || raw.length < 3) return null
+        val r = raw.lowercase()
+        if (r.any { it !in 'a'..'z' }) return null
+        val typed = r.fold("") { w, ch -> VietnameseTelexEngine.process(w, ch) }
+        var best: String? = null
+        var bestSc = Double.NEGATIVE_INFINITY
+        fun consider(keys: String, cost: Double, minCount: Int) {
+            val cand = keys.fold("") { w, ch -> VietnameseTelexEngine.process(w, ch) }
+            if (cand == typed) return
+            val n = Lexicon.count(cand)
+            if (n < minCount) return
+            val sc = 9 * kotlin.math.log10(n.toDouble()) - 40 * cost + (if (WordPairs.has(prev, cand)) 25.0 else 0.0)
+            if (sc > bestSc) { bestSc = sc; best = cand }
+        }
+        for (i in r.indices) {
+            val c = r[i]
+            val dup = (i > 0 && r[i - 1] == c) || (i + 1 < r.length && r[i + 1] == c)
+            val adj = (i > 0 && c in Lexicon.neighbours(r[i - 1])) || (i + 1 < r.length && c in Lexicon.neighbours(r[i + 1]))
+            if (dup || adj) consider(r.removeRange(i, i + 1), if (dup) 0.6 else 0.7, 150)
+            else consider(r.removeRange(i, i + 1), 1.2, 1500)
+        }
+        // sót phím: chỉ cho chuỗi đủ dài (chữ 2–3 phím sót 1 thì đoán mò)
+        if (r.length >= 4) for (i in 0..r.length) for (c in 'a'..'z') {
+            consider(r.substring(0, i) + c + r.substring(i), 1.0, 1000)
+        }
+        return best
     }
 
     /** Gõ đảo thứ tự 2 phím liền nhau ("cugnx" → "cũng", "kohng" → "không"). */
