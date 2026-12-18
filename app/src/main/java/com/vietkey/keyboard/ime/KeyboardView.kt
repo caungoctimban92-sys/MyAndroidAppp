@@ -939,7 +939,7 @@ class KeyboardView @JvmOverloads constructor(
         val n = max(4, dp(2.4f).toInt())
         val bmp = cuteStitch ?: Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { b ->
             val cv = Canvas(b); cv.drawColor(Color.WHITE)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = n * 0.38f; color = Color.rgb(214, 214, 214) }
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = n * 0.38f; this.color = Color.rgb(214, 214, 214) }
             // vạch chéo liền mạch khi lát
             for (o in -1..1) cv.drawLine(o * n.toFloat(), n.toFloat(), o * n + n.toFloat(), 0f, p)
             cuteStitch = b
