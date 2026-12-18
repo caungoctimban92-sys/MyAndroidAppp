@@ -3,3 +3,4 @@ vi_syllables.txt, en_words.txt: derived from FrequencyWords by Hermit Dave
 Filtered to valid Vietnamese syllables / top English words for Vie-KeyBoard.
 vi_pairs.txt: two-syllable words from vietnamese-wordlist by Duyet Le / Ho Ngoc Duc
 (https://github.com/duyet/vietnamese-wordlist), GPL-2.0, plus common chat word pairs added for Vie-KeyBoard.
+nunito.ttf: Nunito by Vernon Adams et al. (https://github.com/googlefonts/nunito), SIL Open Font License 1.1.

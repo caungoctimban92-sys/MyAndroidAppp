@@ -75,6 +75,8 @@ class DecoTextView @JvmOverloads constructor(
         invalidate()
     }
 
+    private var hatCache: Bitmap? = null
+    private fun hatBmp(): Bitmap? = hatCache ?: decode(R.drawable.xmas_hat)?.also { hatCache = it }
     private var hornCache: Bitmap? = null
     private fun hornBmp(): Bitmap? = hornCache ?: decode(R.drawable.devil_horn)?.also { hornCache = it }
 
@@ -97,6 +99,9 @@ class DecoTextView @JvmOverloads constructor(
         val fire = s.color == "fire"
         val chrome = s.color == "chrome"
         val neon = s.color == "neon"
+        val xmas = s.color == "xmas"
+        // nhựa ruồi: thêm mũ ông già Noel trên chữ cái đầu & cuối
+        val hats = s.icon == "holly"
         // icon cánh dơi lửa: thêm cặp sừng trên chữ cái đầu
         val horns = s.icon == "canh_ac_quy"
         // icon thiên thần: thêm vòng hào quang trên chữ cái đầu
@@ -120,14 +125,14 @@ class DecoTextView @JvmOverloads constructor(
                 iconH = if (s.icon == "canh_toc_do") minOf(availH * 0.6f, th * 0.9f) else minOf(availH * 0.86f, th * 1.6f)
                 iconsW = iconH * iconL!!.width / iconL!!.height + iconH * iconR!!.width / iconR!!.height + gap * 2
             }
-            val inkH = th + maxOf(dp(1.4f), size * 0.06f) * 2f + dp(2f) + (if (halo || horns) size * 0.22f else 0f)
+            val inkH = th + maxOf(dp(1.4f), size * 0.06f) * 2f + dp(2f) + (if (halo || horns || hats) size * 0.22f else 0f)
             if ((tw + iconsW <= availW && inkH <= availH * 0.82f) || size <= dp(8f)) break
             size *= 0.94f
         }
         val total = tw + iconsW
         var x = (rangeL + rangeR - total) / 2f
         val cy = availH / 2f
-        val haloShift = if (halo || horns) size * 0.11f else 0f // chữ lùi xuống nhường chỗ hào quang
+        val haloShift = if (halo || horns || hats) size * 0.11f else 0f // chữ lùi xuống nhường chỗ hào quang
 
         if (hasIcon) {
             val l = iconL!!
@@ -139,7 +144,14 @@ class DecoTextView @JvmOverloads constructor(
 
         val baseline = cy - (bounds.top + bounds.bottom) / 2f + haloShift
         val sw = maxOf(dp(1.4f), size * 0.06f)
-        if (neon) {
+        if (xmas) {
+            // chữ tròn bóng đỏ → xanh lá (như ảnh mẫu): viền trắng mảnh + bóng đổ nhẹ
+            outline.color = Color.WHITE
+            outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 1.1f
+            outline.setShadowLayer(dp(2f), 0f, dp(1.2f), Color.argb(90, 120, 40, 30))
+            canvas.drawText(text, x, baseline, outline)
+            outline.color = Color.argb(215, 20, 16, 30)
+        } else if (neon) {
             // tím neon kim loại (như ảnh mẫu): quầng tím, viền trắng mảnh
             glow.typeface = typeface; glow.textSize = size; glow.strokeWidth = sw * 1.4f
             glow.color = Color.argb(150, 180, 80, 255)
@@ -192,7 +204,7 @@ class DecoTextView @JvmOverloads constructor(
         canvas.drawText(text, x, baseline, outline)
         }
         // quầng sáng neon
-        val glowColor = if (gold || fire || chrome || neon) null else glowOf(s.color)
+        val glowColor = if (gold || fire || chrome || neon || xmas) null else glowOf(s.color)
         if (glowColor != null) {
             glow.typeface = typeface
             glow.textSize = size
@@ -205,6 +217,7 @@ class DecoTextView @JvmOverloads constructor(
         }
         // chữ
         fill.shader = if (gold) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, GOLD, GOLD_POS, Shader.TileMode.CLAMP)
+            else if (xmas) xmasShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
             else if (neon) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, NEON, NEON_POS, Shader.TileMode.CLAMP)
             else if (chrome) chromeShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
             else if (fire) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, FIRE, FIRE_POS, Shader.TileMode.CLAMP)
@@ -212,6 +225,21 @@ class DecoTextView @JvmOverloads constructor(
         fill.color = solidOf(s.color)
         canvas.drawText(text, x, baseline, fill)
         fill.shader = null
+        if (hats) hatBmp()?.let { hb ->
+            // mũ Noel đội lệch trên chữ cái đầu và chữ cái cuối
+            for (idx in listOf(0, text.length - 1).distinct()) {
+                val ch = text[idx]
+                if (ch.isWhitespace()) continue
+                fill.getTextBounds(text, idx, idx + 1, bounds)
+                val cx0 = x + fill.measureText(text, 0, idx)
+                val cw = fill.measureText(text, idx, idx + 1)
+                val hw = maxOf(cw * 1.25f, size * 0.5f)
+                val hh = hw * hb.height / hb.width
+                val top = baseline + bounds.top - hh * 0.62f
+                dst.set(cx0 + cw * 0.5f - hw * 0.42f, top, cx0 + cw * 0.5f + hw * 0.58f, top + hh)
+                canvas.drawBitmap(hb, null, dst, iconPaint)
+            }
+        }
         if (horns) hornBmp()?.let { hb ->
             fill.getTextBounds(text, 0, 1, bounds)
             val w1 = fill.measureText(text, 0, 1)
@@ -245,6 +273,17 @@ class DecoTextView @JvmOverloads constructor(
             dst.set(x, cy - iconH / 2f, x + w, cy + iconH / 2f)
             canvas.drawBitmap(r, null, dst, iconPaint) // icon đơn (tim, vương miện) dùng 2 bên giống nhau
         }
+    }
+
+    /** Giáng Sinh: ngang đỏ (≈ 2/3 đầu) → xanh lá; dọc bóng sáng ở trên. */
+    private fun xmasShader(x0: Float, x1: Float, top: Float, bottom: Float): Shader {
+        val vert = LinearGradient(0f, top, 0f, bottom,
+            intArrayOf(Color.rgb(255, 255, 255), Color.rgb(228, 228, 228), Color.rgb(196, 196, 196)),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        val horiz = LinearGradient(x0, 0f, x1, 0f,
+            intArrayOf(Color.rgb(232, 58, 60), Color.rgb(232, 58, 60), Color.rgb(64, 160, 76), Color.rgb(64, 160, 76)),
+            floatArrayOf(0f, 0.66f, 0.7f, 1f), Shader.TileMode.CLAMP)
+        return android.graphics.ComposeShader(vert, horiz, android.graphics.PorterDuff.Mode.MULTIPLY)
     }
 
     /** Kim loại: dọc sáng-tối-sáng (ánh crôm), ngang vàng (trái) → bạc (phải). */
@@ -315,14 +354,15 @@ class DecoTextView @JvmOverloads constructor(
             "han_zi" to "TP Hàn Zi",
             "lora" to "Lora (chữ có chân sang trọng)",
             "sport" to "Thể thao (đậm nghiêng)",
+            "nunito" to "Nunito (tròn đậm)",
         )
         val COLORS = listOf(
-            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
+            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "xmas" to "Giáng Sinh (đỏ - xanh)", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
             "green" to "Neon xanh lá", "red" to "Neon đỏ", "purple" to "Neon tím", "yellow" to "Neon vàng",
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )
         val ICONS = listOf(
-            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_ac_quy" to "Cánh dơi lửa & sừng", "canh_toc_do" to "Cánh tốc độ", "canh_den" to "Cánh đen",
+            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_ac_quy" to "Cánh dơi lửa & sừng", "canh_toc_do" to "Cánh tốc độ", "holly" to "Nhựa ruồi & mũ Noel", "canh_den" to "Cánh đen",
             "trai_tim" to "Trái tim", "vuong_mien" to "Vương miện",
         )
 
@@ -330,6 +370,7 @@ class DecoTextView @JvmOverloads constructor(
             "canh_thien_than" -> R.drawable.angel_wing_l to R.drawable.angel_wing_r
             "canh_ac_quy" -> R.drawable.devil_wing_l to R.drawable.devil_wing_r
             "canh_toc_do" -> R.drawable.car_wing_l to R.drawable.car_wing_r
+            "holly" -> R.drawable.xmas_holly_l to R.drawable.xmas_holly_r
             "canh_den" -> R.drawable.deco_canh_den_trai to R.drawable.deco_canh_den_phai
             "trai_tim" -> R.drawable.deco_trai_tim to R.drawable.deco_trai_tim
             "vuong_mien" -> R.drawable.deco_vuong_mien to R.drawable.deco_vuong_mien
