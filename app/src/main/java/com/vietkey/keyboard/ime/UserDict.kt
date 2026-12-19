@@ -21,6 +21,8 @@ object UserDict {
     /** Số lần đã hoàn tác (chưa đủ 2 lần để ghi nhớ). */
     private val pending = HashMap<String, Int>()
     private val bigrams = HashMap<String, HashMap<String, Int>>()
+    /** Kiểu viết hoa gốc của từ có chữ hoa ở giữa / viết hoa toàn bộ (TikTok, iPhone, iOS, CCCD), khoá = chữ thường. */
+    private val forms = HashMap<String, String>()
     @Volatile var dirty = false
         private set
 
@@ -40,12 +42,20 @@ object UserDict {
 
     private fun isWord(w: String) = w.length in 1..24 && w.all { it.isLetter() }
 
+    /** Từ có chữ hoa sau ký tự đầu (TikTok, iPhone, iOS, eBay, CCCD) → cần giữ kiểu viết hoa khi gợi ý. */
+    private fun hasInnerCaps(w: String) = w.length >= 2 && w.drop(1).any { it.isUpperCase() }
+
+    /** Cách hiển thị một từ đã học: kiểu viết hoa gốc nếu có, không thì theo chữ đầu của [prefix]. */
+    private fun display(key: String, prefix: String?): String =
+        forms[key] ?: if (prefix != null && prefix.first().isUpperCase()) key.replaceFirstChar { it.uppercaseChar() } else key
+
     /** Ghi nhận một từ vừa chốt (và từ đứng trước nó, nếu có) – tăng tần suất & cặp từ. */
     fun learn(word: String, prev: String?, weight: Int = 1) {
         if (!isWord(word)) return
         val w = key(word)
         synchronized(lock) {
             words[w] = (words[w] ?: 0) + weight
+            if (hasInnerCaps(word)) forms[w] = word
             if (prev != null && isWord(prev)) {
                 val p = key(prev)
                 val m = bigrams.getOrPut(p) { HashMap(4) }
@@ -54,6 +64,36 @@ object UserDict {
                 if (bigrams.size > MAX_PREV) trimBigrams()
             }
             if (words.size > MAX_WORDS) trimWords()
+            dirty = true
+        }
+    }
+
+    /** Kiểu viết hoa gốc đang ghi cho [word] (null nếu chưa có) – để hoàn tác trả lại đúng kiểu trước lần học. */
+    fun formOf(word: String): String? = synchronized(lock) { forms[key(word)] }
+
+    /**
+     * Gỡ đúng phần [learn] đã ghi cho [word] (và cặp [prev] → [word]) – dùng khi người dùng hoàn tác một lần tự sửa:
+     * chữ bị sửa không phải chữ người dùng muốn, không được tính là đã gõ.
+     * [prevForm]: kiểu viết hoa của từ ngay trước lần học đó ([formOf]); nếu kiểu đang ghi đúng là [word] vừa học
+     * thì trả lại [prevForm] (không có thì xoá), không làm mất kiểu viết hoa từ những lần học trước.
+     */
+    fun unlearn(word: String, prev: String?, weight: Int = 1, prevForm: String? = null) {
+        if (!isWord(word)) return
+        val w = key(word)
+        synchronized(lock) {
+            val n = (words[w] ?: 0) - weight
+            if (n > 0) {
+                words[w] = n
+                if (forms[w] == word) { if (prevForm != null) forms[w] = prevForm else forms.remove(w) }
+            } else { words.remove(w); if (w !in rejected) forms.remove(w) }
+            if (prev != null && isWord(prev)) {
+                val p = key(prev)
+                bigrams[p]?.let { m ->
+                    val c = (m[w] ?: 0) - weight
+                    if (c > 0) m[w] = c else m.remove(w)
+                    if (m.isEmpty()) bigrams.remove(p)
+                }
+            }
             dirty = true
         }
     }
@@ -89,9 +129,9 @@ object UserDict {
         val list = synchronized(lock) {
             words.entries.filter { (w, c) -> c >= KNOWN_AT && w != p && Dictionary.removeDiacritics(w).startsWith(pn) }
                 .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.key.startsWith(p) }.thenByDescending { it.value })
-                .take(limit).map { it.key }
+                .take(limit).map { display(it.key, prefix) }
         }
-        return if (prefix.first().isUpperCase()) list.map { w -> w.replaceFirstChar { it.uppercaseChar() } } else list
+        return list
     }
 
     /** Gợi ý từ tiếp theo sau [prev] (đã gặp ≥ 2 lần), phổ biến trước. */
@@ -99,16 +139,16 @@ object UserDict {
         if (prev.isNullOrEmpty()) return emptyList()
         return synchronized(lock) {
             bigrams[key(prev)]?.entries?.filter { it.value >= 2 }?.sortedByDescending { it.value }
-                ?.take(limit)?.map { it.key }.orEmpty()
+                ?.take(limit)?.map { display(it.key, null) }.orEmpty()
         }
     }
 
-    fun clear() = synchronized(lock) { words.clear(); rejected.clear(); pending.clear(); bigrams.clear(); dirty = true }
+    fun clear() = synchronized(lock) { words.clear(); rejected.clear(); pending.clear(); bigrams.clear(); forms.clear(); dirty = true }
 
     private fun trimWords() {
         // bỏ bớt 10% từ ít dùng nhất (giữ từ đã hoàn tác)
         val drop = words.entries.filter { it.key !in rejected }.sortedBy { it.value }.take(MAX_WORDS / 10).map { it.key }
-        drop.forEach { words.remove(it) }
+        drop.forEach { words.remove(it); forms.remove(it) }
     }
 
     private fun trimBigrams() {
@@ -118,13 +158,14 @@ object UserDict {
 
     // ------------------------------------------------------------------ lưu / nạp
 
-    /** Định dạng dòng: W\tword\tcount · R\tword · B\tprev\tnext\tcount */
+    /** Định dạng dòng: W\tword\tcount · R\tword · B\tprev\tnext\tcount · C\tword\tKiểuViếtHoa */
     fun save(out: Writer) {
         val sb = StringBuilder()
         synchronized(lock) {
             for ((w, c) in words) sb.append("W\t").append(w).append('\t').append(c).append('\n')
             for (w in rejected) sb.append("R\t").append(w).append('\n')
             for ((w, c) in pending) sb.append("P\t").append(w).append('\t').append(c).append('\n')
+            for ((w, f) in forms) sb.append("C\t").append(w).append('\t').append(f).append('\n')
             for ((p, m) in bigrams) for ((n, c) in m) sb.append("B\t").append(p).append('\t').append(n).append('\t').append(c).append('\n')
             dirty = false
         }
@@ -141,6 +182,7 @@ object UserDict {
                 when (f.getOrNull(0)) {
                     "W" -> if (f.size == 3) f[2].toIntOrNull()?.let { words[f[1]] = maxOf(words[f[1]] ?: 0, it) }
                     "R" -> if (f.size == 2) rejected += f[1]
+                    "C" -> if (f.size == 3 && f[2].lowercase() == f[1]) forms[f[1]] = f[2]
                     "P" -> if (f.size == 3) f[2].toIntOrNull()?.let { pending[f[1]] = maxOf(pending[f[1]] ?: 0, it) }
                     "B" -> if (f.size == 4) f[3].toIntOrNull()?.let {
                         val m = bigrams.getOrPut(f[1]) { HashMap(4) }

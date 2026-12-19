@@ -1432,6 +1432,7 @@ class KeyboardView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        InputStats.beginEvent(SystemClock.uptimeMillis()) // đo: thời gian chờ hàng đợi / xử lý (vkstat)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx0 = event.actionIndex

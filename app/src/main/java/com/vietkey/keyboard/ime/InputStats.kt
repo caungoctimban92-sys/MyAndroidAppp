@@ -42,6 +42,21 @@ object InputStats {
     private var deleteAfterHint = 0L
     private var lastHintAt = 0L
 
+    // ---- 5 lần chậm nhất: tách chờ hàng đợi / xử lý / gọi sang app / tính sẵn (chỉ đo, không đổi hành vi)
+    private class Slow(val type: KeyType, val total: Long, val queue: Long, val proc: Long, val ipcMs: Float, val precomputed: Int)
+    private val slowest = ArrayList<Slow>(6)
+    /** Lúc luồng giao diện bắt đầu xử lý sự kiện chạm hiện tại (uptimeMillis). */
+    private var handlerStart = 0L
+    /** Tổng thời gian gọi sang app (đọc chữ, phải chờ app trả lời) trong sự kiện hiện tại. */
+    private var ipcNanos = 0L
+    /** Space: kết quả tự sửa đã được tính sẵn ở luồng nền? 1 có · 0 không · -1 không áp dụng. */
+    private var precomputed = -1
+
+    /** Gọi ở đầu mỗi sự kiện chạm, trên luồng giao diện. */
+    fun beginEvent(now: Long) { handlerStart = now; ipcNanos = 0L; precomputed = -1 }
+    fun addIpc(nanos: Long) { ipcNanos += nanos }
+    fun precompute(hit: Boolean) { precomputed = if (hit) 1 else 0 }
+
     private fun bucket(ms: Long): Int { for (i in EDGES.indices) if (ms < EDGES[i]) return i; return EDGES.size }
 
     /** Ngón tay nhấc lên lúc [upTime] (SystemClock.uptimeMillis), bàn phím xử lý xong lúc [doneTime]. */
@@ -54,6 +69,11 @@ object InputStats {
             keyCount++; keySum += ms; if (ms > keyMax) keyMax = ms; keyHist[bucket(ms)]++
         }
         if (type == KeyType.CHAR) { letters++; lastLetterAt = doneTime }
+        if (handlerStart in upTime..doneTime && (slowest.size < 5 || ms > slowest.last().total)) {
+            slowest += Slow(type, ms, handlerStart - upTime, doneTime - handlerStart, ipcNanos / 1_000_000f, precomputed)
+            slowest.sortByDescending { it.total }
+            while (slowest.size > 5) slowest.removeAt(slowest.size - 1)
+        }
         dirty = true
     }
 
@@ -111,6 +131,14 @@ object InputStats {
         append("Nhấn giữ bị huỷ do ngón di chuyển: $lpCanceled\n")
         append("Bảng chọn dấu: mở $accentOpen · chọn $accentPick\n")
         append("Trượt hẳn sang phím khác: $slides")
+        if (slowest.isNotEmpty()) {
+            append("\n5 lần chậm nhất (tổng = chờ hàng đợi + xử lý; trong xử lý: gọi sang app):")
+            for (x in slowest) {
+                val name = when (x.type) { KeyType.SPACE -> "Space"; KeyType.DELETE -> "Xoá"; KeyType.CHAR -> "Chữ"; KeyType.ENTER -> "Enter"; else -> x.type.name }
+                val pre = when (x.precomputed) { 1 -> " · tính sẵn: có"; 0 -> " · tính sẵn: KHÔNG"; else -> "" }
+                append("\n  $name ${x.total}ms = chờ ${x.queue} + xử lý ${x.proc} (gọi app ${String.format("%.1f", x.ipcMs)}ms$pre)")
+            }
+        }
     }
 
     fun reset() {
@@ -120,6 +148,7 @@ object InputStats {
         lastLetterAt = 0; dirty = true
         tapHist.fill(0); taps = 0; hintLong = 0; hintChars.clear(); lpCanceled = 0
         accentOpen = 0; accentPick = 0; slides = 0; deleteAfterHint = 0; lastHintAt = 0
+        slowest.clear()
     }
 
     fun load(sp: SharedPreferences) {

@@ -67,6 +67,12 @@ object SpellChecker {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Any>?) = size > 64
     }
 
+    /** (đo đạc) Kết quả [correct] với đúng các tham số này đã có sẵn trong bộ nhớ chưa – không tính gì thêm. */
+    fun isPrecomputed(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String? = null): Boolean {
+        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
+        return synchronized(correctMemo) { correctMemo.containsKey(key) }
+    }
+
     fun correct(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String? = null): String? {
         if (word.isEmpty() || !word.all { it.isLetter() }) return null
         val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
@@ -78,18 +84,28 @@ object SpellChecker {
 
     private fun correctFull(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String?): String? {
         val res = correctInner(word, raw, autoCorrect, restoreEnglish, prev)
-        if (!word[0].isUpperCase() || !Lexicon.loaded) return res
+        if (!Lexicon.loaded) return res
         val lower = word.lowercase()
         val rawLower = raw.lowercase()
-        val typedLetters = raw.isNotEmpty() && raw.all { it.isLetter() }
+        // Phím gốc chỉ đáng tin khi toàn chữ cái không dấu. App chốt chữ giữa chừng / bấm Xoá giữa chữ → bàn phím
+        // lấy CHỮ ĐANG HIỆN làm phím gốc ("Ôpp" + o) → không được "trả lại" chuỗi đó (ra "Ôppo").
+        val rawReliable = raw.isNotEmpty() && raw.all { it in 'a'..'z' || it in 'A'..'Z' }
         // gõ lặp phím dấu ở cuối (Maxx → Max) là cố ý bỏ dấu → giữ như cũ
         val dupToneEnd = rawLower.length >= 2 && rawLower.last() == rawLower[rawLower.length - 2] && rawLower.last() in "sfrxj"
-        val restore = if (typedLetters && raw != word && !dupToneEnd) raw else null
+        // tên riêng có phím dấu gõ lặp ở giữa (Messi, Jessica: "ss" bị hiểu là bỏ dấu)
+        val dupToneMid = (0 until rawLower.length - 2).any { rawLower[it] == rawLower[it + 1] && rawLower[it] in "sfrxj" }
+        // Tên có chữ hoa ở giữa (iOS, eBay, GoPro, TikTok, iPhone), không phải viết hoa toàn bộ, không phải chữ Việt
+        // có thật → giữ đúng các phím đã gõ, kể cả khi chữ đầu viết thường.
+        if (isMixedCaseName(raw) && !Lexicon.isReal(lower)) return if (raw != word) raw else null
+        if (!word[0].isUpperCase()) return res
+        // Chỉ "trả lại phím đã gõ" khi Telex đã tự ghép dấu lên chữ (Oppo → "Ôpp") hoặc nuốt phím dấu gõ lặp ở giữa
+        // (Messi → "Mesi"). Chữ đang hiện không dấu mà phím gốc dài hơn (Oppoo → "Oppo": "o" thứ hai là phím
+        // BỎ MŨ) thì chữ đang hiện chính là chữ người dùng muốn → không chèn lại phím bỏ mũ.
+        val shownHasMarks = Dictionary.removeDiacritics(lower) != lower
+        val restore = if (rawReliable && raw != word && !dupToneEnd && (shownHasMarks || dupToneMid)) raw else null
         if (Lexicon.isReal(lower)) return res
         // viết tắt không nguyên âm (SĐT, ĐH, TP) → giữ đúng chữ đã ghép
         if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return res
-        // tên riêng có phím dấu gõ lặp ở giữa (Messi, Jessica: "ss" bị hiểu là bỏ dấu) → trả lại đúng phím đã gõ
-        val dupToneMid = (0 until rawLower.length - 2).any { rawLower[it] == rawLower[it + 1] && rawLower[it] in "sfrxj" }
         if (res == null && dupToneMid && restore != null && !Lexicon.isReal(lower)) return restore
         // Viết hoa GIỮA câu mà không phải chữ Việt có thật → tên riêng / thương hiệu (Oppo, Gojek, Messi):
         // giữ đúng các phím đã gõ, không "sửa" thành chữ Việt
@@ -116,6 +132,46 @@ object SpellChecker {
             if (n1 > 1 && n2 > 1) return restore
         }
         return res
+    }
+
+    /**
+     * Phím gốc là tên có chữ hoa ở giữa (iOS, eBay, GoPro, TikTok, iPhone): chỉ chữ cái không dấu (phím gốc đáng tin),
+     * có chữ hoa sau ký tự đầu, có chữ thường (không phải viết hoa toàn bộ như CCCD, OPPO).
+     * Chữ hoa đầu gõ đúp kiểu Telex (DDuwowcj → "Được", AAn → "Ân") là một chữ, không tính là hoa ở giữa.
+     */
+    private fun isMixedCaseName(raw: String): Boolean {
+        if (raw.isEmpty() || !raw.all { it in 'a'..'z' || it in 'A'..'Z' }) return false
+        val r = if (raw.length >= 2 && raw[0].isUpperCase() && raw[1] == raw[0]) raw.substring(1) else raw
+        return r.drop(1).any { it.isUpperCase() } && r.any { it.isLowerCase() }
+    }
+
+    /**
+     * (F1) Có nên "trả lại đúng các phím đã gõ" thay cho chữ Telex đang hiện không:
+     *  - phím gốc phải đáng tin: toàn chữ cái không dấu (app chốt chữ giữa chừng / Xoá giữa chữ làm phím gốc
+     *    thành chữ đang hiện, vd "Ôpp" + o → "Ôppo" → không trả lại);
+     *  - và một trong các trường hợp:
+     *    · Telex đã tự ghép dấu lên chữ ("Ôpp" ← Oppo);
+     *    · Telex nuốt phím dấu gõ lặp ở giữa ("Mesi" ← Messi);
+     *    · (P1) phím gốc là từ tiếng Anh có hạng dưới 12.000 ("remmber" ← remember);
+     *    · (P2) chữ đang hiện ngắn hơn phím gốc và phím gốc không có "aa"/"ee"/"oo" liền nhau, tức Telex tự nuốt
+     *      mất chữ chứ người dùng không chủ ý gỡ dấu ("Yamha" ← Yamaha);
+     *    · (P1) viết tắt lặp một cụm 2–3 chữ (kakaka, hihihi).
+     *    Ngược lại, phím gốc có "oo" liền nhau là chủ ý bỏ mũ ("Oppo" ← Oppoo, "Opo" ← Opoo) → giữ chữ đang hiện.
+     */
+    private fun restorableRaw(word: String, raw: String): Boolean {
+        if (raw.isEmpty() || !raw.all { it in 'a'..'z' || it in 'A'..'Z' }) return false
+        val lower = word.lowercase()
+        if (Dictionary.removeDiacritics(lower) != lower) return true
+        val r = raw.lowercase()
+        if ((0 until r.length - 2).any { r[it] == r[it + 1] && r[it] in "sfrxjz" }) return true
+        // Telex bỏ mũ nhưng phím gốc là từ tiếng Anh có trong từ điển ("remember" → "remmber", "needed" → "neded")
+        // → trả lại; dùng đúng ngưỡng hạng 12.000 sẵn có. "oppoo" / "opoo" không phải từ tiếng Anh → giữ chữ đang hiện.
+        if (Lexicon.englishRank(r) in 0 until 12000) return true
+        // Telex tự nuốt mất chữ khi hai nguyên âm cách nhau ("yamaha" → "yamha"); không có "aa/ee/oo" liền nhau = không chủ ý gỡ dấu
+        // → trả lại phím gốc. "oppoo" / "opoo" có "oo" liền nhau → giữ chữ đang hiện.
+        if (word.length < raw.length && (0 until r.length - 1).none { r[it] == r[it + 1] && r[it] in "aeo" }) return true
+        // viết tắt lặp (kakaka, hihihi, hahaha): một cụm 2–3 chữ lặp lại liền nhau
+        return (2..3).any { k -> r.length >= 2 * k && r.length % k == 0 && r == r.take(k).repeat(r.length / k) }
     }
 
     /** Chữ → chuỗi phím Telex ("người" → "nguwowif"), để so độ gần với phím đã gõ. */
@@ -161,7 +217,9 @@ object SpellChecker {
             // Telex biến đổi một từ tiếng Anh thông dụng ("user" → "ủe", "box" → "bõ") → trả lại
             // từ Việt có thật mà hiếm chỉ nhường cho từ Anh THÔNG DỤNG ("bõ" ← "box"),
             // không nhường cho từ Anh hiếm ("ồ" ← "oof" là sai)
-            if (restoreEnglish && raw.isNotEmpty() && raw != word && looksEnglish(rawLower) &&
+            // (F1) chỉ trả lại khi phím gốc đáng tin và Telex đã ghép dấu / nuốt phím dấu gõ lặp giữa chữ:
+            // "oppoo" → "oppo" (o thứ hai là phím bỏ mũ) giữ chữ đang hiện, không chèn lại phím bỏ mũ
+            if (restoreEnglish && raw.isNotEmpty() && raw != word && restorableRaw(word, raw) && looksEnglish(rawLower) &&
                 (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000) ||
                     (Lexicon.count(lower) < 60 && Lexicon.englishRank(rawLower) < 12000))) return raw
             if (Lexicon.isReal(lower)) return null
@@ -195,7 +253,7 @@ object SpellChecker {
             // trượt 1 phím ở chuỗi phím gốc ("ohair" → "phải": o nằm sát p) — bắt được cả khi
             // phím trượt làm Telex không bỏ dấu được nữa
             if (autoCorrect) bestFix(lower, raw, prev)?.let { return matchCase(word, it) }
-            if (restoreEnglish && raw.isNotEmpty() && raw != word) return raw
+            if (restoreEnglish && raw.isNotEmpty() && raw != word && restorableRaw(word, raw)) return raw
             return null
         }
 
@@ -205,7 +263,7 @@ object SpellChecker {
             closestWord(word)?.let { return matchCase(word, it) }
         }
 
-        if (restoreEnglish && raw.isNotEmpty() && raw != word) return raw
+        if (restoreEnglish && raw.isNotEmpty() && raw != word && restorableRaw(word, raw)) return raw
         return null
     }
 
@@ -228,6 +286,8 @@ object SpellChecker {
         if (word.length < 2 || !word.all { it.isLetter() }) return null
         val lower = word.lowercase()
         if (lower in KEEP || lower in ENGLISH || raw.lowercase() in KEEP) return null
+        // tên có chữ hoa ở giữa (iOS, eBay, GoPro, TikTok) → không gợi ý "sửa" thành chữ Việt (đồng bộ với [correct])
+        if (Lexicon.loaded && isMixedCaseName(raw) && !Lexicon.isReal(lower)) return null
         // gõ lặp phím dấu để bỏ dấu (maxx → max) là cố ý → không gợi ý sửa
         if (raw.lowercase().zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
         if (Lexicon.loaded && !Lexicon.isReal(lower) && ToneStyle.alt(lower)?.let { Lexicon.isReal(it) } == true) return null

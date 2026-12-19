@@ -59,8 +59,17 @@ class VietKeyIME : InputMethodService(),
     private val rawKeys = StringBuilder()
     private var telex = true
 
-    /** Lần tự sửa gần nhất (từ gốc, từ đã sửa) – bấm Xóa ngay sau đó để hoàn tác. */
-    private var lastAutocorrect: Pair<String, String>? = null
+    /**
+     * Lần tự sửa gần nhất – bấm Xóa ngay sau đó để hoàn tác.
+     * [learned]: chữ đã sửa đã được học (tính là đã gõ, kèm cặp [prevWordBefore] → chữ đã sửa) → hoàn tác phải gỡ.
+     * [prevForm]: kiểu viết hoa đã ghi cho chữ đã sửa ngay trước lần học đó → hoàn tác trả lại đúng kiểu này.
+     */
+    private class AutoFix(val original: String, val corrected: String) {
+        var learned = false
+        var prevWordBefore: String? = null
+        var prevForm: String? = null
+    }
+    private var lastAutocorrect: AutoFix? = null
     /** Chữ vừa chốt (cho sửa lỗi theo ngữ cảnh) — độc lập với "học thói quen". */
     private var ctxPrev: String? = null
     /** Chữ trước vừa bị tự sửa (gốc → đã sửa): chữ sau có thể cho thấy chữ gốc mới đúng ("kình" + "địch"). */
@@ -378,7 +387,27 @@ class VietKeyIME : InputMethodService(),
 
     // ================================================================ key handling
 
-    private val ic: InputConnection? get() = currentInputConnection
+    private val ic: InputConnection? get() = currentInputConnection?.let { timed(it) }
+
+    /** Bọc kết nối nhập liệu để ĐO thời gian các lệnh đọc chữ (phải chờ app trả lời) – mọi lệnh khác chuyển thẳng. */
+    private var timedFor: InputConnection? = null
+    private var timedConn: InputConnection? = null
+    private fun timed(c: InputConnection): InputConnection {
+        if (c !== timedFor) { timedFor = c; timedConn = TimedConnection(c) }
+        return timedConn!!
+    }
+    private class TimedConnection(target: InputConnection) : android.view.inputmethod.InputConnectionWrapper(target, false) {
+        private inline fun <T> t(block: () -> T): T {
+            val s = System.nanoTime()
+            try { return block() } finally { InputStats.addIpc(System.nanoTime() - s) }
+        }
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = t { super.getTextBeforeCursor(n, flags) }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = t { super.getTextAfterCursor(n, flags) }
+        override fun getSelectedText(flags: Int): CharSequence? = t { super.getSelectedText(flags) }
+        override fun getCursorCapsMode(reqModes: Int): Int = t { super.getCursorCapsMode(reqModes) }
+        override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int):
+            android.view.inputmethod.ExtractedText? = t { super.getExtractedText(request, flags) }
+    }
 
     private fun handleChar(text: String) {
         if (searchActive) { searchChar(text); return }
@@ -536,7 +565,7 @@ class VietKeyIME : InputMethodService(),
         if (committedPart.isNotEmpty()) conn.deleteSurroundingText(committedPart.length, 0)
         conn.commitText("$expansion ", 1)
         conn.endBatchEdit()
-        lastAutocorrect = typed to expansion
+        lastAutocorrect = AutoFix(typed, expansion)
         lastSpaceTime = 0L
         return true
     }
@@ -597,17 +626,27 @@ class VietKeyIME : InputMethodService(),
         }
         val conn = ic ?: return
         // Bấm Xóa ngay sau khi tự sửa → trả lại từ gốc
-        lastAutocorrect?.let { (original, corrected) ->
+        lastAutocorrect?.let { fix ->
             lastAutocorrect = null
-            if (canLearn()) UserDict.reject(original)
-            val expect = "$corrected "
+            val original = fix.original
+            val expect = "${fix.corrected} "
             val before = conn.getTextBeforeCursor(expect.length, 0)?.toString()
+            // chỉ khi hoàn tác THẬT SỰ thực hiện được (chữ đã sửa + dấu cách còn ngay trước con trỏ) mới ghi nhận
             if (before == expect) {
                 InputStats.undo()
                 conn.beginBatchEdit()
                 conn.deleteSurroundingText(expect.length, 0)
                 conn.commitText(original, 1)
                 conn.endBatchEdit()
+                if (canLearn()) {
+                    UserDict.reject(original)
+                    // chữ bị sửa không phải chữ người dùng muốn → gỡ phần đã học lúc chốt (số lần gõ, cặp từ)
+                    if (fix.learned) UserDict.unlearn(fix.corrected, fix.prevWordBefore, prevForm = fix.prevForm)
+                }
+                // ngữ cảnh như thể người dùng đã chốt chữ gốc (không còn chữ đã sửa, không tự trả lại chữ trước)
+                if (ctxPrev == fix.corrected) ctxPrev = original
+                if (fix.learned) prevWord = original
+                prevAuto = null
                 updateSuggestions()
                 return
             }
@@ -719,10 +758,12 @@ class VietKeyIME : InputMethodService(),
         }
         val conn = ic
         var finalWord = composing.toString()
+        var applied: AutoFix? = null // lần tự sửa của chính lần chốt này
         if (correct && conn != null && !isPasswordField()) {
             val word = composing.toString()
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa
             val keep = settings.learnHabits && UserDict.isKnown(word)
+            if (!keep) InputStats.precompute(SpellChecker.isPrecomputed(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev))
             val spell = if (keep) null else SpellChecker.correct(
                 word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev
             )
@@ -731,19 +772,33 @@ class VietKeyIME : InputMethodService(),
                 else touchCorrection(word)
             val fixed = spell ?: touchFix
             if (fixed != null && fixed != word) {
-                InputStats.autocorrect()
                 showComposing(conn, fixed)
-                lastAutocorrect = word to fixed
+                // Trả lại đúng các phím đã gõ (tên riêng Ôpp → Oppo, tiếng Anh) KHÔNG phải tự sửa: Xoá ngay sau đó
+                // chỉ xoá như thường, không "hoàn tác" về chữ Telex ghép ("Ôpp"), không ghi là đã từ chối.
+                if (fixed == rawKeys.toString()) {
+                    lastAutocorrect = null
+                } else {
+                    InputStats.autocorrect()
+                    applied = AutoFix(word, fixed)
+                    lastAutocorrect = applied
+                }
                 finalWord = fixed
             }
         }
         conn?.finishComposingText()
         resetComposing()
-        val autoNow = lastAutocorrect?.takeIf { it.second == finalWord }
+        val fixNow = applied
+        val autoNow = fixNow?.let { it.original to it.corrected }
         if (correct && conn != null && settings.autoCorrect) revertPrevIfPaired(conn, finalWord)
         prevAuto = autoNow
         ctxPrev = finalWord
-        if (canLearn()) { UserDict.learn(finalWord, prevWord); prevWord = finalWord }
+        if (canLearn()) {
+            fixNow?.prevWordBefore = prevWord
+            fixNow?.prevForm = UserDict.formOf(finalWord)
+            UserDict.learn(finalWord, prevWord)
+            fixNow?.learned = true
+            prevWord = finalWord
+        }
     }
 
     /**
@@ -825,7 +880,8 @@ class VietKeyIME : InputMethodService(),
             // chưa gõ gì: gợi ý từ tiếp theo theo thói quen ("cảm" → "ơn")
             val next = if (canLearn()) UserDict.next(prevWord, 3) else emptyList()
             val cap = shiftState != ShiftState.OFF
-            r.setSuggestions(next.map { w -> if (cap) w.replaceFirstChar { it.uppercaseChar() } else w }, prediction = true)
+            // đầu câu viết hoa chữ đầu, trừ tên giữ kiểu viết hoa riêng (iPhone, eBay không thành "IPhone", "EBay")
+            r.setSuggestions(next.map { w -> if (cap && w.drop(1).none { it.isUpperCase() }) w.replaceFirstChar { it.uppercaseChar() } else w }, prediction = true)
             return
         }
         val word = composing.toString()
