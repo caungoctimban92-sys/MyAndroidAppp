@@ -38,6 +38,13 @@ object GlassStyle {
         private set
     @JvmStatic var simpleDark = false
         private set
+    /** Giao diện app "Tết 2027": nền nhung đỏ, thẻ viền chỉ vàng khâu nổi, nút & ô nhập màu kem. */
+    @JvmStatic var tet = false
+        private set
+    /** Tết 2027: vàng kim, kem, đỏ đậm (chữ trên nền kem). */
+    const val TET_GOLD = 0xFFF6D27E.toInt()
+    const val TET_CREAM = 0xFFF8ECD6.toInt()
+    const val TET_INK = 0xFF8A1A1E.toInt()
     /** Màu nền trang (dùng cho các lớp mờ dần ở đầu / cuối trang). */
     @JvmStatic var PAGE_BG = 0xFF2D0406.toInt()
         private set
@@ -49,10 +56,15 @@ object GlassStyle {
     @JvmStatic var SWITCH_ON = 0xFF34C759.toInt()
         private set
 
-    fun apply(simpleStyle: Boolean, dark: Boolean) {
+    fun apply(simpleStyle: Boolean, dark: Boolean, tetStyle: Boolean = false) {
         simple = simpleStyle
         simpleDark = dark
-        if (!simpleStyle) {
+        tet = tetStyle && !simpleStyle
+        if (tet) {
+            CYAN = TET_GOLD; VIOLET = 0xFFD9A24A.toInt(); PINK = 0xFFFF6A50.toInt()
+            TEXT = 0xFFFFF4E4.toInt(); TEXT_DIM = 0xCCF6DEC6.toInt(); ON_ACCENT = 0xFF7A0E12.toInt()
+            PAGE_BG = 0xFF8C1418.toInt(); CARD = 0xFF9E171C.toInt(); SEPARATOR = 0x33F6D27E
+        } else if (!simpleStyle) {
             CYAN = 0xFFF2C66D.toInt(); VIOLET = 0xFFC9822F.toInt(); PINK = 0xFFE0503C.toInt()
             TEXT = 0xFFFFFFFF.toInt(); TEXT_DIM = 0x8CFFFFFF.toInt(); ON_ACCENT = 0xFF3C0608.toInt()
             PAGE_BG = 0xFF2D0406.toInt(); CARD = 0xFF420909.toInt(); SEPARATOR = 0x16FFFFFF
@@ -188,6 +200,8 @@ class GlassDrawable(
             return
         }
 
+        if (appStyle && GlassStyle.tet) { TetPaint.card(ctx, canvas, rect, min(r, ctx.dp(20f)), tintColor); return }
+
         // 1. Mặt kính: trong suốt theo thanh trượt (90% → chỉ phủ 10% trắng)
         fill.shader = null
         fill.color = Color.argb(((1f - GlassStyle.clarity) * 255 * min(strength, 1.3f)).toInt().coerceIn(8, 160), 255, 255, 255)
@@ -306,6 +320,7 @@ class GlassSwitch(context: Context) : View(context) {
             canvas.drawCircle(kx, rect.centerY(), r - 2 * d, paint)
             return
         }
+        if (GlassStyle.tet) { TetPaint.switch(context, canvas, rect, pos, paint); return }
         paint.style = Paint.Style.FILL
         paint.shader = null
         // rãnh TẮT: xám mờ
@@ -447,5 +462,186 @@ class ThemePreviewView(context: Context, private val theme: KeyboardTheme) : Vie
             }
         }
         paint.style = Paint.Style.FILL
+    }
+}
+
+
+/**
+ * Nét vẽ giao diện app "Tết 2027" (theo ảnh mẫu): thẻ nhung đỏ viền vàng có đường chỉ khâu,
+ * ô kem viền đỏ khâu chỉ, công tắc vàng có hoa đào.
+ */
+object TetPaint {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val r2 = RectF()
+
+    /** Thẻ đỏ: mặt nhung đỏ đậm dần xuống dưới, viền vàng ánh kim, đường chỉ vàng nét đứt bên trong. */
+    fun card(ctx: Context, c: Canvas, rect: RectF, r: Float, tint: Int) {
+        val d = ctx.resources.displayMetrics.density
+        fill.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, 0xF5A91C21.toInt(), 0xF5891317.toInt(), Shader.TileMode.CLAMP)
+        c.drawRoundRect(rect, r, r, fill)
+        fill.shader = null
+        if (tint != 0) { fill.color = tint; c.drawRoundRect(rect, r, r, fill) }
+        // ánh sáng mềm ở mép trên
+        fill.shader = LinearGradient(0f, rect.top, 0f, rect.top + min(rect.height() * 0.35f, 40 * d),
+            Color.argb(34, 255, 230, 200), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.drawRoundRect(rect, r, r, fill); fill.shader = null
+        val sw = 1.6f * d
+        stroke.pathEffect = null; stroke.strokeWidth = sw
+        stroke.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFFFFE8A8.toInt(), 0xFFC4903A.toInt(), Shader.TileMode.CLAMP)
+        r2.set(rect); r2.inset(sw / 2, sw / 2); c.drawRoundRect(r2, r, r, stroke)
+        stroke.shader = null
+        val ins = 5.5f * d
+        if (rect.width() > 44 * d && rect.height() > 34 * d) {
+            stroke.strokeWidth = 1.1f * d
+            stroke.color = 0xC8F2C978.toInt()
+            stroke.pathEffect = android.graphics.DashPathEffect(floatArrayOf(4.5f * d, 3f * d), 0f)
+            r2.set(rect); r2.inset(ins, ins); c.drawRoundRect(r2, max(0f, r - ins), max(0f, r - ins), stroke)
+            stroke.pathEffect = null
+        }
+    }
+
+    /** Ô kem (ô nhập, nút chưa chọn, thanh tab): kem sáng, viền đỏ, đường chỉ đỏ nét đứt. */
+    fun cream(ctx: Context, c: Canvas, rect: RectF, r: Float) {
+        val d = ctx.resources.displayMetrics.density
+        fill.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFFFBF2E2.toInt(), 0xFFEEDCBD.toInt(), Shader.TileMode.CLAMP)
+        c.drawRoundRect(rect, r, r, fill); fill.shader = null
+        val sw = 1.8f * d
+        stroke.pathEffect = null; stroke.shader = null; stroke.strokeWidth = sw; stroke.color = 0xFFB3262C.toInt()
+        r2.set(rect); r2.inset(sw / 2, sw / 2); c.drawRoundRect(r2, r, r, stroke)
+        val ins = 4.6f * d
+        if (rect.width() > 44 * d && rect.height() > 30 * d) {
+            stroke.strokeWidth = 1.1f * d; stroke.color = 0xA6B3262C.toInt()
+            stroke.pathEffect = android.graphics.DashPathEffect(floatArrayOf(4.5f * d, 3f * d), 0f)
+            r2.set(rect); r2.inset(ins, ins); c.drawRoundRect(r2, max(0f, r - ins), max(0f, r - ins), stroke)
+            stroke.pathEffect = null
+        }
+    }
+
+    /** Công tắc: BẬT = rãnh vàng, núm kem, hoa đào nhỏ bên trái; TẮT = rãnh hồng đỏ, núm xanh xám. */
+    fun switch(ctx: Context, c: Canvas, rect: RectF, pos: Float, p: Paint) {
+        val d = ctx.resources.displayMetrics.density
+        val r = rect.height() / 2
+        p.style = Paint.Style.FILL; p.shader = null
+        p.color = ColorUtils.blendARGB(0xFFC9585C.toInt(), 0xFFE8B85A.toInt(), pos)
+        c.drawRoundRect(rect, r, r, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * d
+        p.color = ColorUtils.blendARGB(0xFFF1C2B0.toInt(), 0xFFFFE7A8.toInt(), pos)
+        c.drawRoundRect(rect, r, r, p)
+        p.style = Paint.Style.FILL
+        if (pos > 0.5f) {
+            // hoa đào 5 cánh ở nửa trái rãnh
+            val fx = rect.left + r; val fy = rect.centerY(); val pr = r * 0.32f
+            p.color = ColorUtils.setAlphaComponent(0xFFF6A3B4.toInt(), (255 * (pos - 0.5f) * 2).toInt())
+            for (i in 0 until 5) {
+                val a = Math.toRadians(-90.0 + i * 72.0)
+                c.drawCircle(fx + (pr * 0.9f * Math.cos(a)).toFloat(), fy + (pr * 0.9f * Math.sin(a)).toFloat(), pr * 0.62f, p)
+            }
+            p.color = ColorUtils.setAlphaComponent(0xFFE8506E.toInt(), p.alpha); c.drawCircle(fx, fy, pr * 0.35f, p)
+        }
+        val kx = rect.left + r + (rect.width() - 2 * r) * pos
+        p.color = 0x33000000; c.drawCircle(kx, rect.centerY() + d, r - 2.5f * d, p)
+        p.color = ColorUtils.blendARGB(0xFF8FA6C4.toInt(), 0xFFFBF3E4.toInt(), pos)
+        c.drawCircle(kx, rect.centerY(), r - 2.5f * d, p)
+    }
+}
+
+/** Ô kem viền đỏ khâu chỉ (ô nhập, nút chưa chọn) cho giao diện Tết 2027. */
+class TetCreamDrawable(private val ctx: Context, private val radiusDp: Float) : Drawable() {
+    private val rect = RectF()
+    override fun draw(canvas: Canvas) {
+        if (bounds.isEmpty) return
+        rect.set(bounds)
+        TetPaint.cream(ctx, canvas, rect, min(ctx.dp(radiusDp), min(rect.width(), rect.height()) / 2f))
+    }
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * Nền app Tết 2027: nhung đỏ (vân sợi vẽ bằng code, không cần ảnh) + hình trang trí đứng yên
+ * (dê, đèn lồng, hoa mai, pháo, lì xì…). Nhung hiện ngay; hình trang trí giải nén ở luồng nền
+ * rồi hiện lên, trang không bao giờ phải chờ.
+ */
+class TetBackgroundDrawable(private val ctx: Context) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val dst = RectF()
+    private var base: android.graphics.Shader? = null
+    private val decos = arrayOfNulls<android.graphics.Bitmap>(DECO.size)
+
+    init {
+        val app = ctx.applicationContext
+        Thread {
+            val res = app.resources
+            for (i in DECO.indices) {
+                val b = CACHE[DECO[i].res] ?: runCatching { android.graphics.BitmapFactory.decodeResource(res, DECO[i].res) }.getOrNull()
+                if (b != null) { CACHE[DECO[i].res] = b; decos[i] = b }
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { invalidateSelf() }
+        }.apply { priority = Thread.NORM_PRIORITY - 1; isDaemon = true }.start()
+        for (i in DECO.indices) decos[i] = CACHE[DECO[i].res]
+    }
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
+        val glow = RadialGradient(w * 0.5f, h * 0.42f, max(w, h) * 0.75f,
+            intArrayOf(0xFFA21D21.toInt(), 0xFF8E1519.toInt(), 0xFF6C0D11.toInt()), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        base = android.graphics.ComposeShader(glow,
+            android.graphics.BitmapShader(feltTile(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT),
+            android.graphics.PorterDuff.Mode.MULTIPLY)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        paint.shader = base
+        canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), paint)
+        paint.shader = null
+        val w = b.width().toFloat(); val h = b.height().toFloat()
+        for (i in DECO.indices) {
+            val bmp = decos[i] ?: continue
+            val d = DECO[i]
+            val dw = w * d.w; val dh = dw * bmp.height / bmp.width
+            val x = b.left + w * d.x; val y = b.top + h * d.y
+            dst.set(x, y, x + dw, y + dh)
+            canvas.drawBitmap(bmp, null, dst, paint)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
+
+    private class Deco(val res: Int, val x: Float, val y: Float, val w: Float)
+
+    companion object {
+        private val CACHE = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.Bitmap>()
+        /** Vị trí & bề ngang theo tỉ lệ màn hình, đo từ ảnh mẫu (756 × 1344). */
+        private val DECO = listOf(
+            Deco(com.vietkey.keyboard.R.drawable.tet27_apricot_tl, 0f, 0.019f, 0.165f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_lanterns, 0.156f, 0f, 0.177f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_goat_tr, 0.569f, 0.046f, 0.431f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_fire_l, 0f, 0.35f, 0.082f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_lantern_r, 0.92f, 0.35f, 0.08f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_cloud, 0.735f, 0.30f, 0.143f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_kumquat, 0.86f, 0.56f, 0.098f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_banhchung, 0f, 0.62f, 0.145f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_lixi_bl, 0f, 0.818f, 0.198f),
+            Deco(com.vietkey.keyboard.R.drawable.tet27_goat_br, 0.813f, 0.815f, 0.187f),
+        )
+        private var tile: android.graphics.Bitmap? = null
+        /** Vân nhung: nhiễu sợi mịn màu xám sáng (nhân lên nền đỏ), cố định, 128×128. */
+        private fun feltTile(): android.graphics.Bitmap = tile ?: run {
+            val n = 128
+            val px = IntArray(n * n)
+            val rnd = java.util.Random(27)
+            for (i in px.indices) {
+                val v = 222 + rnd.nextInt(34)
+                px[i] = Color.rgb(v, v, v)
+            }
+            android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888).also { tile = it }
+        }
     }
 }

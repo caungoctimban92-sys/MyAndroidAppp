@@ -250,6 +250,7 @@ class KeyboardView @JvmOverloads constructor(
 
     fun applySettings(theme: KeyboardTheme, settings: KeyboardSettings) {
         this.theme = theme
+        if (theme.isGlassRain) preloadSkins(resources, GLASS_SKINS)
         this.settings = settings
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val orientationScale = if (landscape) 0.72f else 1f
@@ -394,7 +395,7 @@ class KeyboardView @JvmOverloads constructor(
      * Vùng chạm không đổi (vẫn theo cả ô phím).
      */
     private fun growPackKey(r: RectF) {
-        if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute) {
+        if (theme.isAngel || theme.isTet || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute || theme.isGlassRain) {
             // Thiên Thần: viền vàng sáng sát mép nên chỉ to ra một nửa, chừa khe như ảnh mẫu
             // Giáng Sinh: viền sáng sát mép → gần như không phóng, chừa khe rõ như ảnh mẫu
             val k = if (theme.isAngel) 0.5f else if (theme.isXmas) 0.15f else 1f
@@ -412,8 +413,8 @@ class KeyboardView @JvmOverloads constructor(
         r.inset(keyGap / 2f, keyGapY / 2f)
         growPackKey(r)
         if (r.width() <= 0f || r.height() <= 0f) return
-        val radius = min(cornerRadius, min(r.width(), r.height()) / 2f)
-        val pressedColor = if (key.type == KeyType.ENTER)
+        val radius = if (theme.isGlassRain) min(r.width(), r.height()) / 2f else min(cornerRadius, min(r.width(), r.height()) / 2f)
+        val pressedColor = if (key.type == KeyType.ENTER && !theme.isGlassRain)
             ColorUtils.blendARGB(theme.accentKeyColor, Color.WHITE, 0.25f) else theme.pressedKeyColor
         fillPaint.shader = null
         fillPaint.color = ColorUtils.setAlphaComponent(
@@ -437,6 +438,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun textColorFor(key: Key): Int = if (theme.isTet) tetTextColor(key) else if (theme.isCar) carTextColor(key)
         else if (theme.isNeon) neonColor(key)
         else if (theme.isCute) cuteTextColor(key)
+        else if (theme.isGlassRain) theme.textColor
         else if (theme.isXmas) (if (key.type == KeyType.MODE || key.type == KeyType.ENTER || key.type == KeyType.SHIFT ||
             key.type == KeyType.DELETE || key.type == KeyType.EMOJI_NAV) Color.WHITE else 0xFF1E1E1E.toInt())
         else when (key.type) {
@@ -491,6 +493,11 @@ class KeyboardView @JvmOverloads constructor(
         }
         if (theme.isCute) {
             drawCuteKey(canvas, key, r)
+            drawKeyContent(canvas, key, r)
+            return
+        }
+        if (theme.isGlassRain) {
+            drawGlassRainKey(canvas, key, r)
             drawKeyContent(canvas, key, r)
             return
         }
@@ -589,7 +596,7 @@ class KeyboardView @JvmOverloads constructor(
     private val enterHasBakedArrow get() = enterAction.label == null && enterAction.iconRes == R.drawable.ic_enter
 
     /** Phím đã có sẵn biểu tượng trong ảnh (Xoá, Enter thường, Shift tắt, emoji Ác quỷ) → không vẽ đè icon. */
-    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute) && keyboard?.mode != KeyboardMode.EMOJI &&
+    private fun angelIconBaked(key: Key): Boolean = (theme.isAngel || theme.isDevil || theme.isCar || theme.isXmas || theme.isCute || theme.isGlassRain) && keyboard?.mode != KeyboardMode.EMOJI &&
         (key.type == KeyType.DELETE || (key.type == KeyType.ENTER && enterHasBakedArrow) ||
             (key.type == KeyType.SHIFT && shiftState == ShiftState.OFF) ||
             ((theme.isDevil || theme.isCar || theme.isXmas) && key.type == KeyType.EMOJI))
@@ -982,6 +989,80 @@ class KeyboardView @JvmOverloads constructor(
         textPaint.shader = null
     }
 
+    // ================================================================= giao diện Thủy Tinh
+
+    /** Màu giọt phím chữ như ảnh mẫu: vàng hổ phách, xanh nước biển, xanh ngọc nhạt, còn lại thủy tinh trong. */
+    private fun glassRes(key: Key): Int = when {
+        keyboard?.mode == KeyboardMode.EMOJI -> if (key.type == KeyType.SPACE) R.drawable.glass_space else R.drawable.glass_key_clear
+        key.type == KeyType.SPACE -> R.drawable.glass_space
+        key.type == KeyType.DELETE -> R.drawable.glass_delete
+        key.type == KeyType.SHIFT -> if (shiftState == ShiftState.OFF) R.drawable.glass_shift else R.drawable.glass_shift_blank
+        key.type == KeyType.ENTER -> if (enterHasBakedArrow) R.drawable.glass_enter else R.drawable.glass_enter_blank
+        key.type == KeyType.EMOJI -> R.drawable.glass_emoji
+        key.type == KeyType.MODE || key.type == KeyType.EMOJI_NAV -> R.drawable.glass_mode
+        key.type == KeyType.CHAR && keyboard?.mode == KeyboardMode.ALPHA && key.label.length == 1 -> when (key.label[0].uppercaseChar()) {
+            'R', 'T', 'S', 'H', 'J', 'Z', 'X' -> R.drawable.glass_key_yellow
+            'W', 'O', 'D', 'B' -> R.drawable.glass_key_blue
+            'Q', 'E', 'Y', 'F', 'P' -> R.drawable.glass_key_aqua
+            else -> R.drawable.glass_key_clear
+        }
+        else -> R.drawable.glass_key_clear
+    }
+
+    /** Phím có biểu tượng in sẵn trong ảnh → kéo dãn ở hai dải gần mép, không kéo qua biểu tượng. */
+    private fun glassBakedIcon(res: Int) = res == R.drawable.glass_shift || res == R.drawable.glass_delete || res == R.drawable.glass_enter
+
+    private val glassShadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glassSrc = android.graphics.Rect()
+    private val glassDst = RectF()
+    private val glassXs = IntArray(6); private val glassXd = FloatArray(6)
+    private val glassYs = IntArray(6); private val glassYd = FloatArray(6)
+
+    /**
+     * Giọt thủy tinh: bóng đổ mềm + ảnh giọt kéo dãn kiểu 9 mảnh (giữ nguyên mép cong & vệt sáng),
+     * chỉ vẽ một lần vào lớp phím đệm sẵn (keyCache) nên không tốn gì lúc gõ.
+     */
+    private fun drawGlassRainKey(canvas: Canvas, key: Key, r: RectF) {
+        val res = glassRes(key)
+        val b = angelBmp("g$res", res) ?: return
+        val rad = min(r.width(), r.height()) / 2f
+        glassShadow.color = 0x38784830
+        glassShadow.maskFilter = glassBlur ?: android.graphics.BlurMaskFilter(dp(3.5f), android.graphics.BlurMaskFilter.Blur.NORMAL).also { glassBlur = it }
+        r.offset(0f, dp(2.6f)); canvas.drawRoundRect(r, rad, rad, glassShadow); r.offset(0f, -dp(2.6f))
+        val baked = glassBakedIcon(res)
+        val sc = min(r.width() / b.width, r.height() / b.height)
+        val nx = glassAxis(b.width, r.width(), sc, if (baked) 0.18f else 0.5f, if (baked) 0.82f else 0.5f, glassXs, glassXd)
+        val ny = glassAxis(b.height, r.height(), sc, if (baked) 0.2f else 0.5f, if (baked) 0.8f else 0.5f, glassYs, glassYd)
+        angelPaint.alpha = 255
+        for (i in 0 until nx - 1) for (j in 0 until ny - 1) {
+            if (glassXs[i + 1] <= glassXs[i] || glassYs[j + 1] <= glassYs[j]) continue
+            glassSrc.set(glassXs[i], glassYs[j], glassXs[i + 1], glassYs[j + 1])
+            glassDst.set(r.left + glassXd[i], r.top + glassYd[j], r.left + glassXd[i + 1], r.top + glassYd[j + 1])
+            canvas.drawBitmap(b, glassSrc, glassDst, angelPaint)
+        }
+    }
+    private var glassBlur: android.graphics.MaskFilter? = null
+
+    /**
+     * Chia một chiều ảnh thành các mảnh: phóng đều theo [s]; nếu ô phím còn dư thì kéo dãn 1 cột/hàng điểm ảnh
+     * ở vị trí [a] (và [b] nếu khác) để lấp phần dư. Trả về số mốc cắt.
+     */
+    private fun glassAxis(src: Int, dst: Float, s: Float, a: Float, b: Float, cs: IntArray, cd: FloatArray): Int {
+        val extra = dst - src * s
+        if (extra <= 0.5f) { cs[0] = 0; cs[1] = src; cd[0] = 0f; cd[1] = dst; return 2 }
+        val ia = (src * a).toInt().coerceIn(1, src - 2)
+        val ib = (src * b).toInt().coerceIn(ia, src - 2)
+        if (ia == ib) {
+            cs[0] = 0; cs[1] = ia; cs[2] = ia + 1; cs[3] = src
+            cd[0] = 0f; cd[1] = ia * s; cd[2] = cd[1] + s + extra; cd[3] = dst
+            return 4
+        }
+        cs[0] = 0; cs[1] = ia; cs[2] = ia + 1; cs[3] = ib; cs[4] = ib + 1; cs[5] = src
+        cd[0] = 0f; cd[1] = ia * s; cd[2] = cd[1] + s + extra / 2f; cd[3] = cd[2] + (ib - ia - 1) * s
+        cd[4] = cd[3] + s + extra / 2f; cd[5] = dst
+        return 6
+    }
+
     // ================================================================= giao diện Tết
 
     private enum class Fur { RED, CREAM, GOLD }
@@ -1165,7 +1246,8 @@ class KeyboardView @JvmOverloads constructor(
         if (key.type == KeyType.SPACE && showSpaceTag && keyboard?.mode != KeyboardMode.EMOJI) {
             hintPaint.color = ColorUtils.setAlphaComponent(color, 140)
             hintPaint.textSize = rowHeight * 0.19f
-            canvas.drawText(languageTag, r.right - dp(8f), r.bottom - dp(7f), hintPaint)
+            if (theme.isGlassRain) canvas.drawText(languageTag, r.right - r.height() * 0.42f, r.bottom - r.height() * 0.24f, hintPaint)
+            else canvas.drawText(languageTag, r.right - dp(8f), r.bottom - dp(7f), hintPaint)
         }
         if (theme.isNeon && key.type == KeyType.SPACE && keyboard?.mode != KeyboardMode.EMOJI && label.isEmpty()) {
             // như ảnh mẫu: tên bàn phím giữa phím cách, chữ đậm tím → hồng
@@ -1191,7 +1273,7 @@ class KeyboardView @JvmOverloads constructor(
         // phím kính trên hình nền: bóng mờ quanh chữ trắng để đọc rõ cả trên vùng ảnh sáng
         // Trong suốt: chữ trắng đậm + bóng nhẹ như iPhone
         textPaint.isFakeBoldText = false
-        textPaint.typeface = if (theme.isCute && !emoji) cuteTypeface else if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar) tetTypeface else if (theme.isNeon) neonTypeface else normalTypeface
+        textPaint.typeface = if (theme.isCute && !emoji) cuteTypeface else if (theme.isTet || theme.isAngel || theme.isDevil || theme.isCar || theme.isGlassRain) tetTypeface else if (theme.isNeon) neonTypeface else normalTypeface
         if (theme.isDevil && !emoji) textPaint.setShadowLayer(dp(4f), 0f, 0f, 0xE6FF3A12.toInt())
         else if (theme.isNeon && !emoji) textPaint.clearShadowLayer() // chữ neon nét, không quầng
         else if (theme.isTet && !emoji && furOf(key) == Fur.RED) textPaint.setShadowLayer(dp(1.5f), 0f, dp(0.8f), 0x995A0000.toInt())
@@ -1739,6 +1821,22 @@ class KeyboardView @JvmOverloads constructor(
     companion object {
         /** Hệ thống thiếu RAM → bỏ ảnh phím đã nhớ (sẽ giải nén lại khi cần). */
         fun trimSharedCaches() = SKIN_CACHE.evictAll()
+
+        /** Ảnh phím Thủy Tinh: giải nén sẵn ở luồng nền ngay khi chọn theme → bàn phím hiện ra không phải chờ. */
+        private val GLASS_SKINS = intArrayOf(
+            R.drawable.glass_key_clear, R.drawable.glass_key_yellow, R.drawable.glass_key_blue, R.drawable.glass_key_aqua,
+            R.drawable.glass_space, R.drawable.glass_shift, R.drawable.glass_shift_blank, R.drawable.glass_delete,
+            R.drawable.glass_enter, R.drawable.glass_enter_blank, R.drawable.glass_mode, R.drawable.glass_emoji,
+        )
+        private val SKIN_EXECUTOR = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "vietkey-skin").apply { priority = Thread.NORM_PRIORITY - 1; isDaemon = true }
+        }
+        private fun preloadSkins(res: android.content.res.Resources, ids: IntArray) {
+            if (ids.all { SKIN_CACHE.get(it) != null }) return
+            SKIN_EXECUTOR.execute {
+                for (id in ids) if (SKIN_CACHE.get(id) == null) runCatching { BitmapFactory.decodeResource(res, id) }.getOrNull()?.let { SKIN_CACHE.put(id, it) }
+            }
+        }
         const val BASE_ROW_HEIGHT_DP = 56f
         /** Ảnh phím các bộ giao diện đã giải nén, giới hạn ~40MB (đủ 2–3 bộ gần nhất). */
         private val SKIN_CACHE = object : android.util.LruCache<Int, Bitmap>(40 * 1024 * 1024) {

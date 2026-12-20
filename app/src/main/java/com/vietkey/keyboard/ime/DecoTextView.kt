@@ -101,6 +101,7 @@ class DecoTextView @JvmOverloads constructor(
         val neon = s.color == "neon"
         val xmas = s.color == "xmas"
         val cute = s.color == "cute"
+        val glass = s.color == "glass"
         // nhựa ruồi: thêm mũ ông già Noel trên chữ cái đầu & cuối
         val hats = s.icon == "holly"
         // icon cánh dơi lửa: thêm cặp sừng trên chữ cái đầu
@@ -146,7 +147,14 @@ class DecoTextView @JvmOverloads constructor(
 
         val baseline = cy - (bounds.top + bounds.bottom) / 2f + haloShift
         val sw = maxOf(dp(1.4f), size * 0.06f)
-        if (xmas || cute) {
+        if (glass) {
+            // thủy tinh trong (như ảnh mẫu Thủy Tinh): bóng đổ ấm mềm + viền xám tím mảnh
+            outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 1.15f
+            outline.color = Color.argb(150, 150, 146, 172)
+            outline.setShadowLayer(dp(2.4f), 0f, dp(1.6f), Color.argb(80, 120, 70, 60))
+            canvas.drawText(text, x, baseline, outline)
+            outline.color = Color.argb(215, 20, 16, 30)
+        } else if (xmas || cute) {
             // chữ tròn bóng đỏ → xanh lá (như ảnh mẫu): viền trắng mảnh + bóng đổ nhẹ
             outline.color = Color.WHITE
             outline.typeface = typeface; outline.textSize = size; outline.strokeWidth = sw * 1.1f
@@ -206,7 +214,7 @@ class DecoTextView @JvmOverloads constructor(
         canvas.drawText(text, x, baseline, outline)
         }
         // quầng sáng neon
-        val glowColor = if (gold || fire || chrome || neon || xmas || cute) null else glowOf(s.color)
+        val glowColor = if (gold || fire || chrome || neon || xmas || cute || glass) null else glowOf(s.color)
         if (glowColor != null) {
             glow.typeface = typeface
             glow.textSize = size
@@ -220,6 +228,9 @@ class DecoTextView @JvmOverloads constructor(
         // chữ
         fill.shader = if (gold) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, GOLD, GOLD_POS, Shader.TileMode.CLAMP)
             else if (xmas) xmasShader(x, x + tw, baseline + bounds.top, baseline + bounds.bottom)
+            else if (glass) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom,
+                intArrayOf(Color.argb(250, 255, 255, 255), Color.argb(225, 236, 240, 250), Color.argb(210, 206, 220, 242)),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
             else if (cute) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom,
                 intArrayOf(Color.rgb(240, 122, 160), Color.rgb(236, 96, 140), Color.rgb(204, 78, 116)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
             else if (neon) LinearGradient(0f, baseline + bounds.top, 0f, baseline + bounds.bottom, NEON, NEON_POS, Shader.TileMode.CLAMP)
@@ -361,12 +372,12 @@ class DecoTextView @JvmOverloads constructor(
             "nunito" to "Nunito (tròn đậm)",
         )
         val COLORS = listOf(
-            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "xmas" to "Giáng Sinh (đỏ - xanh)", "cute" to "Hồng dễ thương", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
+            "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "xmas" to "Giáng Sinh (đỏ - xanh)", "cute" to "Hồng dễ thương", "glass" to "Thủy tinh trong", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",
             "green" to "Neon xanh lá", "red" to "Neon đỏ", "purple" to "Neon tím", "yellow" to "Neon vàng",
             "mix" to "Neon xanh - đỏ - tím - vàng", "white" to "Trắng",
         )
         val ICONS = listOf(
-            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_ac_quy" to "Cánh dơi lửa & sừng", "canh_toc_do" to "Cánh tốc độ", "holly" to "Nhựa ruồi & mũ Noel", "canh_den" to "Cánh đen",
+            "none" to "Không dùng", "canh_thien_than" to "Cánh thiên thần", "canh_ac_quy" to "Cánh dơi lửa & sừng", "canh_toc_do" to "Cánh tốc độ", "holly" to "Nhựa ruồi & mũ Noel", "giot_nuoc" to "Giọt nước", "canh_den" to "Cánh đen",
             "trai_tim" to "Trái tim", "vuong_mien" to "Vương miện",
         )
 
@@ -375,6 +386,7 @@ class DecoTextView @JvmOverloads constructor(
             "canh_ac_quy" -> R.drawable.devil_wing_l to R.drawable.devil_wing_r
             "canh_toc_do" -> R.drawable.car_wing_l to R.drawable.car_wing_r
             "holly" -> R.drawable.xmas_holly_l to R.drawable.xmas_holly_r
+            "giot_nuoc" -> R.drawable.glass_drop_l to R.drawable.glass_drop_r
             "canh_den" -> R.drawable.deco_canh_den_trai to R.drawable.deco_canh_den_phai
             "trai_tim" -> R.drawable.deco_trai_tim to R.drawable.deco_trai_tim
             "vuong_mien" -> R.drawable.deco_vuong_mien to R.drawable.deco_vuong_mien

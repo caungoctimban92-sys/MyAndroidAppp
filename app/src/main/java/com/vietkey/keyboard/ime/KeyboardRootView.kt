@@ -435,7 +435,7 @@ class KeyboardRootView @JvmOverloads constructor(
 
     private fun loadBackground(settings: KeyboardSettings) {
         val path = settings.bgImagePath
-        val key = if (theme.isAngel) "angel" else if (theme.isTet) "tet" else if (theme.isDevil) "devil" else if (theme.isCar) "car" else if (theme.isNeon) "neon" else if (theme.isXmas) "xmas" else if (theme.isCute) "cute" else when (settings.bgKind) {
+        val key = if (theme.isAngel) "angel" else if (theme.isTet) "tet" else if (theme.isDevil) "devil" else if (theme.isCar) "car" else if (theme.isNeon) "neon" else if (theme.isXmas) "xmas" else if (theme.isCute) "cute" else if (theme.isGlassRain) "thuytinh" else when (settings.bgKind) {
             KeyboardSettings.BG_DRUM -> "drum"
             KeyboardSettings.BG_PHOTO -> path?.let { "$it@${settings.bgImageStamp}" }
             else -> null
@@ -448,6 +448,10 @@ class KeyboardRootView @JvmOverloads constructor(
         if (key == null) return
         val token = ++bgToken
         BG_CACHE.get(key)?.let { bgSource = it; invalidate(); return }
+        if (key == "thuytinh") {
+            // nền Thủy Tinh vẽ bằng code (vài ms) ngay tại chỗ → bàn phím không bao giờ trống nền, không chờ nạp ảnh
+            val bmp = glassRainBackground(); BG_CACHE.put(key, bmp); bgSource = bmp; invalidate(); return
+        }
         val targetW = resources.displayMetrics.widthPixels
         BG_EXECUTOR.execute {
             val bmp = if (key == "drum" || key == "angel" || key == "tet" || key == "devil" || key == "car" || key == "neon" || key == "xmas" || key == "cute") runCatching {
@@ -1111,6 +1115,48 @@ class KeyboardRootView @JvmOverloads constructor(
         /** Khoảng trống giữa kỳ lân và pháo trong ảnh đệm Tết (tỉ lệ theo bề ngang ảnh). */
         private const val TET_TEXT_FROM = 0.30f
         private const val TET_TEXT_TO = 0.72f
+
+        /**
+         * Nền Thủy Tinh: chuyển màu pastel cam đào → hồng → xanh nhạt theo đường chéo, vệt sáng mềm
+         * và giọt nước li ti (như ảnh mẫu). Vẽ một lần, nhớ trong BG_CACHE.
+         */
+        fun glassRainBackground(): Bitmap {
+            val w = 960; val h = 560
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(out)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+                intArrayOf(Color.rgb(252, 222, 176), Color.rgb(247, 186, 160), Color.rgb(247, 204, 184), Color.rgb(194, 211, 229)),
+                floatArrayOf(0f, 0.36f, 0.62f, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            fun blob(x: Float, y: Float, r: Float, col: Int) {
+                p.shader = android.graphics.RadialGradient(x, y, r, col, col and 0x00FFFFFF, Shader.TileMode.CLAMP)
+                c.drawCircle(x, y, r, p)
+            }
+            blob(w * 1f, 0f, w * 0.55f, Color.argb(215, 186, 207, 230))
+            blob(w * 0.08f, h * 1f, w * 0.42f, Color.argb(170, 252, 218, 168))
+            blob(w * 0.55f, h * 0.55f, w * 0.32f, Color.argb(110, 253, 226, 210))
+            // vệt sáng chéo mềm
+            c.save(); c.rotate(18f, w * 0.62f, 0f)
+            p.shader = LinearGradient(w * 0.62f - 80f, 0f, w * 0.62f + 80f, 0f,
+                intArrayOf(Color.TRANSPARENT, Color.argb(52, 255, 255, 255), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            c.drawRect(w * 0.62f - 80f, -h.toFloat(), w * 0.62f + 80f, h * 2f, p)
+            c.restore()
+            // giọt nước li ti (cố định, không ngẫu nhiên mỗi lần)
+            val rnd = java.util.Random(7)
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+            repeat(42) {
+                val x = rnd.nextFloat() * w; val y = rnd.nextFloat() * h; val r = 2.2f + rnd.nextFloat() * 5.5f
+                p.shader = null; p.color = Color.argb(26, 115, 75, 64); c.drawCircle(x, y + r * 0.3f, r * 1.05f, p)
+                p.shader = android.graphics.RadialGradient(x - r * 0.3f, y - r * 0.3f, r * 1.2f,
+                    intArrayOf(Color.argb(165, 255, 255, 255), Color.argb(30, 255, 255, 255), Color.argb(110, 255, 255, 255)),
+                    floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(x, y, r, p)
+                stroke.strokeWidth = maxOf(0.8f, r * 0.13f); stroke.color = Color.argb(175, 255, 255, 255); c.drawCircle(x, y, r, stroke)
+                p.shader = null; p.color = Color.argb(240, 255, 255, 255); c.drawCircle(x - r * 0.35f, y - r * 0.35f, r * 0.26f, p)
+            }
+            return out
+        }
 
         private val BG_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r ->
             Thread(r, "vietkey-bg").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }

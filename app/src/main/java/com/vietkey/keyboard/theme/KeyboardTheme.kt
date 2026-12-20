@@ -58,9 +58,11 @@ data class KeyboardTheme(
     /** Bộ giao diện "Tết": phím lông đỏ/kem/vàng, nền lông đỏ, đệm dưới kỳ lân & pháo. */
     val isTet: Boolean get() = id == "tet"
     /** Bộ giao diện có hình nền riêng, cố định (không theo lựa chọn hình nền). */
-    val hasFixedBg: Boolean get() = isAngel || isTet || isDevil || isCar || isNeon || isXmas || isCute
+    val hasFixedBg: Boolean get() = isAngel || isTet || isDevil || isCar || isNeon || isXmas || isCute || isGlassRain
     /** Bộ giao diện "Cute": phím lông trắng chữ thêu hồng, hàng số hồng khâu chỉ, Shift/Xoá/Enter lông đỏ, nền lông hồng kem. */
     val isCute: Boolean get() = id == "cute"
+    /** Bộ giao diện "Thủy Tinh": phím giọt thủy tinh 3D (trong / vàng / xanh), nền pastel vẽ bằng code, chữ xanh đen. */
+    val isGlassRain: Boolean get() = id == "thuytinh"
     /** Bộ giao diện "Giáng Sinh": phím trắng có tuyết/nhựa ruồi, Shift xanh, Xoá/Enter đỏ, nền hồng kem. */
     val isXmas: Boolean get() = id == "xmas"
     /** Bộ giao diện "Neon": phím đen viền neon cầu vồng phát sáng, nền sao & tia chớp tím. */
@@ -79,6 +81,7 @@ data class KeyboardTheme(
         "neon_rgb" -> Triple("new_rocker", "neon", "none")
         "xmas" -> Triple("nunito", "xmas", "holly")
         "cute" -> Triple("nunito", "cute", "none")
+        "thuytinh" -> Triple("fiolex_girls", "glass", "giot_nuoc")
         else -> null
     }
     /** Bộ giao diện "Ác quỷ": phím kính đen viền đỏ, lửa dưới chân phím, phím cách dung nham. */
@@ -458,7 +461,35 @@ object ThemePresets {
         pillColor = Color.parseColor("#B3FFFFFF"),
     )
 
-    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET, DEVIL, CAR, NEON_PACK, XMAS, CUTE)
+    /** Thủy Tinh: phím giọt thủy tinh tách từ ảnh mẫu; chữ xanh đen trên mọi phím. */
+    val GLASS_RAIN = KeyboardTheme(
+        id = "thuytinh",
+        name = "Thủy Tinh",
+        backgroundTop = Color.parseColor("#FBDDB4"),
+        backgroundBottom = Color.parseColor("#F5CBBE"),
+        keyColor = Color.TRANSPARENT,
+        specialKeyColor = Color.TRANSPARENT,
+        accentKeyColor = Color.TRANSPARENT,
+        pressedKeyColor = Color.parseColor("#2E1B2333"),
+        textColor = Color.parseColor("#1B2333"),
+        specialTextColor = Color.parseColor("#1B2333"),
+        accentTextColor = Color.parseColor("#1B2333"),
+        hintColor = Color.parseColor("#4A5570"),
+        borderColor = null,
+        borderWidthDp = 0f,
+        glowColor = Color.parseColor("#2F6BCB"),
+        glassHighlight = false,
+        keyShadowColor = Color.parseColor("#33784830"),
+        toolbarColor = Color.parseColor("#3A4256"),
+        previewBackground = Color.parseColor("#F2FFFFFF"),
+        previewTextColor = Color.parseColor("#1B2333"),
+        previewBorderColor = Color.parseColor("#B3FFFFFF"),
+        isDark = false,
+        iosPanel = true,
+        pillColor = Color.parseColor("#99FFFFFF"),
+    )
+
+    val ALL = listOf(DEFAULT, GLASS_DARK, CLEAR, LIQUID, ANGEL, TET, DEVIL, CAR, NEON_PACK, XMAS, CUTE, GLASS_RAIN)
 
     /** Theme cũ đã bỏ được chuyển về Sáng / Tối tương ứng. */
     fun byId(id: String?): KeyboardTheme = when (id) {
@@ -472,6 +503,7 @@ object ThemePresets {
         NEON_PACK.id -> NEON_PACK
         XMAS.id -> XMAS
         CUTE.id -> CUTE
+        GLASS_RAIN.id -> GLASS_RAIN
         else -> DEFAULT
     }
 

@@ -41,6 +41,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -69,6 +70,8 @@ import com.vietkey.keyboard.ui.GlassSwitch
 import com.vietkey.keyboard.ui.LiquidBackgroundDrawable
 import com.vietkey.keyboard.ui.ImageBackgroundDrawable
 import com.vietkey.keyboard.ui.ThemePreviewView
+import com.vietkey.keyboard.ui.TetBackgroundDrawable
+import com.vietkey.keyboard.ui.TetCreamDrawable
 import com.vietkey.keyboard.update.UpdateChecker
 import com.vietkey.keyboard.update.UpdateJob
 import java.io.File
@@ -155,12 +158,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // nền luôn tối → chữ thanh trạng thái / điều hướng màu sáng
-        // Giao diện app: Trống đồng (mặc định) hoặc Đơn giản kiểu iOS – không ảnh hưởng bàn phím
-        val simpleStyle = getSharedPreferences(KeyboardPrefs.PREFS_NAME, MODE_PRIVATE)
-            .getString(KeyboardPrefs.KEY_APP_STYLE, "drum") == "simple"
+        // Giao diện app: Tết 2027 (mặc định) · Trống đồng · Đơn giản kiểu iOS – không ảnh hưởng bàn phím
+        val appStyle = getSharedPreferences(KeyboardPrefs.PREFS_NAME, MODE_PRIVATE)
+            .getString(KeyboardPrefs.KEY_APP_STYLE, APP_STYLE_TET) ?: APP_STYLE_TET
+        val simpleStyle = appStyle == "simple"
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
-        GlassStyle.apply(simpleStyle, night)
+        GlassStyle.apply(simpleStyle, night, appStyle == APP_STYLE_TET)
         val lightBars = simpleStyle && !night
         enableEdgeToEdge(
             statusBarStyle = if (lightBars) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT),
@@ -174,14 +178,15 @@ class MainActivity : AppCompatActivity() {
             runCatching { File(filesDir, "user_dict.txt").takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { UserDict.load(it) } }
         }.start()
         GlassStyle.clarity = 0.90f
-        window.setBackgroundDrawable(ColorDrawable(if (GlassStyle.simple) GlassStyle.PAGE_BG else 0xFF3A0508.toInt()))
+        window.setBackgroundDrawable(ColorDrawable(if (GlassStyle.simple || GlassStyle.tet) GlassStyle.PAGE_BG else 0xFF3A0508.toInt()))
 
-        // nền trống đồng: giải mã vừa màn hình để nhẹ bộ nhớ
-        val bgBitmap = if (GlassStyle.simple) null else runCatching {
+        // nền trống đồng: giải mã vừa màn hình để nhẹ bộ nhớ (Tết 2027: nhung vẽ bằng code, không cần ảnh nền)
+        val bgBitmap = if (GlassStyle.simple || GlassStyle.tet) null else runCatching {
             BitmapFactory.decodeResource(resources, R.drawable.app_bg)
         }.getOrNull()
         rootFrame = FrameLayout(this).apply {
             background = if (GlassStyle.simple) ColorDrawable(GlassStyle.PAGE_BG)
+                else if (GlassStyle.tet) TetBackgroundDrawable(this@MainActivity)
                 else bgBitmap?.let { ImageBackgroundDrawable(it) } ?: LiquidBackgroundDrawable()
         }
         pageHost = FrameLayout(this)
@@ -189,19 +194,24 @@ class MainActivity : AppCompatActivity() {
         // lớp mờ dần ở đáy: nội dung cuộn chìm dần trước khi tới thanh tab
         navFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 225), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252)))
+                if (GlassStyle.tet) intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 150), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 215))
+                else intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 225), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252)))
             isClickable = false
         }
-        rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(170f), Gravity.BOTTOM))
+        // Tết 2027: lớp mờ ngắn & nhạt hơn để không che hình trang trí ở hai góc dưới
+        rootFrame.addView(navFade, FrameLayout.LayoutParams(-1, dpi(if (GlassStyle.tet) 96f else 170f), Gravity.BOTTOM))
         // lớp mờ dưới thanh trạng thái: nội dung cuộn lên không đè lên giờ / pin
         statusFade = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 245), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 170), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0)))
+                if (GlassStyle.tet) intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 190), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 120), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0))
+                else intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 252), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 245), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 170), ColorUtils.setAlphaComponent(GlassStyle.PAGE_BG, 0)))
             isClickable = false
         }
         rootFrame.addView(statusFade, FrameLayout.LayoutParams(-1, dpi(40f), Gravity.TOP))
         nav = buildBottomNav()
-        rootFrame.addView(nav, FrameLayout.LayoutParams(dpi(300f), dpi(64f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        rootFrame.addView(nav, if (GlassStyle.tet) FrameLayout.LayoutParams(-1, dpi(64f), Gravity.BOTTOM).apply {
+            leftMargin = dpi(22f); rightMargin = dpi(22f)
+        } else FrameLayout.LayoutParams(dpi(300f), dpi(64f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setContentView(rootFrame)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
@@ -218,7 +228,7 @@ class MainActivity : AppCompatActivity() {
             nav.visibility = if (insetIme > 0 || stack.lastOrNull()?.sub == true) View.GONE else View.VISIBLE
             navFade.visibility = nav.visibility
             nav.requestLayout()
-            statusFade.layoutParams.height = insetTop * 2 + dpi(10f)
+            statusFade.layoutParams.height = if (GlassStyle.tet) insetTop + dpi(14f) else insetTop * 2 + dpi(10f)
             statusFade.requestLayout()
             stack.lastOrNull()?.let { padPage(it) }
             WindowInsetsCompat.CONSUMED
@@ -272,12 +282,14 @@ class MainActivity : AppCompatActivity() {
         padPage(page)
         navItems.forEachIndexed { i, (icon, label) ->
             val active = i == tab
-            val c = if (active) GlassStyle.CYAN else GlassStyle.TEXT_DIM
+            val c = if (GlassStyle.tet) (if (active) GlassStyle.TET_GOLD else GlassStyle.TET_INK)
+                else if (active) GlassStyle.CYAN else GlassStyle.TEXT_DIM
             icon.imageTintList = android.content.res.ColorStateList.valueOf(c)
             label.setTextColor(c)
-            label.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            label.typeface = if (active || GlassStyle.tet) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            if (GlassStyle.tet) label.setTextColor(if (active) GlassStyle.TEXT else GlassStyle.TET_INK)
             (icon.parent as View).background = if (active && !GlassStyle.simple)
-                GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f) else null
+                (if (GlassStyle.tet) GlassDrawable(this, 26f) else GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f)) else null
         }
         nav.visibility = if (insetIme > 0) View.GONE else View.VISIBLE
         navFade.visibility = nav.visibility
@@ -377,7 +389,9 @@ class MainActivity : AppCompatActivity() {
             row.addView(label(title, 24f, bold = true).apply { setPadding(dpi(14f), 0, 0, 0) })
             body.addView(row, lp(bottom = 10f))
         } else {
-            body.addView(label(title, 32f, bold = true), lp(top = 8f))
+            body.addView(label(title, 32f, if (GlassStyle.tet) GlassStyle.TET_GOLD else GlassStyle.TEXT, true).apply {
+                if (GlassStyle.tet) setShadowLayer(dp(4f), 0f, dp(2f), Color.argb(200, 70, 0, 0))
+            }, lp(top = 8f))
             subtitle?.let { body.addView(label(it, 13f, GlassStyle.TEXT_DIM), lp(bottom = 12f)) }
         }
         return Page(root, scroll, body, sub, rebuild, preview)
@@ -437,6 +451,15 @@ class MainActivity : AppCompatActivity() {
         imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
         background = GradientDrawable().apply { cornerRadius = dp(8f); setColor(iosChipColor(res)) }
         setPadding(dpi(7f), dpi(7f), dpi(7f), dpi(7f))
+    } else if (GlassStyle.tet) ImageView(this).apply {
+        setImageResource(res)
+        imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.TET_GOLD)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(17f)
+            colors = intArrayOf(0xFFB0222A.toInt(), 0xFF8A1418.toInt())
+            setStroke(dpi(1.6f).coerceAtLeast(2), GlassStyle.TET_GOLD)
+        }
+        setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f))
     } else ImageView(this).apply {
         setImageResource(res)
         imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.CYAN)
@@ -520,11 +543,20 @@ class MainActivity : AppCompatActivity() {
         val r = LinearLayout(this).apply { setPadding(dpi(8f), dpi(8f), dpi(8f), dpi(8f)) }
         options.forEachIndexed { i, text ->
             val active = i == selected
-            val tv = label(text, 14f, if (active) GlassStyle.TEXT else GlassStyle.TEXT_DIM, active).apply {
+            val tet = GlassStyle.tet
+            val tv = label(if (tet && active) "✓ $text" else text, 14f,
+                if (tet) (if (active) GlassStyle.TEXT else GlassStyle.TET_INK) else if (active) GlassStyle.TEXT else GlassStyle.TEXT_DIM,
+                active || tet).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 setPadding(0, dpi(12f), 0, dpi(12f))
-                if (active) background = GlassDrawable(this@MainActivity, 16f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 46), 1.2f)
+                if (tet) {
+                    background = if (active) GlassDrawable(this@MainActivity, 16f) else TetCreamDrawable(this@MainActivity, 16f)
+                    if (text == "Tết 2027") ContextCompat.getDrawable(this@MainActivity, R.drawable.tet27_goat_btn)?.let { g ->
+                        g.setBounds(0, 0, dpi(26f), dpi(26f) * g.intrinsicHeight / g.intrinsicWidth.coerceAtLeast(1))
+                        setCompoundDrawablesRelative(null, null, g, null); compoundDrawablePadding = dpi(2f)
+                    }
+                } else if (active) background = GlassDrawable(this@MainActivity, 16f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 46), 1.2f)
                 setOnClickListener { if (!active) onSelect(i) }
             }
             r.addView(tv, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(3f); marginEnd = dpi(3f) })
@@ -547,10 +579,10 @@ class MainActivity : AppCompatActivity() {
     private fun glassField(hint: String, value: String, multiLine: Boolean, onChange: ((String) -> Unit)?) = EditText(this).apply {
         setText(value)
         this.hint = hint
-        setHintTextColor(GlassStyle.TEXT_DIM)
-        setTextColor(GlassStyle.TEXT)
+        setHintTextColor(if (GlassStyle.tet) 0x998A5A44.toInt() else GlassStyle.TEXT_DIM)
+        setTextColor(if (GlassStyle.tet) 0xFF4A2418.toInt() else GlassStyle.TEXT)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-        background = GlassDrawable(this@MainActivity, 18f)
+        background = if (GlassStyle.tet) TetCreamDrawable(this@MainActivity, 22f) else GlassDrawable(this@MainActivity, 18f)
         setPadding(dpi(16f), dpi(14f), dpi(16f), dpi(14f))
         if (multiLine) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -574,7 +606,8 @@ class MainActivity : AppCompatActivity() {
             background = if (GlassStyle.simple) LayerDrawable(arrayOf(
                 ColorDrawable(if (GlassStyle.simpleDark) 0xF2161618.toInt() else 0xF2F9F9F9.toInt()),
                 GradientDrawable().apply { setColor(GlassStyle.SEPARATOR); setSize(1, dpi(0.7f).coerceAtLeast(1)) },
-            )).apply { setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL) } else LayerDrawable(arrayOf(
+            )).apply { setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL) } else if (GlassStyle.tet) TetCreamDrawable(this@MainActivity, 32f)
+            else LayerDrawable(arrayOf(
                 GradientDrawable().apply { cornerRadius = dp(32f); setColor(ColorUtils.setAlphaComponent(GlassStyle.CARD, 215)) },
                 GlassDrawable(this@MainActivity, 32f, 0, 1.3f),
             ))
@@ -583,14 +616,19 @@ class MainActivity : AppCompatActivity() {
         }
         listOf(R.drawable.ic_palette to "Chủ đề", R.drawable.ic_settings to "Cài đặt").forEachIndexed { i, (icon, text) ->
             val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+                orientation = if (GlassStyle.tet) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setOnClickListener { if (currentTab != i || stack.size > 1) showTab(i) }
             }
             val iv = ImageView(this).apply { setImageResource(icon) }
-            val tv = label(text, 11.5f)
-            item.addView(iv, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
-            item.addView(tv, lp(top = 2f, w = -2))
+            val tv = label(text, if (GlassStyle.tet) 16f else 11.5f)
+            if (GlassStyle.tet) {
+                item.addView(iv, LinearLayout.LayoutParams(dpi(24f), dpi(24f)).apply { marginEnd = dpi(8f) })
+                item.addView(tv, LinearLayout.LayoutParams(-2, -2))
+            } else {
+                item.addView(iv, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
+                item.addView(tv, lp(top = 2f, w = -2))
+            }
             navItems += iv to tv
             bar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
         }
@@ -691,8 +729,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         card = section(body, "Giao diện app")
-        segmented(card, listOf("Trống đồng", "Đơn giản"), if (GlassStyle.simple) 1 else 0) { i ->
-            prefs.putString(KeyboardPrefs.KEY_APP_STYLE, if (i == 1) "simple" else "drum")
+        segmented(card, listOf("Tết 2027", "Trống đồng", "Đơn giản"), if (GlassStyle.tet) 0 else if (GlassStyle.simple) 2 else 1) { i ->
+            prefs.putString(KeyboardPrefs.KEY_APP_STYLE, listOf(APP_STYLE_TET, "drum", "simple")[i])
             recreate()
         }
         card.addView(label("Chỉ đổi giao diện app – bàn phím giữ nguyên", 11.5f, GlassStyle.TEXT_DIM).apply {
@@ -851,9 +889,10 @@ class MainActivity : AppCompatActivity() {
         val neon = cur.isNeon
         val xmas = cur.isXmas
         val cute = cur.isCute
+        val glassRain = cur.isGlassRain
         val appearance = when (cur) {
             ThemePresets.GLASS_DARK -> 1; ThemePresets.CLEAR -> 2; ThemePresets.LIQUID -> 3
-            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR, ThemePresets.NEON_PACK, ThemePresets.XMAS, ThemePresets.CUTE -> -1; else -> 0
+            ThemePresets.ANGEL, ThemePresets.TET, ThemePresets.DEVIL, ThemePresets.CAR, ThemePresets.NEON_PACK, ThemePresets.XMAS, ThemePresets.CUTE, ThemePresets.GLASS_RAIN -> -1; else -> 0
         }
         segmented(card, listOf("Sáng", "Tối", "iOS", "Kính lỏng"), appearance) { i ->
             prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
@@ -972,8 +1011,16 @@ class MainActivity : AppCompatActivity() {
                 refreshCurrent()
             }
         }
+        val tGlass = bgTile("Thủy Tinh", glassRain, drumTile(R.drawable.glass_thumb), null) {
+            if (!glassRain) {
+                prefs.putBool(KeyboardPrefs.KEY_AUTO_THEME, false)
+                prefs.setTheme(ThemePresets.GLASS_RAIN.id)
+                prefs.putInt(KeyboardPrefs.KEY_GAP, 4)
+                refreshCurrent()
+            }
+        }
         // lưới 3 cột (mỗi hàng 3 ô) → ô cân đối, thêm bộ mới tự xuống hàng
-        listOf(tAngel, tTet, tDevil, tCar, tNeon, tXmas, tCute).chunked(3).forEachIndexed { ri, rowTiles ->
+        listOf(tAngel, tTet, tDevil, tCar, tNeon, tXmas, tCute, tGlass).chunked(3).forEachIndexed { ri, rowTiles ->
             val row = if (ri == 0) packs else LinearLayout(this)
             (rowTiles + List(3 - rowTiles.size) { View(this) }).forEachIndexed { i, v ->
                 row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -1257,6 +1304,7 @@ class MainActivity : AppCompatActivity() {
             "fire" -> intArrayOf(0xFFFFEC96.toInt(), 0xFFFF9F32.toInt(), 0xFFB41E0A.toInt())
             "xmas" -> intArrayOf(0xFFE83A3C.toInt(), 0xFFE83A3C.toInt(), 0xFF40A04C.toInt())
             "cute" -> intArrayOf(0xFFF07AA0.toInt(), 0xFFEC608C.toInt(), 0xFFD44E74.toInt())
+            "glass" -> intArrayOf(0xFFFFFFFF.toInt(), 0xFFE6ECF8.toInt(), 0xFFB9C8E6.toInt())
             "neon" -> intArrayOf(0xFFFFAAF0.toInt(), 0xFF9646F0.toInt(), 0xFF6EC8FF.toInt())
             "chrome" -> intArrayOf(0xFFFFC428.toInt(), 0xFFF0F0F0.toInt(), 0xFFC8CDD4.toInt())
             "rainbow" -> intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFD60A.toInt(), 0xFF34C759.toInt(),
@@ -1824,6 +1872,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Giao diện app mặc định từ bản 1.0.40: Tết 2027 (người đã tự chọn Trống đồng / Đơn giản giữ lựa chọn của mình). */
+        const val APP_STYLE_TET = "tet2027"
         /** Ảnh xem trước các bộ giao diện đã giải nén (nhỏ) → dựng lại trang Chủ đề không phải giải nén lại. */
         private val THUMBS = HashMap<Int, android.graphics.Bitmap>()
         /** Bàn phím mở app kèm cờ này khi cần xin quyền micro. */
