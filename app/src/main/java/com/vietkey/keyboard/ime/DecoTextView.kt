@@ -86,6 +86,7 @@ class DecoTextView @JvmOverloads constructor(
         val s = current ?: return
         val text = s.text.trim()
         if (text.isEmpty() || width <= 0 || height <= 0) return
+        if (s.color == "glass") { drawGlass(canvas, text); return }
         val padX = dp(4f)
         val rangeL = if (safeFrom.isNaN()) padX else maxOf(padX, safeFrom)
         val rangeR = if (safeTo.isNaN()) width - padX else minOf(width - padX, safeTo)
@@ -290,6 +291,25 @@ class DecoTextView @JvmOverloads constructor(
         }
     }
 
+    // ============================================================ chữ thủy tinh trong suốt
+
+    private var glassBmp: Bitmap? = null
+    private var glassKey: String? = null
+
+    /** Chữ thủy tinh (bộ Thủy Tinh): ảnh tính một lần rồi nhớ lại, chỉ tính lại khi đổi chữ / kích thước. */
+    private fun drawGlass(canvas: Canvas, text: String) {
+        val padX = dp(4f)
+        val rangeL = if (safeFrom.isNaN()) padX else maxOf(padX, safeFrom)
+        val rangeR = if (safeTo.isNaN()) width - padX else minOf(width - padX, safeTo)
+        if (rangeR - rangeL < dp(24f)) return
+        val key = "$text|$width|$height|${rangeL.toInt()}|${rangeR.toInt()}|${typeface.hashCode()}"
+        if (key != glassKey || glassBmp == null) {
+            glassBmp = runCatching { GlassText.render(text, typeface, width, height - dp(4f).toInt(), rangeL, rangeR, dens) }.getOrNull()
+            glassKey = key
+        }
+        glassBmp?.let { canvas.drawBitmap(it, 0f, 0f, iconPaint) }
+    }
+
     /** Giáng Sinh: ngang đỏ (≈ 2/3 đầu) → xanh lá; dọc bóng sáng ở trên. */
     private fun xmasShader(x0: Float, x1: Float, top: Float, bottom: Float): Shader {
         val vert = LinearGradient(0f, top, 0f, bottom,
@@ -370,6 +390,7 @@ class DecoTextView @JvmOverloads constructor(
             "lora" to "Lora (chữ có chân sang trọng)",
             "sport" to "Thể thao (đậm nghiêng)",
             "nunito" to "Nunito (tròn đậm)",
+            "dancing_script" to "Dancing Script (viết tay)",
         )
         val COLORS = listOf(
             "gold" to "Vàng ánh kim", "fire" to "Lửa", "neon" to "Neon tím", "xmas" to "Giáng Sinh (đỏ - xanh)", "cute" to "Hồng dễ thương", "glass" to "Thủy tinh trong", "chrome" to "Vàng - bạc crôm", "rainbow" to "Cầu vồng 7 sắc", "pink" to "Neon hồng", "blue" to "Neon xanh dương",

@@ -72,6 +72,8 @@ import com.vietkey.keyboard.ui.ImageBackgroundDrawable
 import com.vietkey.keyboard.ui.ThemePreviewView
 import com.vietkey.keyboard.ui.TetBackgroundDrawable
 import com.vietkey.keyboard.ui.TetCreamDrawable
+import com.vietkey.keyboard.ui.TetRedDrawable
+import com.vietkey.keyboard.ui.TetTagDrawable
 import com.vietkey.keyboard.update.UpdateChecker
 import com.vietkey.keyboard.update.UpdateJob
 import java.io.File
@@ -159,8 +161,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // nền luôn tối → chữ thanh trạng thái / điều hướng màu sáng
         // Giao diện app: Tết 2027 (mặc định) · Trống đồng · Đơn giản kiểu iOS – không ảnh hưởng bàn phím
-        val appStyle = getSharedPreferences(KeyboardPrefs.PREFS_NAME, MODE_PRIVATE)
-            .getString(KeyboardPrefs.KEY_APP_STYLE, APP_STYLE_TET) ?: APP_STYLE_TET
+        val stylePrefs = getSharedPreferences(KeyboardPrefs.PREFS_NAME, MODE_PRIVATE)
+        // bản 1.0.41: chuyển mọi máy sang Tết 2027 một lần (sau đó người dùng vẫn tự đổi được)
+        if (!stylePrefs.getBoolean("app_style_tet_default_v1", false))
+            stylePrefs.edit().putString(KeyboardPrefs.KEY_APP_STYLE, APP_STYLE_TET).putBoolean("app_style_tet_default_v1", true).apply()
+        val appStyle = stylePrefs.getString(KeyboardPrefs.KEY_APP_STYLE, APP_STYLE_TET) ?: APP_STYLE_TET
         val simpleStyle = appStyle == "simple"
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -287,9 +292,9 @@ class MainActivity : AppCompatActivity() {
             icon.imageTintList = android.content.res.ColorStateList.valueOf(c)
             label.setTextColor(c)
             label.typeface = if (active || GlassStyle.tet) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            if (GlassStyle.tet) label.setTextColor(if (active) GlassStyle.TEXT else GlassStyle.TET_INK)
+            if (GlassStyle.tet) label.setTextColor(if (active) GlassStyle.TET_CREAM else GlassStyle.TET_INK)
             (icon.parent as View).background = if (active && !GlassStyle.simple)
-                (if (GlassStyle.tet) GlassDrawable(this, 26f) else GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f)) else null
+                (if (GlassStyle.tet) TetRedDrawable(this, 26f) else GlassDrawable(this, 22f, ColorUtils.setAlphaComponent(GlassStyle.CYAN, 34), 1.2f)) else null
         }
         nav.visibility = if (insetIme > 0) View.GONE else View.VISIBLE
         navFade.visibility = nav.visibility
@@ -348,7 +353,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshCurrent() = replaceTop(stack.last().rebuild())
 
+    /**
+     * Tết 2027: chữ nằm thẳng trên ảnh nền (ngoài thẻ be) – phụ đề, dòng gợi ý, tiêu đề trang con –
+     * đổi sang kem có bóng đỏ sẫm để đọc rõ trên ảnh. Chữ trong thẻ / nút / ô nhập giữ nguyên màu đỏ.
+     */
+    private fun tetPhotoText(v: View) {
+        if (!GlassStyle.tet || v is KeyboardRootView) return
+        if (v.background != null && v !== rootFrame) return // thẻ, nút, ô nhập: chữ bên trong để nguyên
+        if (v is TextView) {
+            if (v is EditText) return
+            val c = v.currentTextColor
+            if (c == GlassStyle.TEXT || c == GlassStyle.TEXT_DIM) {
+                v.setTextColor(if (c == GlassStyle.TEXT) GlassStyle.TET_PHOTO_TEXT else 0xF0FFE9D2.toInt())
+                v.setShadowLayer(dp(4f), 0f, dp(1.2f), Color.argb(240, 70, 0, 0))
+            }
+            return
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) tetPhotoText(v.getChildAt(i))
+    }
+
     private fun padPage(p: Page) {
+        tetPhotoText(p.root)
         val bottom = if (p.sub) dpi(24f) else insetBottom + dpi(130f)
         p.body.setPadding(dpi(16f), insetTop + dpi(14f), dpi(16f), max(bottom, insetIme + dpi(16f)))
         if (p.sub) p.preview?.setPadding(0, 0, 0, insetBottom)
@@ -390,7 +415,7 @@ class MainActivity : AppCompatActivity() {
             body.addView(row, lp(bottom = 10f))
         } else {
             body.addView(label(title, 32f, if (GlassStyle.tet) GlassStyle.TET_GOLD else GlassStyle.TEXT, true).apply {
-                if (GlassStyle.tet) setShadowLayer(dp(4f), 0f, dp(2f), Color.argb(200, 70, 0, 0))
+                if (GlassStyle.tet) setShadowLayer(dp(5f), 0f, dp(2f), Color.argb(240, 70, 0, 0))
             }, lp(top = 8f))
             subtitle?.let { body.addView(label(it, 13f, GlassStyle.TEXT_DIM), lp(bottom = 12f)) }
         }
@@ -408,13 +433,21 @@ class MainActivity : AppCompatActivity() {
             if (bold) typeface = Typeface.DEFAULT_BOLD
         }
 
+    /** Tiêu đề mục. Tết 2027: thẻ đỏ viền vàng, đồng xu treo bên trái, cành mai bên phải. */
+    private fun sectionLabel(text: String): View = if (GlassStyle.tet) label(text.uppercase(), 11.5f, 0xFFFCE8C0.toInt(), true).apply {
+        letterSpacing = 0.08f
+        setShadowLayer(dp(1.5f), 0f, dp(1f), Color.argb(200, 60, 0, 0))
+        background = TetTagDrawable(this@MainActivity)
+        setPadding(dpi(10f + TetTagDrawable.PAD_LEFT_DP), dpi(13f), dpi(16f + TetTagDrawable.PAD_RIGHT_DP - 10f), dpi(8f))
+    } else label(text.uppercase(), 11.5f, sectionColor(), !GlassStyle.simple).apply {
+        letterSpacing = 0.08f
+        // bóng mờ để đọc được khi nằm đè lên hoa văn trống đồng
+        if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
+        setPadding(dpi(14f), 0, 0, 0)
+    }
+
     private fun section(body: LinearLayout, title: String): LinearLayout {
-        body.addView(label(title.uppercase(), 11.5f, sectionColor(), !GlassStyle.simple).apply {
-            letterSpacing = 0.08f
-            // bóng mờ để đọc được khi nằm đè lên hoa văn trống đồng
-            if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
-            setPadding(dpi(14f), 0, 0, 0)
-        }, lp(top = 18f, bottom = 8f))
+        body.addView(sectionLabel(title), if (GlassStyle.tet) lp(top = 12f, bottom = 4f, w = -2) else lp(top = 18f, bottom = 8f))
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GlassDrawable(this@MainActivity)
@@ -426,7 +459,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun divider(card: LinearLayout) {
         if (card.childCount == 0) return
-        card.addView(View(this).apply { setBackgroundColor(Color.argb(22, 255, 255, 255)) },
+        card.addView(View(this).apply { setBackgroundColor(if (GlassStyle.tet) GlassStyle.SEPARATOR else Color.argb(22, 255, 255, 255)) },
             LinearLayout.LayoutParams(-1, dpi(0.8f)).apply { marginStart = dpi(62f); marginEnd = dpi(16f) })
     }
 
@@ -453,9 +486,9 @@ class MainActivity : AppCompatActivity() {
         setPadding(dpi(7f), dpi(7f), dpi(7f), dpi(7f))
     } else if (GlassStyle.tet) ImageView(this).apply {
         setImageResource(res)
-        imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.TET_GOLD)
+        imageTintList = android.content.res.ColorStateList.valueOf(GlassStyle.TET_CREAM)
         background = GradientDrawable().apply {
-            cornerRadius = dp(17f)
+            cornerRadius = dp(10f)
             colors = intArrayOf(0xFFB0222A.toInt(), 0xFF8A1418.toInt())
             setStroke(dpi(1.6f).coerceAtLeast(2), GlassStyle.TET_GOLD)
         }
@@ -500,7 +533,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun chevron() = ImageView(this).apply {
         setImageResource(R.drawable.ic_chevron_right)
-        imageTintList = android.content.res.ColorStateList.valueOf(Color.argb(110, 255, 255, 255))
+        imageTintList = android.content.res.ColorStateList.valueOf(if (GlassStyle.tet) 0xFFA07A66.toInt() else Color.argb(110, 255, 255, 255))
         layoutParams = LinearLayout.LayoutParams(dpi(22f), dpi(22f))
     }
 
@@ -545,13 +578,13 @@ class MainActivity : AppCompatActivity() {
             val active = i == selected
             val tet = GlassStyle.tet
             val tv = label(if (tet && active) "✓ $text" else text, 14f,
-                if (tet) (if (active) GlassStyle.TEXT else GlassStyle.TET_INK) else if (active) GlassStyle.TEXT else GlassStyle.TEXT_DIM,
+                if (tet) (if (active) GlassStyle.TET_CREAM else GlassStyle.TET_INK) else if (active) GlassStyle.TEXT else GlassStyle.TEXT_DIM,
                 active || tet).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 setPadding(0, dpi(12f), 0, dpi(12f))
                 if (tet) {
-                    background = if (active) GlassDrawable(this@MainActivity, 16f) else TetCreamDrawable(this@MainActivity, 16f)
+                    background = if (active) TetRedDrawable(this@MainActivity, 16f) else TetCreamDrawable(this@MainActivity, 16f)
                     if (text == "Tết 2027") ContextCompat.getDrawable(this@MainActivity, R.drawable.tet27_goat_btn)?.let { g ->
                         g.setBounds(0, 0, dpi(26f), dpi(26f) * g.intrinsicHeight / g.intrinsicWidth.coerceAtLeast(1))
                         setCompoundDrawablesRelative(null, null, g, null); compoundDrawablePadding = dpi(2f)
@@ -567,7 +600,8 @@ class MainActivity : AppCompatActivity() {
     private fun glassButton(text: String, primary: Boolean, onClick: () -> Unit) = label(text, 15f, bold = primary).apply {
         gravity = Gravity.CENTER
         setPadding(dpi(18f), dpi(12f), dpi(18f), dpi(12f))
-        background = if (primary) LayerDrawable(arrayOf(
+        if (GlassStyle.tet && primary) setTextColor(GlassStyle.TET_CREAM)
+        background = if (GlassStyle.tet && primary) TetRedDrawable(this@MainActivity, 26f) else if (primary) LayerDrawable(arrayOf(
             GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(ColorUtils.setAlphaComponent(GlassStyle.VIOLET, 200), ColorUtils.setAlphaComponent(GlassStyle.CYAN, 190)))
                 .apply { cornerRadius = dp(26f) },
@@ -616,15 +650,15 @@ class MainActivity : AppCompatActivity() {
         }
         listOf(R.drawable.ic_palette to "Chủ đề", R.drawable.ic_settings to "Cài đặt").forEachIndexed { i, (icon, text) ->
             val item = LinearLayout(this).apply {
-                orientation = if (GlassStyle.tet) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setOnClickListener { if (currentTab != i || stack.size > 1) showTab(i) }
             }
             val iv = ImageView(this).apply { setImageResource(icon) }
-            val tv = label(text, if (GlassStyle.tet) 16f else 11.5f)
+            val tv = label(text, if (GlassStyle.tet) 13f else 11.5f)
             if (GlassStyle.tet) {
-                item.addView(iv, LinearLayout.LayoutParams(dpi(24f), dpi(24f)).apply { marginEnd = dpi(8f) })
-                item.addView(tv, LinearLayout.LayoutParams(-2, -2))
+                item.addView(iv, LinearLayout.LayoutParams(dpi(24f), dpi(24f)))
+                item.addView(tv, lp(top = 1f, w = -2))
             } else {
                 item.addView(iv, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
                 item.addView(tv, lp(top = 2f, w = -2))
@@ -775,6 +809,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dpi(28f), 0, dpi(8f))
+            if (GlassStyle.tet) { background = TetCreamDrawable(this@MainActivity, 16f); setPadding(dpi(14f), dpi(12f), dpi(14f), dpi(12f)) }
         }
         footer.addView(label("Vie-KeyBoard · phiên bản ${UpdateChecker.currentVersionName(this)}", 12.5f, GlassStyle.TEXT_DIM).apply {
             gravity = Gravity.CENTER
@@ -788,7 +823,7 @@ class MainActivity : AppCompatActivity() {
         footer.addView(label("© 2026 Thưởng Bắc Bling. Bảo lưu mọi quyền.", 11.5f, GlassStyle.TEXT_DIM).apply {
             gravity = Gravity.CENTER
         }, lp(top = 2f, w = -2))
-        body.addView(footer, lp())
+        body.addView(footer, if (GlassStyle.tet) lp(top = 22f).apply { marginStart = dpi(10f); marginEnd = dpi(10f) } else lp())
 
         return withStickyTestField(p, placeholder, testHeight)
     }
@@ -906,11 +941,7 @@ class MainActivity : AppCompatActivity() {
         // Hình nền chỉ áp dụng cho Sáng/Tối/iOS/Kính lỏng → đặt ngay dưới, bộ giao diện có nền cố định thì ẩn
         if (!cur.hasFixedBg) {
             // Hình nền bàn phím: Không · Trống đồng · Ảnh của bạn
-            body.addView(label("HÌNH NỀN BÀN PHÍM", 11.5f, sectionColor(), !GlassStyle.simple).apply {
-                letterSpacing = 0.08f
-                if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
-                setPadding(dpi(14f), 0, 0, 0)
-            }, lp(top = 18f, bottom = 8f))
+            body.addView(sectionLabel("HÌNH NỀN BÀN PHÍM"), if (GlassStyle.tet) lp(top = 12f, bottom = 4f, w = -2) else lp(top = 18f, bottom = 8f))
             val kind = st.bgKind
             val hasPhoto = st.bgImagePath != null
             val baseTheme = if (st.autoTheme) ThemePresets.resolve(this, st.copy(bgKind = KeyboardSettings.BG_NONE))
@@ -947,11 +978,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Bộ giao diện có sẵn: hình nền cố định, chỉ chọn để dùng (vẫn đổi được chữ ở đệm dưới & kích thước)
-        body.addView(label("BỘ GIAO DIỆN", 11.5f, sectionColor(), !GlassStyle.simple).apply {
-            letterSpacing = 0.08f
-            if (!GlassStyle.simple) setShadowLayer(dp(3f), 0f, dp(1f), Color.argb(230, 30, 0, 0))
-            setPadding(dpi(14f), 0, 0, 0)
-        }, lp(top = 18f, bottom = 8f))
+        body.addView(sectionLabel("BỘ GIAO DIỆN"), if (GlassStyle.tet) lp(top = 12f, bottom = 4f, w = -2) else lp(top = 18f, bottom = 8f))
         val packs = LinearLayout(this)
         val tAngel = bgTile("Thiên Thần", angel, drumTile(R.drawable.angel_thumb), null) {
             if (!angel) {

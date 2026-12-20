@@ -81,7 +81,7 @@ data class KeyboardTheme(
         "neon_rgb" -> Triple("new_rocker", "neon", "none")
         "xmas" -> Triple("nunito", "xmas", "holly")
         "cute" -> Triple("nunito", "cute", "none")
-        "thuytinh" -> Triple("fiolex_girls", "glass", "giot_nuoc")
+        "thuytinh" -> Triple("dancing_script", "glass", "none")
         else -> null
     }
     /** Bộ giao diện "Ác quỷ": phím kính đen viền đỏ, lửa dưới chân phím, phím cách dung nham. */
