@@ -1229,6 +1229,20 @@ class VietKeyIME : InputMethodService(),
         root?.setMicListening(false)
         voicePending.setReason(sid, reason)
         diag.step(sid, "hộp thoại dự phòng: lý do = $reason")
+        // máy không có ứng dụng nhận giọng nói → không mở hộp thoại: giữ bàn phím và ô nhập, báo trên hàng gợi ý, huỷ phiên
+        val handler = runCatching {
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(packageManager)
+        }
+        handler.exceptionOrNull()?.let { e ->
+            Log.w(VOICE_TAG, "[#$sid] kiểm tra ACTION_RECOGNIZE_SPEECH lỗi: ${e.javaClass.simpleName} – vẫn mở hộp thoại dự phòng")
+        }
+        if (handler.isSuccess && handler.getOrNull() == null) {
+            diag.step(sid, "hộp thoại dự phòng: không có ứng dụng xử lý ACTION_RECOGNIZE_SPEECH → không mở")
+            // phiên cũ đến muộn: chỉ ghi nhật ký, không hiện chữ đè lên phiên mới
+            if (sid == diag.currentId) notice("Máy chưa có dịch vụ nhận giọng nói")
+            diag.cancel(sid, "máy không có dịch vụ nhận giọng nói")
+            return
+        }
         val r = runCatching {
             startActivity(Intent(this, VoiceInputActivity::class.java)
                 .putExtra(VoiceInputActivity.EXTRA_LANG, if (telex) "vi-VN" else "en-US")
