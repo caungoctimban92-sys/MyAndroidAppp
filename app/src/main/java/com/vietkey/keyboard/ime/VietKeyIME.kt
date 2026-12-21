@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.util.Log
 import android.widget.Toast
 import com.vietkey.keyboard.R
 import com.vietkey.keyboard.MainActivity
@@ -87,6 +88,8 @@ class VietKeyIME : InputMethodService(),
     /** Nhận giọng nói. */
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    /** Phiên chẩn đoán của lần nghe đang chạy (để đánh dấu "đã dừng" khi người dùng dừng). */
+    private var listeningSid = 0
 
     // ================================================================ lifecycle
 
@@ -231,8 +234,9 @@ class VietKeyIME : InputMethodService(),
     private var prevWord: String? = null
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        diag.stepActive("bàn phím ẩn (onFinishInputView)")
         if (searchActive) closeSearch()
-        stopListening()
+        stopListening("bàn phím ẩn")
         // bàn phím ẩn → nhả hẳn dịch vụ nhận giọng nói (không giữ kết nối tới Google chạy ngầm)
         recognizer?.let { r -> mainHandler.postDelayed({ if (!isInputViewShown && recognizer === r) { r.destroy(); recognizer = null } }, 1500) }
         commitComposing()
@@ -446,7 +450,9 @@ class VietKeyIME : InputMethodService(),
                     return
                 }
             }
-            conn.commitText(text, 1)
+            // Ô số / điện thoại (OTP, PIN): chữ số 0–9 gửi bằng phím thật; còn lại commitText như cũ
+            NumericKeys.deliver(currentInputEditorInfo?.inputType ?: 0, text,
+                sendKey = { sendKeyChar(it) }, commit = { conn.commitText(it, 1) })
         }
         updateSuggestions()
     }
@@ -1032,62 +1038,125 @@ class VietKeyIME : InputMethodService(),
     // ---- micro: gõ bằng giọng nói (dịch vụ nhận giọng nói của Android, thường là Google)
 
     override fun onMicClicked() {
-        if (listening) { stopListening(); return }
+        if (listening) { stopListening("người dùng bấm micro để dừng"); return }
+        // phiên chẩn đoán mới (có mã riêng); nhật ký các phiên trước chưa gửi được vẫn giữ nguyên
+        val sid = diag.start()
+        diag.step(sid, "bấm micro (Android ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, ngôn ngữ ${if (telex) "vi-VN" else "en-US"})")
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            diag.step(sid, "mic: chưa có quyền RECORD_AUDIO → mở app để xin quyền")
             // Bàn phím không tự hỏi quyền được → mở app để cấp quyền micro
-            startActivity(Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_REQUEST_MIC, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            try {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_REQUEST_MIC, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                diag.step(sid, "mic: đã gọi mở màn hình xin quyền")
+            } catch (e: Exception) {
+                diag.step(sid, "mic: không mở được màn hình xin quyền: ${e.javaClass.simpleName}")
+                notice("Chưa có quyền micro – mở app Vie-KeyBoard để cấp quyền")
+                endVoice(this, sid, "không mở được màn hình xin quyền")
+                return
+            }
+            // đã chuyển sang luồng xin quyền → phiên kết thúc ở trạng thái HUỶ (không phải thất bại, không treo);
+            // cấp quyền xong người dùng bấm micro lại → phiên mới
+            diag.cancel(sid, "chuyển sang màn hình xin quyền micro")
             requestHideSelf(0)
             return
         }
+        diag.step(sid, "quyền micro: đã có")
         commitComposing()
         // Mỗi lần nói: phiên mới (phiên cũ có thể kẹt ở trạng thái "bận" → lỗi ở lần bấm sau)
         recognizer?.destroy()
         recognizer = null
-        val rec = createRecognizer()
-        if (rec == null) { openVoiceDialog(); return }
+        val rec = createRecognizer(sid)
+        if (rec == null) {
+            diag.step(sid, "mic: không tạo được SpeechRecognizer → hộp thoại dự phòng")
+            openVoiceDialog("không tạo được bộ nhận giọng nói", sid); return
+        }
         recognizer = rec
+        diag.step(sid, "tạo SpeechRecognizer: OK")
+        var noConnLogged = false
         rec.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = Unit
-            override fun onBeginningOfSpeech() = Unit
+            /**
+             * Callback của recognizer KHÁC recognizer hiện tại (phiên cũ đến muộn) → chỉ ghi vào phiên của nó,
+             * không đụng recognizer / listening / micro / ô nhập của phiên mới. [rec] đã bị huỷ lúc bị thay.
+             */
+            private fun stale(cb: String): Boolean {
+                if (recGuard.isCurrent(rec)) return false
+                diag.step(sid, "$cb đến muộn: recognizer của phiên này đã được thay – bỏ qua")
+                return true
+            }
+
+            override fun onReadyForSpeech(params: Bundle?) { diag.step(sid, "onReadyForSpeech") }
+            override fun onBeginningOfSpeech() { diag.step(sid, "onBeginningOfSpeech") }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
+            override fun onEndOfSpeech() { diag.step(sid, "onEndOfSpeech") }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
             override fun onPartialResults(partialResults: Bundle?) {
+                if (stale("onPartialResults")) return
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
                 if (searchActive) root?.setSearchState(searchBuffer.toString() + text, true)
-                else ic?.setComposingText(text, 1)
+                else {
+                    val c = ic
+                    if (c == null && !noConnLogged) { noConnLogged = true; diag.step(sid, "onPartialResults: không còn InputConnection") }
+                    c?.setComposingText(text, 1)
+                }
             }
 
             override fun onResults(results: Bundle?) {
-                recognizer?.let { r -> mainHandler.post { r.destroy(); if (recognizer === r) recognizer = null } }
+                if (stale("onResults")) return
+                // huỷ ĐÚNG recognizer của phiên này; chỉ xoá biến dùng chung nếu nó vẫn trỏ tới [rec]
+                mainHandler.post { recGuard.release(rec) }
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                // chỉ ghi có/không có chữ – KHÔNG ghi nội dung người dùng nói
+                diag.step(sid, "onResults: có chữ=${!text.isNullOrBlank()}")
+                if (!searchActive && ic == null) diag.step(sid, "onResults: không còn InputConnection – chữ không chèn được")
                 if (!text.isNullOrBlank()) {
-                    if (searchActive) { searchBuffer.append(text).append(' '); refreshSearch() }
-                    else ic?.commitText("$text ", 1)
+                    if (searchActive) { searchBuffer.append(text).append(' '); refreshSearch(); confirmVoiceSuccess(this@VietKeyIME, sid) }
+                    else {
+                        val inserted = ic?.commitText("$text ", 1) == true
+                        if (inserted) confirmVoiceSuccess(this@VietKeyIME, sid)
+                        else {
+                            diag.step(sid, "onResults: chèn chữ không thành công (không có InputConnection hoặc commitText = false)")
+                            endVoice(this@VietKeyIME, sid, "nhận được chữ nhưng không chèn được")
+                        }
+                    }
                 } else {
                     ic?.finishComposingText()
+                    if (diag.isStopped(sid)) diag.cancel(sid, "người dùng đã dừng, không có chữ")
+                    else endVoice(this@VietKeyIME, sid, "nhận dạng xong nhưng không có chữ")
                 }
                 listening = false
                 root?.setMicListening(false)
             }
 
             override fun onError(error: Int) {
+                diag.step(sid, "onError: mã $error ${voiceErrorName(error)}")
+                if (stale("onError")) return
                 ic?.finishComposingText()
                 listening = false
                 root?.setMicListening(false)
-                recognizer?.destroy(); recognizer = null
+                recGuard.release(rec)
                 when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        notice("Không nghe rõ, hãy thử lại")
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        // đã dừng nghe → chỉ huỷ phiên, không báo "không nghe rõ"
+                        if (diag.isStopped(sid)) diag.cancel(sid, "người dùng đã dừng (lỗi $error ${voiceErrorName(error)})")
+                        else {
+                            notice("Không nghe rõ, hãy thử lại")
+                            endVoice(this@VietKeyIME, sid, "lỗi $error ${voiceErrorName(error)}")
+                        }
+                    }
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                         notice("Chưa cấp quyền micro cho Vie-KeyBoard")
+                        if (diag.isStopped(sid)) diag.cancel(sid, "người dùng đã dừng (lỗi $error ${voiceErrorName(error)})")
+                        else endVoice(this@VietKeyIME, sid, "lỗi $error ${voiceErrorName(error)}")
+                    }
                     // dịch vụ của máy không chạy được (không hỗ trợ tiếng Việt, bận, mất kết nối…)
-                    // → mở hộp thoại nói của Google
-                    else -> openVoiceDialog()
+                    // → mở hộp thoại nói của Google; ĐÃ dừng nghe (bấm micro / bàn phím ẩn) → không mở, huỷ phiên
+                    else -> if (diag.isStopped(sid))
+                        diag.cancel(sid, "người dùng đã dừng (lỗi $error ${voiceErrorName(error)}) – không mở hộp thoại dự phòng")
+                    else openVoiceDialog("lỗi $error ${voiceErrorName(error)}", sid)
                 }
             }
         })
@@ -1098,8 +1167,16 @@ class VietKeyIME : InputMethodService(),
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
-        if (runCatching { rec.startListening(intent) }.isFailure) { openVoiceDialog(); return }
+        val started = runCatching { rec.startListening(intent) }
+        started.exceptionOrNull()?.let { e ->
+            diag.step(sid, "startListening lỗi: ${e.javaClass.simpleName}: ${e.message}")
+            // giải phóng ĐÚNG recognizer vừa tạo cho phiên này (không đụng recognizer của phiên khác)
+            recGuard.release(rec)
+            openVoiceDialog("startListening lỗi (${e.javaClass.simpleName})", sid); return
+        }
+        diag.step(sid, "startListening: đã gọi (ngôn ngữ ${if (telex) "vi-VN" else "en-US"})")
         listening = true
+        listeningSid = sid
         root?.setMicListening(true)
     }
 
@@ -1111,53 +1188,145 @@ class VietKeyIME : InputMethodService(),
 
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
+    /** Huỷ đúng recognizer của từng phiên; chỉ xoá [recognizer] khi nó vẫn trỏ tới đối tượng đó. */
+    private val recGuard by lazy {
+        RecognizerGuard<SpeechRecognizer>(current = { recognizer }, clear = { recognizer = null }, destroy = { it.destroy() },
+            onDestroyError = { Log.w(VOICE_TAG, "huỷ SpeechRecognizer lỗi: ${it.javaClass.simpleName}") })
+    }
+
     /**
      * Ưu tiên dịch vụ nhận giọng nói của Google (nhận tiếng Việt tốt, Gboard cũng dùng);
      * máy không có thì dùng dịch vụ mặc định; không có dịch vụ nào → null.
      */
-    private fun createRecognizer(): SpeechRecognizer? {
-        val services = runCatching {
+    private fun createRecognizer(sid: Int): SpeechRecognizer? {
+        val query = runCatching {
             packageManager.queryIntentServices(Intent(android.speech.RecognitionService.SERVICE_INTERFACE), 0)
-        }.getOrNull().orEmpty()
+        }
+        query.exceptionOrNull()?.let { diag.step(sid, "tìm RecognitionService lỗi: ${it.javaClass.simpleName}") }
+        val services = query.getOrNull().orEmpty()
+        if (services.isEmpty()) diag.step(sid, "không tìm thấy RecognitionService nào")
+        else diag.step(sid, "RecognitionService: " + services.joinToString { it.serviceInfo.packageName + "/" + it.serviceInfo.name })
         val google = services.firstOrNull { it.serviceInfo.packageName == "com.google.android.googlequicksearchbox" }
             ?: services.firstOrNull { it.serviceInfo.packageName.startsWith("com.google.android") }
-        return runCatching {
+        val created = runCatching {
             if (google != null) SpeechRecognizer.createSpeechRecognizer(this,
                 android.content.ComponentName(google.serviceInfo.packageName, google.serviceInfo.name))
             else if (SpeechRecognizer.isRecognitionAvailable(this)) SpeechRecognizer.createSpeechRecognizer(this)
             else null
-        }.getOrNull()
+        }
+        val used = google?.serviceInfo?.let { it.packageName + "/" + it.name } ?: "mặc định của máy"
+        created.exceptionOrNull()?.let { diag.step(sid, "createSpeechRecognizer($used) lỗi: ${it.javaClass.simpleName}: ${it.message}") }
+        if (created.isSuccess) {
+            if (created.getOrNull() == null) diag.step(sid, "isRecognitionAvailable = false, không có dịch vụ để dùng")
+            else diag.step(sid, "dùng dịch vụ: $used")
+        }
+        return created.getOrNull()
     }
 
     /** Dự phòng: hộp thoại "Hãy nói…" của Google; chữ được chèn khi ô nhập nhận lại bàn phím. */
-    private fun openVoiceDialog() {
+    private fun openVoiceDialog(reason: String, sid: Int) {
         listening = false
         root?.setMicListening(false)
-        val ok = runCatching {
+        voicePending.setReason(sid, reason)
+        diag.step(sid, "hộp thoại dự phòng: lý do = $reason")
+        // máy không có ứng dụng nhận giọng nói → không mở hộp thoại: giữ bàn phím và ô nhập, báo trên hàng gợi ý, huỷ phiên
+        val handler = runCatching {
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(packageManager)
+        }
+        handler.exceptionOrNull()?.let { e ->
+            Log.w(VOICE_TAG, "[#$sid] kiểm tra ACTION_RECOGNIZE_SPEECH lỗi: ${e.javaClass.simpleName} – vẫn mở hộp thoại dự phòng")
+        }
+        if (handler.isSuccess && handler.getOrNull() == null) {
+            diag.step(sid, "hộp thoại dự phòng: không có ứng dụng xử lý ACTION_RECOGNIZE_SPEECH → không mở")
+            // phiên cũ đến muộn: chỉ ghi nhật ký, không hiện chữ đè lên phiên mới
+            if (sid == diag.currentId) notice("Máy chưa có dịch vụ nhận giọng nói")
+            diag.cancel(sid, "máy không có dịch vụ nhận giọng nói")
+            return
+        }
+        val r = runCatching {
             startActivity(Intent(this, VoiceInputActivity::class.java)
                 .putExtra(VoiceInputActivity.EXTRA_LANG, if (telex) "vi-VN" else "en-US")
+                .putExtra(VoiceInputActivity.EXTRA_SID, sid)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-        }.isSuccess
-        if (!ok) notice("Cần ứng dụng Google để gõ bằng giọng nói")
+        }
+        r.exceptionOrNull()?.let { diag.step(sid, "hộp thoại dự phòng: mở lỗi ${it.javaClass.simpleName}") }
+            ?: diag.step(sid, "hộp thoại dự phòng: đã gọi mở")
+        if (r.isFailure) {
+            notice("Cần ứng dụng Google để gõ bằng giọng nói ($reason)")
+            endVoice(this, sid, "không mở được hộp thoại dự phòng")
+            return
+        }
+        // startActivity có thể bị hệ thống chặn ngầm (không báo lỗi) → kiểm tra hộp thoại CỦA PHIÊN NÀY có mở thật không
+        mainHandler.postDelayed({
+            if (diag.isActive(sid) && !diag.dialogStarted(sid)) {
+                diag.step(sid, "hộp thoại dự phòng: sau 2,5 giây vẫn chưa mở (có thể bị hệ thống chặn)")
+                // phiên cũ đến muộn: chỉ ghi nhật ký, không hiện chữ đè lên phiên mới
+                if (sid == diag.currentId) notice("Không mở được hộp thoại giọng nói ($reason)")
+                endVoice(this, sid, "hộp thoại dự phòng không mở được")
+            }
+        }, 2500)
     }
 
     /** Chèn chữ từ hộp thoại nói (nếu có) khi ô nhập nhận lại bàn phím. */
     private fun deliverPendingVoice() {
-        val text = pendingVoiceText
-        if (pendingVoiceError) {
-            pendingVoiceError = false
-            notice("Cần ứng dụng Google để gõ bằng giọng nói")
+        if (!listening) diag.stepActive("bàn phím hiện lại")
+        // chữ / lỗi của hộp thoại được giữ THEO PHIÊN; chỉ phiên mới nhất được chèn chữ / hiện lỗi,
+        // kết quả của phiên cũ đến muộn chỉ ghi vào nhật ký phiên đó
+        val plan = voicePending.take(diag.currentId)
+        for (old in plan.stale) {
+            diag.step(old, "kết quả hộp thoại đến muộn (đã có phiên mới hơn) – bỏ")
+            endVoice(this, old, "kết quả hộp thoại đến sau khi đã có phiên mới")
         }
-        if (text.isNullOrBlank()) return
-        pendingVoiceText = null
-        ic?.commitText("$text ", 1)
+        val errShown = plan.errorSid != 0
+        if (errShown) {
+            val why = plan.errorReason
+            notice(if (why != null) "Giọng nói không chạy: $why" else "Cần ứng dụng Google để gõ bằng giọng nói")
+        }
+        val text = plan.text
+        val textSid = plan.textSid
+        if (text.isNullOrBlank()) { showVoiceTraceIfFailed(noticeShown = errShown); return }
+        val inserted = ic?.commitText("$text ", 1) == true
+        // chữ thuộc phiên đã mở hộp thoại (textSid) – không đụng tới phiên khác
+        if (inserted) confirmVoiceSuccess(this, textSid)
+        else {
+            diag.step(textSid, "chữ từ hộp thoại: chèn không thành công (không có InputConnection hoặc commitText = false)")
+            endVoice(this, textSid, "nhận được chữ nhưng không chèn được")
+        }
     }
 
-    private fun stopListening() {
+    /**
+     * Bản chẩn đoán, khi bàn phím hiện lại: thử gửi lại MỌI nhật ký đang chờ (mỗi phiên một thông báo riêng);
+     * vẫn chưa gửi được → báo "bật Thông báo" (một lần cho các phiên đó). Gửi được → một dòng ngắn cho phiên
+     * thất bại gần nhất chưa báo. Nhật ký đầy đủ nằm ở thông báo hệ thống – không dùng Toast.
+     */
+    private fun showVoiceTraceIfFailed(noticeShown: Boolean) {
+        if (listening || voicePending.hasAnyText()) return
+        if (diag.hasPending()) {
+            flushVoiceReports(this)
+            if (diag.hasPending()) return
+        }
+        val key = diag.takeShortNotice() ?: return
+        if (!noticeShown) notice("Giọng nói: $key – xem thông báo")
+    }
+
+    /** Có nhật ký chưa gửi được → báo ngắn trên bàn phím (một lần cho mỗi phiên chờ, chỉ khi bàn phím đang hiện). */
+    private fun showVoiceBlockedNotice() {
+        if (root == null || !isInputViewShown) return
+        if (diag.takeBlockedNotice()) notice("Chưa gửi được nhật ký giọng nói – hãy bật Thông báo cho Vie-KeyBoard trong Cài đặt")
+    }
+
+    private fun stopListening(why: String) {
         if (!listening) return
-        recognizer?.stopListening()
+        val sid = listeningSid
+        // phiên được đánh dấu "đã dừng" → kết quả trống / "không nghe rõ" sau đó là HUỶ, không phải thất bại
+        diag.markStopped(sid, why)
+        // ngoại lệ của SpeechRecognizer không được chặn các bước cập nhật trạng thái phía dưới
+        runCatching { recognizer?.stopListening() }
+            .exceptionOrNull()?.let { diag.step(sid, "stopListening lỗi: ${it.javaClass.simpleName}") }
         listening = false
         root?.setMicListening(false)
+        // dịch vụ không trả kết quả sau khi dừng → huỷ phiên (không để phiên treo mãi)
+        mainHandler.postDelayed({ diag.cancelIfStopped(sid, "đã dừng nghe, dịch vụ không trả kết quả sau 5 giây") }, 5000)
     }
 
     // ---- thả nổi
@@ -1171,9 +1340,102 @@ class VietKeyIME : InputMethodService(),
 
     companion object {
         private val SAVE_LOCK = Any()
-        /** Chữ nhận từ hộp thoại nói (VoiceInputActivity), chờ chèn vào ô nhập. */
-        @Volatile @JvmStatic var pendingVoiceText: String? = null
-        @Volatile @JvmStatic var pendingVoiceError = false
+        /** Chữ / lỗi / lý do từ hộp thoại nói (VoiceInputActivity), giữ riêng theo mã phiên, chờ chèn vào ô nhập. */
+        @JvmField val voicePending = VoicePending()
+        const val VOICE_TAG = "VieKeyVoice"
+
+        /** Nhật ký chẩn đoán giọng nói: mỗi lần bấm micro là một phiên có mã riêng (không chứa nội dung người dùng). */
+        @JvmField val diag = VoiceDiag(clock = { android.os.SystemClock.elapsedRealtime() }, log = { Log.w(VOICE_TAG, it) },
+            // mã phiên bắt đầu từ số theo giờ → không trùng mã thông báo đã gửi trước khi app khởi động lại
+            firstId = VoiceDiag.seedId(System.currentTimeMillis()))
+
+        private const val VOICE_DIAG_CHANNEL = "voice_diag"
+
+        /**
+         * Kết thúc phiên [sid] (thất bại) rồi gửi các nhật ký đang chờ. Phiên đã xong / đã kết thúc → bỏ qua.
+         * Chưa gửi được → nhật ký được GIỮ trong hàng chờ; báo một lần trên bàn phím; bàn phím hiện lại sẽ gửi lại.
+         */
+        @JvmStatic fun endVoice(ctx: android.content.Context, sid: Int, why: String) {
+            if (diag.end(sid, why)) flushVoiceReports(ctx)
+        }
+
+        /**
+         * Chữ của phiên [sid] đã chèn được → phiên thành công. Kể cả khi phiên đã bị kết thúc trước đó (vd. bàn phím
+         * hiện lại sau hạn 3 giây): rời hàng chờ; nếu thông báo thất bại đã gửi thì gỡ thông báo đó.
+         */
+        @JvmStatic fun confirmVoiceSuccess(ctx: android.content.Context, sid: Int) {
+            if (diag.done(sid)) runCatching {
+                ctx.applicationContext.getSystemService(android.app.NotificationManager::class.java)
+                    ?.cancel(VoiceDiag.notificationId(sid))
+                Log.w(VOICE_TAG, "[#$sid] đã gỡ thông báo thất bại (chữ đã chèn được sau đó)")
+            }
+        }
+
+        /** Gửi lần lượt mọi nhật ký đang chờ (mỗi phiên một thông báo riêng). */
+        @JvmStatic fun flushVoiceReports(ctx: android.content.Context) {
+            val app = ctx.applicationContext
+            val failed = diag.flush { postVoiceNotification(app, it) }
+            if (failed > 0) (ctx as? VietKeyIME)?.showVoiceBlockedNotice()
+        }
+
+        /** Gửi thông báo nhật ký của một phiên. Trả về false nếu chưa gửi được (không có quyền, thông báo bị tắt, lỗi). */
+        private fun postVoiceNotification(app: android.content.Context, s: VoiceDiag.Session): Boolean {
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                Log.w(VOICE_TAG, "[#${s.id}] không gửi được thông báo nhật ký: chưa cho phép Thông báo")
+                return false
+            }
+            return runCatching {
+                val nm = app.getSystemService(android.app.NotificationManager::class.java) ?: return false
+                if (!nm.areNotificationsEnabled()) {
+                    Log.w(VOICE_TAG, "[#${s.id}] không gửi được thông báo nhật ký: Thông báo của app đang tắt")
+                    return false
+                }
+                nm.createNotificationChannel(android.app.NotificationChannel(
+                    VOICE_DIAG_CHANNEL, "Chẩn đoán giọng nói", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                if (nm.getNotificationChannel(VOICE_DIAG_CHANNEL)?.importance == android.app.NotificationManager.IMPORTANCE_NONE) {
+                    Log.w(VOICE_TAG, "[#${s.id}] không gửi được thông báo nhật ký: kênh Chẩn đoán giọng nói đang tắt")
+                    return false
+                }
+                val trace = s.text()
+                // mỗi phiên một mã thông báo riêng (không lặp lại) → nhật ký phiên sau không đè phiên trước
+                val nid = VoiceDiag.notificationId(s.id)
+                val open = android.app.PendingIntent.getActivity(app, nid,
+                    Intent(app, VoiceInputActivity::class.java)
+                        .putExtra(VoiceInputActivity.EXTRA_SHOW_TRACE, trace)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+                val n = android.app.Notification.Builder(app, VOICE_DIAG_CHANNEL)
+                    .setSmallIcon(R.drawable.ic_mic)
+                    .setContentTitle("Chẩn đoán giọng nói #${s.id} – chạm để xem đầy đủ")
+                    .setContentText(s.why ?: "")
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(trace))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build()
+                nm.notify(nid, n)
+                Log.w(VOICE_TAG, "[#${s.id}] đã gửi thông báo nhật ký")
+                true
+            }.getOrElse { Log.w(VOICE_TAG, "[#${s.id}] không gửi được thông báo nhật ký: ${it.javaClass.simpleName}"); false }
+        }
+
+        /** Sau khi hộp thoại của phiên [sid] đóng hẳn: chờ bàn phím chèn chữ; phiên vẫn chưa xong → kết thúc & gửi nhật ký. */
+        @JvmStatic fun scheduleVoiceReport(ctx: android.content.Context, sid: Int) {
+            val app = ctx.applicationContext
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                endVoice(app, sid, if (voicePending.hasText(sid))
+                    "đã nhận chữ nhưng chưa chèn được (bàn phím chưa hiện lại)" else "hộp thoại đóng, không có chữ")
+            }, 3000)
+        }
+
+        /** Tên mã lỗi SpeechRecognizer.ERROR_* (giá trị theo SDK Android). */
+        @JvmStatic fun voiceErrorName(code: Int): String = when (code) {
+            1 -> "NETWORK_TIMEOUT"; 2 -> "NETWORK"; 3 -> "AUDIO"; 4 -> "SERVER"; 5 -> "CLIENT"
+            6 -> "SPEECH_TIMEOUT"; 7 -> "NO_MATCH"; 8 -> "RECOGNIZER_BUSY"; 9 -> "INSUFFICIENT_PERMISSIONS"
+            10 -> "TOO_MANY_REQUESTS"; 11 -> "SERVER_DISCONNECTED"; 12 -> "LANGUAGE_NOT_SUPPORTED"
+            13 -> "LANGUAGE_UNAVAILABLE"; 14 -> "CANNOT_CHECK_SUPPORT"; 15 -> "CANNOT_LISTEN_TO_DOWNLOAD_EVENTS"
+            else -> "UNKNOWN"
+        }
         private const val DOUBLE_TAP_MS = 350L
         private const val SMART_PUNCT = ".,?!:;"
         private const val DOUBLE_SPACE_MS = 400L
@@ -1181,3 +1443,218 @@ class VietKeyIME : InputMethodService(),
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
 }
+
+// ==== VoiceDiag: BEGIN – thuần Kotlin (không dùng API Android) để kiểm thử được ngoài Android
+/**
+ * Nhật ký chẩn đoán giọng nói theo PHIÊN. Mỗi lần bấm micro → một phiên có mã riêng; mọi callback mang mã
+ * phiên của mình nên callback đến muộn chỉ ghi vào đúng phiên cũ, không chạm phiên mới.
+ * Phiên thất bại → vào hàng chờ gửi; chỉ rời hàng chờ khi gửi được. Phiên thành công → bỏ đi.
+ * Chỉ ghi các bước/mã lỗi/tên dịch vụ – không ghi nội dung người dùng nói hay nội dung ô nhập.
+ */
+class VoiceDiag(private val clock: () -> Long, private val log: (String) -> Unit, firstId: Int = 1) {
+    class Session(val id: Int, val t0: Long) {
+        internal val lines = StringBuilder()
+        var why: String? = null; internal set
+        internal var ended = false
+        internal var reported = false
+        internal var dialogStarted = false
+        internal var noticeShown = false
+        internal var blockedNoticeShown = false
+        /** Lý do người dùng / hệ thống đã dừng nghe (null = chưa dừng). */
+        internal var stopped: String? = null
+        fun text(): String = lines.toString().trimEnd()
+    }
+
+    private var nextId = firstId
+    private val sessions = ArrayList<Session>()   // cũ → mới
+    @Volatile var currentId = 0; private set
+
+    private fun find(id: Int) = sessions.firstOrNull { it.id == id }
+    private fun isPending(s: Session) = s.ended && !s.reported
+
+    /** Bắt đầu phiên mới; KHÔNG đụng tới các phiên cũ (kể cả phiên đang chờ gửi). */
+    @Synchronized fun start(): Int {
+        val s = Session(nextId++, clock())
+        sessions.add(s); currentId = s.id
+        while (sessions.size > MAX_SESSIONS) {
+            // bỏ phiên cũ nhất KHÔNG chờ gửi trước; chỉ khi toàn phiên chờ gửi mới bỏ phiên chờ gửi cũ nhất
+            val victim = sessions.firstOrNull { !isPending(it) && it.id != currentId } ?: sessions.first()
+            log("[#${victim.id}] bỏ nhật ký cũ (giữ tối đa $MAX_SESSIONS phiên)")
+            sessions.remove(victim)
+        }
+        return s.id
+    }
+
+    /** Ghi một bước vào ĐÚNG phiên [id]. Phiên đã gửi / đã xong / không còn → chỉ ghi log hệ thống. */
+    @Synchronized fun step(id: Int, msg: String) {
+        val s = find(id)
+        val t = if (s == null) -1L else clock() - s.t0
+        log("[#$id +${t}ms] $msg")
+        if (s != null && !s.reported && s.lines.length < MAX_CHARS) s.lines.append('+').append(t).append("ms ").append(msg).append('\n')
+    }
+
+    /** Bước không gắn với callback (ẩn/hiện bàn phím): chỉ ghi vào phiên mới nhất nếu phiên đó còn đang chạy. */
+    @Synchronized fun stepActive(msg: String) { if (isActive(currentId)) step(currentId, msg) }
+
+    /** Phiên còn đang chạy (chưa xong, chưa kết thúc). */
+    @Synchronized fun isActive(id: Int): Boolean = find(id)?.let { !it.ended } ?: false
+
+    /**
+     * Phiên [id] đã chèn được chữ → thành công, bỏ nhật ký. Áp dụng cả khi phiên đã bị kết thúc (quá hạn chờ):
+     * phiên rời hàng chờ, không còn bị gửi / báo là thất bại.
+     * Trả về true nếu thông báo thất bại của phiên đã được gửi trước đó (người gọi gỡ thông báo đó).
+     */
+    @Synchronized fun done(id: Int): Boolean {
+        val s = find(id) ?: return false
+        if (s.ended) log("[#$id] chèn được chữ sau khi phiên đã kết thúc (${s.why}) → xác nhận thành công")
+        sessions.remove(s)
+        return s.reported
+    }
+
+    /** Kết thúc phiên [id] (thất bại) → vào hàng chờ gửi. Trả về true nếu đây là lần kết thúc đầu tiên. */
+    @Synchronized fun end(id: Int, why: String): Boolean {
+        val s = find(id) ?: return false
+        if (s.ended) return false
+        step(id, "kết thúc phiên: $why")
+        s.ended = true; s.why = why
+        log("[#$id] NHẬT KÝ ĐẦY ĐỦ:\n" + s.text())
+        return true
+    }
+
+    /** Đánh dấu phiên [id] đã bị dừng chủ động (bấm micro lần nữa / bàn phím ẩn). */
+    @Synchronized fun markStopped(id: Int, why: String) {
+        val s = find(id) ?: return
+        if (s.ended || s.stopped != null) return
+        s.stopped = why
+        step(id, "dừng nghe: $why")
+    }
+    @Synchronized fun isStopped(id: Int): Boolean = find(id)?.stopped != null
+    /** Huỷ phiên [id] (người dùng dừng): không phải thất bại → không vào hàng chờ gửi, bỏ nhật ký. */
+    @Synchronized fun cancel(id: Int, why: String): Boolean {
+        val s = find(id) ?: return false
+        if (s.ended) return false
+        step(id, "huỷ phiên: $why")
+        sessions.remove(s)
+        return true
+    }
+    /** Phiên đã dừng mà vẫn chưa kết thúc (dịch vụ không trả kết quả) → huỷ. */
+    @Synchronized fun cancelIfStopped(id: Int, why: String): Boolean =
+        if (find(id)?.let { !it.ended && it.stopped != null } == true) cancel(id, why) else false
+
+    @Synchronized fun markDialogStarted(id: Int) { find(id)?.dialogStarted = true }
+    @Synchronized fun dialogStarted(id: Int): Boolean = find(id)?.dialogStarted ?: false
+
+    @Synchronized fun hasPending(): Boolean = sessions.any { isPending(it) }
+    @Synchronized fun pendingIds(): List<Int> = sessions.filter { isPending(it) }.map { it.id }
+    @Synchronized fun textOf(id: Int): String? = find(id)?.text()
+
+    /** Gửi lần lượt mọi phiên đang chờ ([post] trả true = đã gửi). Trả về số phiên chưa gửi được (vẫn giữ). */
+    @Synchronized fun flush(post: (Session) -> Boolean): Int {
+        var failed = 0
+        for (s in sessions.filter { isPending(it) }) if (post(s)) s.reported = true else failed++
+        return failed
+    }
+
+    /** true (một lần) nếu có phiên chờ gửi chưa được báo "bật Thông báo"; đánh dấu các phiên đó đã báo. */
+    @Synchronized fun takeBlockedNotice(): Boolean {
+        val p = sessions.filter { isPending(it) && !it.blockedNoticeShown }
+        if (p.isEmpty()) return false
+        p.forEach { it.blockedNoticeShown = true; it.noticeShown = true }
+        return true
+    }
+
+    /**
+     * Dòng ngắn cho phiên thất bại gần nhất đã gửi mà chưa báo trên bàn phím; null nếu không có.
+     * Chỉ đánh dấu ĐÚNG phiên được chọn – các phiên khác giữ nguyên để lần sau báo riêng.
+     */
+    @Synchronized fun takeShortNotice(): String? {
+        val s = sessions.lastOrNull { it.ended && it.reported && !it.noticeShown } ?: return null
+        s.noticeShown = true
+        return s.text().lineSequence().map { it.substringAfter(' ') }
+            .lastOrNull { !it.startsWith("bàn phím ") && !it.startsWith("HT on") && !it.startsWith("kết thúc phiên") }
+            ?: s.why
+    }
+
+    companion object {
+        const val MAX_SESSIONS = 6
+        const val MAX_CHARS = 1500
+        /** Dải mã thông báo riêng của nhật ký giọng nói (xa mã thông báo cập nhật 6107). */
+        const val NOTIF_BASE = 5_000_000
+        /** Mỗi mã phiên → một mã thông báo riêng, không quay vòng (mã phiên luôn tăng). */
+        fun notificationId(sessionId: Int): Int = NOTIF_BASE + sessionId
+        /** Mã phiên đầu tiên theo giờ (giây, vòng 1 triệu) → phiên sau khi khởi động lại không trùng phiên trước. */
+        fun seedId(nowMillis: Long): Int = ((nowMillis / 1000) % 1_000_000).toInt() + 1
+    }
+}
+
+/**
+ * Dữ liệu trả về từ hộp thoại nói (VoiceInputActivity), giữ RIÊNG theo mã phiên: phiên A đến muộn không ghi đè /
+ * xoá dữ liệu phiên B. Khi bàn phím hiện lại chỉ phiên mới nhất được chèn chữ / hiện lỗi.
+ * (Chữ chỉ nằm trong bộ nhớ để chèn – không ghi log.)
+ */
+class VoicePending {
+    class Entry { var text: String? = null; var error = false; var reason: String? = null }
+    /** Kết quả cho lần bàn phím hiện lại: chữ & lỗi của phiên mới nhất; các phiên cũ có kết quả muộn. */
+    class Plan(val textSid: Int, val text: String?, val errorSid: Int, val errorReason: String?, val stale: List<Int>)
+
+    private val map = LinkedHashMap<Int, Entry>()   // cũ → mới
+    private fun entry(sid: Int): Entry {
+        val e = map.getOrPut(sid) { Entry() }
+        while (map.size > MAX) map.remove(map.keys.first())
+        return e
+    }
+
+    @Synchronized fun setReason(sid: Int, reason: String) { entry(sid).reason = reason }
+    @Synchronized fun addReason(sid: Int, extra: String) { val e = entry(sid); e.reason = (e.reason?.let { "$it; " } ?: "") + extra }
+    @Synchronized fun setError(sid: Int) { entry(sid).error = true }
+    @Synchronized fun setText(sid: Int, text: String) { entry(sid).text = text }
+    @Synchronized fun hasText(sid: Int): Boolean = map[sid]?.text != null
+    @Synchronized fun hasAnyText(): Boolean = map.values.any { it.text != null }
+    @Synchronized fun reason(sid: Int): String? = map[sid]?.reason
+
+    /** Lấy (và xoá) mọi mục có chữ hoặc lỗi. Chỉ phiên [currentId] được chèn / báo lỗi; phiên khác → [Plan.stale]. */
+    @Synchronized fun take(currentId: Int): Plan {
+        var textSid = 0; var text: String? = null; var errSid = 0; var errReason: String? = null
+        val stale = ArrayList<Int>()
+        for ((sid, e) in map.entries.filter { it.value.text != null || it.value.error }.map { it.key to it.value }) {
+            map.remove(sid)
+            if (sid != currentId) { stale.add(sid); continue }
+            if (e.text != null) { textSid = sid; text = e.text }
+            if (e.error) { errSid = sid; errReason = e.reason }
+        }
+        return Plan(textSid, text, errSid, errReason, stale)
+    }
+
+    companion object { const val MAX = 6 }
+}
+
+/**
+ * Giữ đúng đối tượng recognizer của từng phiên: callback của recognizer [r] chỉ huỷ [r]; biến dùng chung chỉ
+ * bị xoá khi vẫn trỏ tới [r] (không huỷ / không xoá recognizer của phiên mới).
+ */
+class RecognizerGuard<T : Any>(
+    private val current: () -> T?,
+    private val clear: () -> Unit,
+    private val destroy: (T) -> Unit,
+    /** Nhận ngoại lệ khi huỷ (để ghi log); không ném tiếp. */
+    private val onDestroyError: (Throwable) -> Unit = {},
+) {
+    fun isCurrent(r: T): Boolean = current() === r
+    /**
+     * Xoá biến dùng chung nếu nó vẫn là [r] (làm TRƯỚC, nên luôn chạy), rồi huỷ [r]. Lỗi khi huỷ được bắt lại,
+     * không làm gián đoạn callback. Không bao giờ xoá / huỷ recognizer khác [r].
+     * Trả về true nếu [r] là recognizer hiện tại.
+     */
+    fun release(r: T): Boolean {
+        val cur = current() === r
+        if (cur) clear()
+        try {
+            destroy(r)
+        } catch (e: Exception) {
+            // chính việc báo lỗi cũng không được làm gián đoạn callback; Error của destroy(r) không bị bắt
+            try { onDestroyError(e) } catch (_: Exception) {}
+        }
+        return cur
+    }
+}
+// ==== VoiceDiag: END
