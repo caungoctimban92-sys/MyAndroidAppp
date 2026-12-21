@@ -446,7 +446,9 @@ class VietKeyIME : InputMethodService(),
                     return
                 }
             }
-            conn.commitText(text, 1)
+            // Ô số / điện thoại (OTP, PIN): chữ số 0–9 gửi bằng phím thật; còn lại commitText như cũ
+            NumericKeys.deliver(currentInputEditorInfo?.inputType ?: 0, text,
+                sendKey = { sendKeyChar(it) }, commit = { conn.commitText(it, 1) })
         }
         updateSuggestions()
     }
