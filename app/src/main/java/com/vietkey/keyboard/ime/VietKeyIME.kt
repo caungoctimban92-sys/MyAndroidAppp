@@ -101,6 +101,8 @@ class VietKeyIME : InputMethodService(),
         feedback = KeyFeedback(this)
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         InputStats.load(statsPrefs) // số liệu đo nhập liệu (kiểm thử trên máy thật)
+        TouchDiag.load(diagPrefs) // chẩn đoán cảm ứng (vkdiag)
+        TouchDiag.saver = { InputStats.save(statsPrefs); TouchDiag.save(diagPrefs) } // ghi định kỳ
         com.vietkey.keyboard.update.UpdateJob.schedule(this) // ai chỉ dùng bàn phím, ít mở app vẫn được báo cập nhật
         // Nạp sẵn từ điển + bộ gõ ở luồng nền → phím đầu tiên không bị khựng
         Thread({
@@ -116,6 +118,9 @@ class VietKeyIME : InputMethodService(),
     }
 
     override fun onDestroy() {
+        InputStats.save(statsPrefs)
+        TouchDiag.save(diagPrefs)
+        TouchDiag.saver = null
         prefs.sp.unregisterOnSharedPreferenceChangeListener(this)
         feedback.release()
         recognizer?.destroy()
@@ -185,6 +190,8 @@ class VietKeyIME : InputMethodService(),
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // ô mật khẩu: vkdiag/vktouch chỉ đếm số, không ghi phím; mỗi ô mới đặt lại → sang ô thường ghi lại bình thường
+        TouchDiag.sensitive = isDiagSensitive(info)
         if (settingsDirty) reloadSettings()
         resetComposing()
         selStart = info.initialSelStart.coerceAtLeast(0)
@@ -241,8 +248,10 @@ class VietKeyIME : InputMethodService(),
         recognizer?.let { r -> mainHandler.postDelayed({ if (!isInputViewShown && recognizer === r) { r.destroy(); recognizer = null } }, 1500) }
         commitComposing()
         saveUserDict()
-        InputStats.save(statsPrefs)
         root?.keyboardView?.cancelAllTouches()
+        TouchDiag.sensitive = false // bàn phím xem trước trong app (khi IME ẩn) không phải ô mật khẩu
+        InputStats.save(statsPrefs)
+        TouchDiag.save(diagPrefs)
         super.onFinishInputView(finishingInput)
     }
 
@@ -507,6 +516,7 @@ class VietKeyIME : InputMethodService(),
     }
 
     private val statsPrefs by lazy { getSharedPreferences("input_stats", MODE_PRIVATE) }
+    private val diagPrefs by lazy { getSharedPreferences("touch_diag", MODE_PRIVATE) }
 
     /**
      * Kiểm thử trên máy thật: gõ "vkstat" + Space → dán bảng đo; "vkreset" + Space → đo lại từ đầu.
@@ -531,10 +541,11 @@ class VietKeyIME : InputMethodService(),
         }
         resetComposing()
         if (tail.isNotEmpty()) conn.deleteSurroundingText(tail.length, 0)
-        if (cmd == StatsCommand.RESET) { InputStats.reset(); TouchLog.reset() }
+        if (cmd == StatsCommand.RESET) { InputStats.reset(); TouchLog.reset(); TouchDiag.reset() }
         val text = when (cmd) {
             StatsCommand.STAT -> InputStats.report()
             StatsCommand.TOUCH -> TouchLog.report()
+            StatsCommand.DIAG -> TouchDiag.report()
             else -> "[Vie-KeyBoard] Đã xoá số liệu đo, bắt đầu đo lại."
         }
         conn.commitText(text, 1)
@@ -542,6 +553,7 @@ class VietKeyIME : InputMethodService(),
         lastAutocorrect = null
         lastSpaceTime = 0L
         InputStats.save(statsPrefs)
+        TouchDiag.save(diagPrefs)
         return true
     }
 
@@ -851,6 +863,17 @@ class VietKeyIME : InputMethodService(),
         return variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+    }
+
+    /**
+     * Chỉ dùng cho chẩn đoán (không ảnh hưởng cách nhập): ô mật khẩu chữ như [isPasswordField], cộng thêm
+     * ô mật khẩu dạng số (TYPE_CLASS_NUMBER + TYPE_NUMBER_VARIATION_PASSWORD) mà [isPasswordField] không nhận.
+     */
+    private fun isDiagSensitive(info: EditorInfo): Boolean {
+        if (isPasswordField()) return true
+        val type = info.inputType
+        return (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER &&
+            (type and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_NUMBER_VARIATION_PASSWORD
     }
 
     /** Tự viết hoa đầu câu nếu ô nhập yêu cầu (TYPE_TEXT_FLAG_CAP_SENTENCES...). */

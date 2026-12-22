@@ -35,6 +35,10 @@ object InputStats {
     private var taps = 0L
     private var hintLong = 0L
     private val hintChars = HashMap<String, Int>()
+    /** Khoá cũ của [hintChars]: có thể chứa ký tự gõ trong ô mật khẩu → không bao giờ đọc, luôn xoá khi [load]. */
+    private const val LEGACY_HINT_CHARS_KEY = "hc"
+    /** Khoá mới: chỉ chứa ký tự ghi khi recordChar = true (ngoài ô mật khẩu). */
+    private const val HINT_CHARS_KEY = "hc2"
     private var lpCanceled = 0L
     private var accentOpen = 0L
     private var accentPick = 0L
@@ -95,8 +99,11 @@ object InputStats {
         tapHist[i]++
         dirty = true
     }
-    fun longPressHint(hint: String, now: Long) {
-        hintLong++; hintChars[hint] = (hintChars[hint] ?: 0) + 1; lastHintAt = now; lastLetterAt = 0L; dirty = true
+    /** [recordChar] = false (ô mật khẩu): chỉ đếm số lần, không ghi ký tự phụ nào đã được nhập. */
+    fun longPressHint(hint: String, now: Long, recordChar: Boolean = true) {
+        hintLong++
+        if (recordChar) hintChars[hint] = (hintChars[hint] ?: 0) + 1
+        lastHintAt = now; lastLetterAt = 0L; dirty = true
     }
     fun longPressCanceled() { lpCanceled++; dirty = true }
     fun accentOpened() { accentOpen++; dirty = true }
@@ -122,8 +129,8 @@ object InputStats {
         append("[Vie-KeyBoard đo nhập liệu]\n")
         append("Phím: $keyCount lần · TB ${if (keyCount > 0) keySum / keyCount else 0}ms · 95% ${percentile(keyHist, keyCount, 0.95)} · chậm nhất ${keyMax}ms\n")
         append("Space: $spaceCount lần · TB ${if (spaceCount > 0) spaceSum / spaceCount else 0}ms · 95% ${percentile(spaceHist, spaceCount, 0.95)} · chậm nhất ${spaceMax}ms\n")
-        append("Chữ cái: $letters · xoá ngay sau chữ (có thể chạm nhầm): $quickDeletes (${pct(quickDeletes, letters)}%)\n")
-        append("Chạm sát ranh giới: $borderTaps (${pct(borderTaps, letters)}%) · ngón lăn được giữ đúng phím: $rollKept\n")
+        append("Phím ký tự (chữ + số + dấu): $letters · xoá ngay sau ký tự (có thể chạm nhầm): $quickDeletes (${pct(quickDeletes, letters)}%)\n")
+        append("Chạm sát ranh giới (đếm lúc chạm xuống, xem vkdiag để có tỷ lệ cùng mẫu số): $borderTaps · ngón lăn được giữ đúng phím: $rollKept\n")
         append("Tự sửa: $autocorrects · bị hoàn tác: $undos\n")
         append("Chạm thường: $taps · giữ <100/100–200/200–300/300–380/≥380ms: ${tapHist.joinToString("/")}\n")
         val top = hintChars.entries.sortedByDescending { it.value }.take(3).joinToString(", ") { "${it.key}×${it.value}" }
@@ -166,7 +173,9 @@ object InputStats {
         accentOpen = sp.getLong("ao", 0); accentPick = sp.getLong("ap", 0); slides = sp.getLong("sw", 0)
         deleteAfterHint = sp.getLong("dh", 0)
         hintChars.clear()
-        sp.getString("hc", null)?.split('\u0001')?.forEach { e ->
+        // Chỉ xoá riêng danh sách ký tự phụ của bản cũ (cả trên bộ nhớ máy); mọi bộ đếm khác giữ nguyên
+        if (sp.contains(LEGACY_HINT_CHARS_KEY)) sp.edit().remove(LEGACY_HINT_CHARS_KEY).apply()
+        sp.getString(HINT_CHARS_KEY, null)?.split('\u0001')?.forEach { e ->
             val i = e.lastIndexOf('\u0002'); if (i > 0) e.substring(i + 1).toIntOrNull()?.let { hintChars[e.substring(0, i)] = it }
         }
     }
@@ -183,7 +192,7 @@ object InputStats {
             .putString("th", tapHist.joinToString(","))
             .putLong("tp", taps).putLong("hl", hintLong).putLong("lc", lpCanceled)
             .putLong("ao", accentOpen).putLong("ap", accentPick).putLong("sw", slides).putLong("dh", deleteAfterHint)
-            .putString("hc", hintChars.entries.joinToString("\u0001") { "${it.key}\u0002${it.value}" })
+            .putString(HINT_CHARS_KEY, hintChars.entries.joinToString("\u0001") { "${it.key}\u0002${it.value}" })
             .apply()
     }
 }
