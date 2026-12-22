@@ -107,6 +107,9 @@ object SpellChecker {
         // viết tắt không nguyên âm (SĐT, ĐH, TP) → giữ đúng chữ đã ghép
         if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return res
         if (res == null && dupToneMid && restore != null && !Lexicon.isReal(lower)) return restore
+        // (C1) Viết hoa GIỮA câu, không có trong từ điển nhưng gõ đúng kiểu Telex ra âm tiết Việt (Huees → Huế, Thuyf → Thuỳ,
+        // Nhown → Nhơn): tên người / địa danh Việt → giữ chữ đang hiện. Phím gốc là từ tiếng Anh (res == raw) thì vẫn trả lại phím gốc.
+        if (prev != null && rawReliable && (res == null || !res.equals(raw, ignoreCase = true)) && isVietnameseName(word, raw, lower)) return null
         // Viết hoa GIỮA câu mà không phải chữ Việt có thật → tên riêng / thương hiệu (Oppo, Gojek, Messi):
         // giữ đúng các phím đã gõ, không "sửa" thành chữ Việt
         if (prev != null) return restore ?: res?.takeIf { it.equals(raw, ignoreCase = true) }
@@ -132,6 +135,64 @@ object SpellChecker {
             if (n1 > 1 && n2 > 1) return restore
         }
         return res
+    }
+
+    /** Địa danh Việt viết khác quy tắc âm tiết thông thường (k đứng trước a, k cuối chữ). */
+    private val ODD_VIETNAMESE_NAMES = setOf("kạn", "đắk", "lắk")
+
+    /**
+     * Âm tiết không có trong từ điển nhưng có trong tên đơn vị hành chính hoặc tên người Việt, mà cách gõ Telex lại trông giống
+     * tên nước ngoài ("Thuys", "Ngaix", "Nhown" ~ "Sims", "Nix", "Lown"). Chỉ thêm khi: có trong nguồn tên Việt VÀ phím gốc
+     * không trùng tên nước ngoài thường gặp. Chữ có bằng chứng tiếng Việt rõ (Quynhf, Huwowngf, Ddoaif) không cần ghi ở đây.
+     */
+    private val AMBIGUOUS_VIETNAMESE_NAMES = (
+        "bính bẩu bống bủng cháng chéng chũ chơn chếu cơi doãn dõng dăng dĩnh dơng dẩn dậu giát giói gấm huế hẩu " +
+        "khơng khủa lũm lơng lản lếch lếu lống mão mươn ngoã ngãi ngảo ngối ngổ nhơn nánh núa nưa nẫm nếnh phổng pác " +
+        "pán púch púng păm păng pơng pấc pếch quơn rí rĩnh sính sốp thuý thín thíp toản tría trảng trấp tó " +
+        "tũm tũn tơi tủa tủng vưu xím xín xú ơm ảng ỷ "
+    ).trim().split(' ').toSet()
+
+    /**
+     * (C1) Chữ đang hiện [lower] là âm tiết Việt và phím gốc [raw] cho thấy người dùng chủ ý gõ tiếng Việt.
+     * Gõ đúng kiểu Telex là điều kiện CẦN, chưa đủ: "Mens", "Nix", "Lees" cũng đúng kiểu Telex. Vì vậy:
+     *  - bằng chứng rõ (dấu huyền / nặng, có đ, ơ/ư/ă kèm dấu thanh, iê/uô…): giữ chữ Việt;
+     *  - bằng chứng yếu (dấu s/r/x cuối chữ, chỉ có w, dấu nằm giữa hai nguyên âm): chỉ giữ khi là tên Việt đã biết,
+     *    còn lại trả về phím đã gõ. Nhờ vậy tên nước ngoài chưa từng gặp cũng được bảo vệ, không cần liệt kê.
+     */
+    private fun isVietnameseName(word: String, raw: String, lower: String): Boolean {
+        if (raw.isEmpty()) return false
+        if (lower in ODD_VIETNAMESE_NAMES) return true
+        if (!rareButValid(word, raw, lower)) return false
+        val r = raw.lowercase()
+        if (r[0] == 'w' || Lexicon.englishRank(r) in 0 until 12000) return false // Wix; Or, Ex, Toes
+        val nfd = java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
+        val toneAt = nfd.indexOfFirst { it in TONE_MARKS }
+        val bare = java.text.Normalizer.normalize(nfd.filter { it !in TONE_MARKS }, java.text.Normalizer.Form.NFC)
+        val marks = bare.count { it in "ăâêôơưđ" }
+        val key = if (toneAt < 0) null else "sfrxj"[TONE_MARKS.indexOf(nfd[toneAt])]
+        val i = if (key == null) -1 else r.lastIndexOf(key)
+        if (key != null && i < 0) return false // phím gốc không khớp chữ đang hiện
+        val rest = if (key == null) r else r.removeRange(i, i + 1)
+        // bỏ phím dấu thanh ra, phần còn lại phải là đúng các chữ cái + phím mũ/móc, không có phím nào bị nuốt; mũ và đ phải gõ liền nhau
+        if (rest.fold("") { w, c -> VietnameseTelexEngine.process(w, c) } != bare || rest.length > bare.length + marks) return false
+        val split = listOf('â' to "aa", 'ê' to "ee", 'ô' to "oo", 'đ' to "dd").any { (c, keys) -> c in bare && keys !in rest }
+        if (split) return false
+
+        val known = lower in AMBIGUOUS_VIETNAMESE_NAMES || ToneStyle.alt(lower) in AMBIGUOUS_VIETNAMESE_NAMES // Ngoã = Ngõa
+        if ("dd" in rest || Regex("[iuy](aa|ee|oo)").containsMatchIn(r)) return true // Đoài, Uông, Thuột
+        if (key == null) return known // Nhơn; còn Hwa, Lown, Boon thì không
+        val hooked = Regex("[aou]w").containsMatchIn(r.substring(0, i)) // ă/ơ/ư gõ trước dấu thanh: Hường, Hợi
+        val after = r.substring(i + 1)
+        return when {
+            // hai nguyên âm giống nhau bị dấu chen giữa (Huese): phải có i/u/y đứng trước; "Gasam", "Nasa" thì không
+            i >= 1 && after.isNotEmpty() && r[i - 1] == after[0] -> i >= 2 && r[i - 2] in "iuy" && known
+            after.any { it in "aeiouy" } -> hooked || known // dấu giữa hai nguyên âm: Howji, Huese, Ngaxi; còn Doji, Mora thì không
+            hooked || key in "fj" -> true // Thuyf, Quyfnh, Thanhj
+            after.isEmpty() -> known // Thuys, Doanx; còn Mens, Nix, Lees, Peer thì không
+            key == 'x' || after == "ng" || after == "nh" -> true // Doaxn, Boosng
+            key == 's' && (after == "n" || marks > 0 && after != "t" && after != "ch") -> true // Xisn, Gaasm; còn Bost, Gaasch thì không
+            else -> known
+        }
     }
 
     /**
@@ -310,6 +371,7 @@ object SpellChecker {
 
     /** Từ tiếng Anh thông dụng (≥ 3 chữ, nằm trong ~12.000 từ phổ biến nhất). */
     /** Thử đổi 1 phím trong chuỗi phím đã gõ sang phím kề bên; chọn từ Việt phổ biến nhất (≥ 30 lần). */
+    private const val TONE_MARKS = "\u0301\u0300\u0309\u0303\u0323" // sắc huyền hỏi ngã nặng, theo thứ tự phím s f r x j
     private val TONE_SAC = "áắấéếíóốớúứý"
     private val TONE_NANG = "ạặậẹệịọộợụựỵ"
 

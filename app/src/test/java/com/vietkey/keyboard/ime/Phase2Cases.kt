@@ -215,6 +215,86 @@ object Phase2Cases {
         }
         // M11. Chữ dính số / # / @
         for (w in listOf("ios17", "sony7", "asus5", "#oppo", "@messi")) bug("M11", w, w) { mid(w) }
+
+        // ============================================================ BƯỚC 1 (thêm khi sửa C1)
+        // C1B. Tên Việt viết hoa giữa câu, dấu muộn và dấu sớm
+        for ((late, early, n) in listOf(
+            Triple("Thuyf", "Thuyf", "Thuỳ"), Triple("Quynhf", "Quyfnh", "Quỳnh"), Triple("Doanx", "Doaxn", "Doãn"),
+            Triple("Thanhj", "Thajnh", "Thạnh"), Triple("Thuootj", "Thuoojt", "Thuột"), Triple("Thinf", "Thifn", "Thìn"),
+            Triple("Naamj", "Naajm", "Nậm"), Triple("Boongs", "Boosng", "Bống"), Triple("Tuaats", "Tuaast", "Tuất"),
+            Triple("Howij", "Howji", "Hợi"), Triple("Ngaix", "Ngaxi", "Ngãi"), Triple("Maox", "Maxo", "Mão"), Triple("Kanj", "Kajn", "Kạn"),
+        )) for (k in listOf(late, early).distinct()) ok("C1B", "$k thành $n giữa câu", n) { mid(k) }
+        for ((k, n) in listOf(
+            "Uoong" to "Uông", "Vuwu" to "Vưu", "Chuwr" to "Chử", "Yr" to "Ỷ", "Hoef" to "Hoè", "Huowngf" to "Hường",
+            "HUEES" to "HUẾ", "QUYNHF" to "QUỲNH", "THUYF" to "THUỲ", "Quy Nhown" to "Quy Nhơn", "Buoon Ma Thuootj" to "Buôn Ma Thuột",
+            "Nguyeenx Thij Thuyf" to "Nguyễn Thị Thuỳ", "Thuwaf Thieen Huees" to "Thừa Thiên Huế",
+        )) ok("C1B", "$k thành $n giữa câu", n) { mid(k) }
+        ok("C1B", "dấu sớm DDawsk Lawsk (dấu muộn: xem L6)", "Đắk Lắk") { mid("DDawsk Lawsk") }
+        for ((k, n) in listOf("Thuyf" to "Thùy", "Huees" to "Huế", "Quynhf" to "Quỳnh", "Hoef" to "Hòe")) ok("C1B", "đặt dấu kiểu cũ: $k thành $n", n) {
+            TestAssets.ensureLoaded()
+            VietnameseTelexEngine.modernToneStyle = false
+            try { telex(k).let { SpellChecker.correct(it, k, true, true, "chị") ?: it } } finally { VietnameseTelexEngine.modernToneStyle = true }
+        }
+        ok("C1B", "chốt bằng dấu phẩy", "Tôi thích Huế,") { Typist().type(MID).exact("Huees,").text }
+        ok("C1B", "Xoá sau khi Space chỉ xoá dấu cách", "Tôi thích Huế") { Typist().type(MID).exact("Huees <").text }
+        ok("C1B", "app không báo vùng soạn", "Tôi thích Huế ") { Typist(FakeEditor(reportsRegion = false)).type(MID).exact("Huees ").text }
+        ok("C1B", "học đúng chữ 'huế'", "huế=1") { Typist().type(MID).exact("Huees "); "huế=${UserDict.count("huế")}" }
+
+        // NGOAI. Tên nước ngoài / thương hiệu mà Telex tình cờ ghép ra âm tiết Việt: phải giữ nguyên giữa câu
+        for (n in listOf(
+            "Lisa", "Rosa", "Nora", "Luis", "Mora", "Bern", "Kern", "Dorn", "Bosch", "Bose", "Choco", "Momo", "Doji", "Muji", "Dior", "Hermes",
+            "Musk", "Wix", "Kors", "Boon", "Quora", "Sonos", "Pixar", "Oreo", "Vern", "Loren", "Sacha", "Soto", "Rojas", "Bono",
+            "Toes", "Or", "Ex", "MUJI", "BOSCH",
+        )) ok("NGOAI", "$n giữa câu", n) { mid(n) }
+        // C1R. Cái giá của việc sửa C1: phím gõ trùng khít kiểu Telex Việt (Mens ≡ Xins → Xín) nên không phân biệt được
+        for (n in listOf("Mens", "Sims", "Nix", "Sax", "Lees")) bug("C1R", "$n giữa câu", n) { mid(n) }
+
+        // L6. Dấu thanh gõ cuối chữ có k cuối: chỉ ghi nhận, chưa sửa
+        for ((k, n) in listOf("ddawks" to "đắk", "lawks" to "lắk", "DDawks Lawks" to "Đắk Lắk")) bug("L6", "$k thành $n", n) { mid(k) }
+
+        // ============================================================ RÀ SOÁT BƯỚC 1: toàn bộ tên đã phát hiện
+        // TENC1: đổi từ đúng thành sai do sửa C1 (viết hoa chữ đầu và VIẾT HOA cả chữ)
+        val brokenByC1 = listOf(
+            "Mens", "Chas", "Hwa", "Bair", "Baur", "Bays", "Bias", "Boer", "Boes", "Byas", "Coons", "Deems", "Dias", "Dyar",
+            "Gies", "Giese", "Giesen", "Hawn", "Hoops", "Laux", "Lees", "Loar", "Lor", "Lown", "Mans", "Mims", "Moats", "Moos",
+            "Nair", "Nees", "Nims", "Nix", "Ochs", "Peer", "Peets", "Pons", "Raasch", "Rees", "Roos", "Ros", "Ruf", "Ruis", "Sax",
+            "Sias", "Sims", "Teems", "Thoms", "Truax",
+        )
+        for (n in brokenByC1) for (w in listOf(n, n.uppercase())) bug("TENC1", "$w giữa câu", w) { mid(w) }
+        // TENCU: đã sai từ trước C1
+        val brokenBefore = listOf(
+            "Asus", "Asics", "Baseus", "Cosrx", "Haaland", "Isuzu", "Knorr", "Laos", "Mars", "Merzy", "Moon", "Nars", "Noor",
+            "Omo", "Ross", "Rust", "Sana", "Suarez", "Tess", "Vans", "Visa",
+        )
+        for (n in brokenBefore) for (w in listOf(n, n.uppercase())) bug("TENCU", "$w giữa câu", w) { mid(w) }
+        // Viết thường: C1 không can thiệp. Bỏ qua tên mà chữ Telex là chữ Việt có thật (laos → "láo", visa → "vía"): không có
+        // đáp án đúng duy nhất nếu chỉ nhìn một chữ, xem danh sách "chưa phân loại chắc chắn" trong báo cáo.
+        val realWord = setOf("Cosrx", "Laos", "Mars", "Moon", "Nars", "Noor", "Omo", "Rust", "Sana", "Vans", "Visa")
+        for (n in brokenByC1 + (brokenBefore - realWord)) bug("TENTHUONG", "${n.lowercase()} giữa câu", n.lowercase()) { mid(n.lowercase()) }
+
+        // DIEUKIEN. Từng nhánh điều kiện nhận diện tên Việt (giữa câu)
+        for ((k, n) in listOf(
+            "Quynhf" to "Quỳnh", "Quyfnh" to "Quỳnh", "Huese" to "Huế", "Howji" to "Hợi", "Huongwf" to "Hường", "Huwongf" to "Hường",
+            "Dduwowmj" to "Đượm", "Dduwowjm" to "Đượm", "Thuootj" to "Thuột", "Uoong" to "Uông", "Nhonw" to "Nhơn",
+        )) ok("DIEUKIEN", "gõ đúng kiểu Telex: $k", n) { mid(k) }
+        for (k in listOf(
+            "Gasam", "Gamas", "Gasma", // mũ gõ rời
+            "Rija", "Doji", "Mora", "Lisa", // dấu giữa hai nguyên âm, không có mũ/móc
+            "Thuotoj", "Huwowgnf", "Thuwajn", "Hwuowngf", // phím đảo lung tung
+            "Bern", "Bost", "Bosch", // dấu trước cụm phụ âm kiểu nước ngoài
+        )) ok("DIEUKIEN", "không đủ bằng chứng thì giữ phím gốc: $k", k) { mid(k) }
+        for ((k, n) in listOf("Thuysf" to "Thuỳ", "Thuyfs" to "Thuý", "Quysnhf" to "Quỳnh"))
+            bug("DIEUKIEN2", "gõ nhầm dấu rồi gõ lại dấu khác: $k", n) { mid(k) }
+        // phím gốc rỗng / đã có dấu / lẫn ký tự lạ (app chốt chữ giữa chừng): không đáng tin → giữ chữ đang hiện
+        for ((w, raw) in listOf("Huế" to "", "Huế" to "Huế", "Huế" to "Huê", "Huế" to "Huee1s", "Kạn" to ""))
+            ok("DIEUKIEN", "phím gốc không đáng tin: '$raw'", w) { TestAssets.ensureLoaded(); SpellChecker.correct(w, raw, true, true, "cái") ?: w }
+        ok("DIEUKIEN", "đặt dấu kiểu cũ: Ngoax thành Ngõa", "Ngõa") {
+            TestAssets.ensureLoaded()
+            VietnameseTelexEngine.modernToneStyle = false
+            try { telex("Ngoax").let { SpellChecker.correct(it, "Ngoax", true, true, "cái") ?: it } } finally { VietnameseTelexEngine.modernToneStyle = true }
+        }
+        // VIETTAT. Từ viết tắt VIẾT HOA giữa câu mà Telex tình cờ ghép ra âm tiết Việt (só, ủ, sả, pú): phải giữ nguyên
+        for (w in listOf("SOS", "UR", "SAR", "PUS")) ok("VIETTAT", "$w giữa câu", w) { mid(w) }
         return out
     }
 }
