@@ -58,6 +58,11 @@ class VietKeyIME : InputMethodService(),
     private val composing = StringBuilder()
     /** Chuỗi phím gốc người dùng đã gõ cho từ hiện tại (để khôi phục từ tiếng Anh). */
     private val rawKeys = StringBuilder()
+    /**
+     * Phím dấu thanh (s f r x j) gần nhất trong từ đang gõ: (chữ TRƯỚC khi bấm, chữ SAU khi bấm), vd ("khô", "khồ").
+     * null = dấu có sẵn (chữ kéo về từ ô nhập) hoặc đã gõ tiếp làm chữ thay đổi → Xoá như thường. Chỉ dùng cho phím Xoá.
+     */
+    private var toneStep: Pair<String, String>? = null
     private var telex = true
 
     /**
@@ -440,6 +445,9 @@ class VietKeyIME : InputMethodService(),
                 // lệnh kiểm thử (vkstat / vkreset): hiện nguyên phím, Telex không ghép dấu ("vkrết")
                 val newWord = if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
                     else VietnameseTelexEngine.process(composing.toString(), ch)
+                val old = composing.toString()
+                toneStep = if (ch.lowercaseChar() in "sfrxj" && newWord != old && newWord.length == old.length) old to newWord
+                    else toneStep?.takeIf { newWord.startsWith(it.second) }
                 lastAutocorrect = null
                 composing.setLength(0)
                 composing.append(newWord)
@@ -676,7 +684,17 @@ class VietKeyIME : InputMethodService(),
             }
         }
         if (composing.isNotEmpty()) {
-            composing.setLength(composing.length - 1)
+            val step = toneStep?.takeIf { composing.toString() == it.second }
+            if (step != null && step.first.last() != step.second.last()) {
+                // chữ cuối đang mang đúng dấu vừa gõ → bỏ DẤU trước ("khồ" → "khô"), Xoá lần nữa mới bỏ chữ
+                composing.setLength(0)
+                composing.append(step.first)
+                toneStep = null
+            } else {
+                composing.setLength(composing.length - 1)
+                // step khác null ở đây = phím dấu gõ SAU chữ vừa cắt (k-h-o-o-n-f: "khồn" → "khồ") → cắt cặp đã nhớ theo cho khớp
+                if (step != null) toneStep = if (composing.isEmpty()) null else step.first.dropLast(1) to step.second.dropLast(1)
+            }
             // không suy ngược được phím gốc → coi từ hiện tại là phím gốc
             rawKeys.setLength(0)
             rawKeys.append(composing)
@@ -763,6 +781,7 @@ class VietKeyIME : InputMethodService(),
         shown = ""
         composing.setLength(0)
         rawKeys.setLength(0)
+        toneStep = null
         ambiguous.clear()
     }
 
