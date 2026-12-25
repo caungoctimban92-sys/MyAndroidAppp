@@ -270,7 +270,13 @@ class VietKeyIME : InputMethodService(),
             val expect = if (directMode) shown else composing.toString()
             val before = currentInputConnection?.getTextBeforeCursor(expect.length, 0)?.toString()
             if (expect.isNotEmpty() && before == expect) {
-                if (!directMode) { directMode = true; shown = expect }
+                if (!directMode) {
+                    // Báo cáo -1 có thể là báo cáo CŨ (của lần Space trước, tới trễ) hoặc app giấu vùng soạn: vùng soạn có thể vẫn còn.
+                    // Phải kết thúc nó trước, vì deleteSurroundingText bỏ qua vùng soạn và sẽ xoá nhầm chữ đứng trước từ đang gõ.
+                    currentInputConnection?.finishComposingText()
+                    directMode = true
+                    shown = expect
+                }
                 return
             }
         }
