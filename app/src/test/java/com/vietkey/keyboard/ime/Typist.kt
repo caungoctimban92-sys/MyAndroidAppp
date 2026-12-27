@@ -203,6 +203,13 @@ class Typist(val editor: FakeEditor = FakeEditor(), telexOn: Boolean = true, kee
 
     fun exact(keys: String) = type(keys, autoShift = false)
     fun tapSuggestion(word: String): Typist { ime.onSuggestionClicked(word); appReportsSelection(1000); return this }
+    /** 3 ô gợi ý cho từ đang gõ, "*" trước ô giữa nếu in đậm (tính bằng đúng hàm của bàn phím; không vẽ giao diện). */
+    @Suppress("UNCHECKED_CAST")
+    fun bar(): String {
+        val job = VietKeyIME::class.java.getDeclaredMethod("suggestionJob").apply { isAccessible = true }.invoke(ime)
+        val (list, bold) = (job as (() -> Boolean) -> Pair<List<String>, Boolean>?)({ false })!!
+        return "${list[0]} | ${if (bold) "*" else ""}${list[1]} | ${list[2]}"
+    }
     fun moveCursorTo(pos: Int): Typist { editor.cursor = pos; appReportsSelection(1000); return this }
     fun hideKeyboard(): Typist { ime.onFinishInputView(false); appReportsSelection(1000); return this }
 }

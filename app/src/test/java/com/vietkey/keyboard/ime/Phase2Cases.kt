@@ -76,10 +76,16 @@ object Phase2Cases {
 
         // Tên riêng / thương hiệu gõ đúng hoa-thường
         for (n in listOf(
-            "Oppo", "OPPO", "TikTok", "Tiktok", "tiktok", "iPhone", "iphone", "iOS", "eBay", "Sony", "Samsung", "Messi", "Vietjet",
+            "Oppo", "OPPO", "TikTok", "iPhone", "iOS", "eBay", "Sony", "Samsung", "Messi", "Vietjet",
             "Vietcombank", "YouTube", "Facebook", "GitHub", "Shopee", "Lazada", "Canva", "Netflix", "Yamaha", "Xiaomi", "Jessica",
             "PayPal", "ChatGPT", "Excel", "Coca", "Nike", "Zalo",
-        )) ok("TEN", "$n giữa câu", n) { mid(n) }
+        )) {
+            ok("TEN", "$n giữa câu", n) { mid(n) }
+            // ĐỔI KỲ VỌNG ở bản 1.0.50 (TEN-04, TEN-05, TEN-07), chủ dự án duyệt 27/12/2026: trước đây gõ sao giữ vậy ("tiktok" → "tiktok");
+            // thử trên máy thật thấy người dùng không bấm Shift giữa chữ nhưng vẫn muốn đúng tên → Space tự viết "TikTok", "iPhone".
+            if (n == "TikTok") for (k in listOf("Tiktok", "tiktok")) ok("TEN", "$k giữa câu", "TikTok") { mid(k) }
+            if (n == "iPhone") ok("TEN", "iphone giữa câu", "iPhone") { mid("iphone") }
+        }
         for (n in listOf("Oppo", "TikTok", "iPhone", "Samsung", "Messi", "Canva", "Netflix", "Facebook", "Vietjet"))
             ok("TEN", "$n đầu câu", n) { start(n) }
         ok("TEN", "Oppoo: o thứ hai là phím bỏ mũ", "Oppo") { mid("Oppoo") }
@@ -104,7 +110,9 @@ object Phase2Cases {
         // Hoàn tác, Xoá, gợi ý, học từ
         ok("HOANTAC", "Xoá ngay sau khi Space tự sửa", "Tôi khôgn") { sentence("tooi khoogn <") }
         ok("HOANTAC", "hoàn tác thì gỡ chữ đã học", "không=0") { sentence("tooi khoogn <"); "không=${UserDict.count("không")}" }
-        ok("HOANTAC", "hoàn tác 2 lần thì không sửa nữa", "Khôgn khôgn khôgn ") { sentence("khoogn < khoogn < khoogn ") }
+        // ĐỔI KỲ VỌNG ở bản 1.0.50 (HOANTAC-03), chủ dự án duyệt 27/12/2026: trước đây lần thứ ba giữ "khôgn"; thử trên máy thật thấy
+        // bàn phím học nhầm lỗi gõ này thành từ riêng, mất luôn gợi ý "không". Hoàn tác vẫn trả lại chữ cũ của lần đó, nhưng lần sau vẫn sửa.
+        ok("HOANTAC", "hoàn tác 2 lần 'khôgn' thì lần sau vẫn sửa", "Khôgn khôgn không ") { sentence("khoogn < khoogn < khoogn ") }
         ok("XOA", "Xoá trong chữ Việt rồi gõ tiếp", "Bạn ") { sentence("banhj< ") }
         for ((k, n) in listOf("Oppp<o" to "Oppo", "Canvs<a" to "Canva", "Sonu<y" to "Sony", "Facebool<k" to "Facebook"))
             ok("XOA", "gõ nhầm rồi Xoá giữa tên: $k", n) { mid(k) }

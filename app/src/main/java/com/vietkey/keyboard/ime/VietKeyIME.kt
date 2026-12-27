@@ -64,6 +64,11 @@ class VietKeyIME : InputMethodService(),
      * null = dấu có sẵn (chữ kéo về từ ô nhập) hoặc đã gõ tiếp làm chữ thay đổi → Xoá như thường. Chỉ dùng cho phím Xoá.
      */
     private var toneStep: Pair<String, String>? = null
+    /**
+     * Tên bị Telex ghép mũ từ xa đang được HIỆN đúng phím đã gõ: (chữ đang hiện "Oppo", chữ Telex "Ôpp").
+     * Gõ tiếp thì Telex tính trên chữ thứ hai, nên "betes" vẫn ra "bết". Chỉ có hiệu lực khi [composing] còn đúng chữ đang hiện.
+     */
+    private var literal: Pair<String, String>? = null
     private var telex = true
 
     /**
@@ -371,7 +376,7 @@ class VietKeyIME : InputMethodService(),
 
     private fun chooseKeyInner(primary: Key, alt: Key): Key {
         if (searchActive || composing.isEmpty() || isPasswordField() || isNoCorrectField() || !settings.autoCorrect) return primary
-        val word = composing.toString()
+        val word = telexWord()
         if (!Lexicon.isPrefix(word)) return primary // từ đang gõ đã lạ sẵn → không đoán
         fun next(k: Key): String {
             val c = k.label.firstOrNull() ?: return word
@@ -454,8 +459,8 @@ class VietKeyIME : InputMethodService(),
                 rawKeys.append(ch)
                 // lệnh kiểm thử (vkstat / vkreset): hiện nguyên phím, Telex không ghép dấu ("vkrết")
                 val newWord = if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
-                    else VietnameseTelexEngine.process(composing.toString(), ch)
-                val old = composing.toString()
+                    else VietnameseTelexEngine.process(telexWord(), ch)
+                val old = telexWord()
                 toneStep = if (ch.lowercaseChar() in "sfrxj" && newWord != old && newWord.length == old.length) old to newWord
                     else toneStep?.takeIf { newWord.startsWith(it.second) }
                 lastAutocorrect = null
@@ -465,6 +470,13 @@ class VietKeyIME : InputMethodService(),
                 if (!isNoCorrectField() && shiftState != ShiftState.CAPS && rawKeys.any { it.isLowerCase() } && lowerFirst(rawKeys.toString()) != null) {
                     composing.setCharAt(0, composing[0].lowercaseChar())
                     rawKeys.setCharAt(0, rawKeys[0].lowercaseChar())
+                }
+                // "Oppo" gõ đủ chữ là hiện ngay "Oppo" (không phải "Ôpp"), không chờ Space
+                literal = null
+                if (staysAsTyped(composing.toString(), rawKeys.toString())) {
+                    literal = rawKeys.toString() to composing.toString()
+                    composing.setLength(0)
+                    composing.append(rawKeys)
                 }
                 showComposing(conn, composing)
             } else {
@@ -842,6 +854,7 @@ class VietKeyIME : InputMethodService(),
         composing.setLength(0)
         rawKeys.setLength(0)
         toneStep = null
+        literal = null
         ambiguous.clear()
     }
 
@@ -867,17 +880,18 @@ class VietKeyIME : InputMethodService(),
             val raw = rawKeys.toString()
             val loose = SpellChecker.isLooseHat(word, raw)
             val plain = isNoCorrectField() // ô không gợi ý: không tự sửa, chỉ trả lại phím đã gõ
+            val asTyped = isLiteral() // đang hiện đúng phím đã gõ ("Oppo") → giữ nguyên
             val caseFix = if (plain) null else lowerFirst(raw)
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa. "ôpp" ghi từ lần hoàn tác cũ thì không giữ.
             val rawKnown = loose && settings.learnHabits && UserDict.isKnown(raw)
             val keep = !loose && settings.learnHabits && UserDict.isKnown(word)
-            if (!keep && !plain) InputStats.precompute(SpellChecker.isPrecomputed(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev))
-            val spell = if (plain) raw.takeIf { loose }
-                else caseFix ?: if (rawKnown) raw else if (keep) null else SpellChecker.correct(
+            if (!keep && !plain && !asTyped) InputStats.precompute(SpellChecker.isPrecomputed(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev))
+            val spell = if (asTyped) null else if (plain) raw.takeIf { loose }
+                else caseFix ?: brandForm(raw) ?: if (rawKnown) raw else if (keep) null else SpellChecker.correct(
                 word, raw, settings.autoCorrect, settings.restoreEnglish, ctxPrev
             )
             // từ có thật nhưng hiếm, và chỉ cần đổi 1 phím chạm sát ranh giới là ra từ rất phổ biến → đổi
-            val touchFix = if (plain || keep || spell != null || !settings.autoCorrect || WordPairs.has(ctxPrev, word)) null
+            val touchFix = if (asTyped || plain || keep || spell != null || !settings.autoCorrect || WordPairs.has(ctxPrev, word)) null
                 else touchCorrection(word)
             val fixed = spell ?: touchFix
             if (fixed != null && fixed != word) {
@@ -930,6 +944,24 @@ class VietKeyIME : InputMethodService(),
     /** "IPhone" (Shift tự bật) → "iPhone", kể cả tên người dùng tự học; null = không phải loại tên này. */
     private fun lowerFirst(raw: String): String? =
         SpellChecker.lowerFirstForm(raw, if (settings.learnHabits) UserDict.formOf(raw) else null)
+
+    /** "tiktok" → "TikTok", "Iphone" → "iPhone"; null nếu tắt tự sửa hoặc người dùng đã hoàn tác chữ này 2 lần. */
+    private fun brandForm(raw: String): String? =
+        if (!settings.autoCorrect) null
+        else SpellChecker.brandForm(raw)?.takeUnless { settings.learnHabits && UserDict.isRejected(raw) }
+
+    /** [composing] đang hiện đúng phím đã gõ thay cho chữ Telex ghép mũ từ xa. */
+    private fun isLiteral() = literal?.first == composing.toString()
+
+    /** Chữ để Telex tính tiếp: bình thường là chữ đang hiện. */
+    private fun telexWord(): String = literal?.takeIf { it.first == composing.toString() }?.second ?: composing.toString()
+
+    /** Bấm Space lúc này có trả lại đúng phím đã gõ không ([word] = "Ôpp", [raw] = "Oppo"). Dùng cùng cách tính với [commitComposing]. */
+    private fun staysAsTyped(word: String, raw: String): Boolean {
+        if (!SpellChecker.isLooseHat(word, raw)) return false
+        if (isNoCorrectField() || settings.learnHabits && UserDict.isKnown(raw)) return true
+        return SpellChecker.correct(word, raw, settings.autoCorrect, settings.restoreEnglish, ctxPrev) == raw
+    }
 
     /** "kình" (chạm sát m/k) → "mình": từ mới phổ biến hơn ≥ 30 lần thì mới đổi. */
     private fun touchCorrection(word: String): String? {
@@ -1031,6 +1063,21 @@ class VietKeyIME : InputMethodService(),
             r.setSuggestions(next.map { w -> if (cap && w.drop(1).none { it.isUpperCase() }) w.replaceFirstChar { it.uppercaseChar() } else w }, prediction = true)
             return
         }
+        val job = suggestionJob()
+        suggestExec.execute {
+            if (seq != suggestSeq) return@execute // đã có phím mới → bỏ qua lượt cũ
+            val (list, bold) = job { seq != suggestSeq } ?: return@execute
+            mainHandler.post {
+                if (seq == suggestSeq && root === r) r.setSuggestions(list, correction = bold)
+            }
+        }
+    }
+
+    /**
+     * Chụp trạng thái lúc này, trả về phần tính 3 ô gợi ý cho từ đang gõ (chạy ở luồng nền): (3 ô, ô giữa là bản Space sẽ sửa → in đậm).
+     * Tham số của phần tính: đã có phím mới chưa; có rồi thì dừng giữa chừng và trả về null.
+     */
+    private fun suggestionJob(): (() -> Boolean) -> Pair<List<String>, Boolean>? {
         val word = composing.toString()
         val raw = rawKeys.toString()
         val plain = isNoCorrectField() // không hiện bản tự sửa, không hiện từ đã học
@@ -1038,22 +1085,20 @@ class VietKeyIME : InputMethodService(),
         val autoCorrect = settings.autoCorrect && !plain
         val restoreEnglish = settings.restoreEnglish
         val prevCtx = ctxPrev
-        val precompute = !isPasswordField() && !plain
-        suggestExec.execute {
-            if (seq != suggestSeq) return@execute // đã có phím mới → bỏ qua lượt cũ
+        val asTyped = isLiteral() // "Oppo": Space giữ nguyên → không hiện bản sửa in đậm
+        val brand = if (plain || isPasswordField()) null else brandForm(raw)
+        val precompute = !isPasswordField() && !plain && !asTyped && brand == null
+        return job@{ stale ->
             // tính sẵn bản tự sửa cho lúc bấm Space (lấy từ bộ nhớ, không chạy trên luồng giao diện)
             if (precompute && !(learn && UserDict.isKnown(word))) SpellChecker.correct(word, raw, autoCorrect, restoreEnglish, prevCtx)
-            if (seq != suggestSeq) return@execute
+            if (stale()) return@job null
             val mine = learn && UserDict.isKnown(word)
-            val fix = if (autoCorrect && !mine) SpellChecker.suggestion(word, raw)?.takeIf { it != word } else null
+            val fix = brand ?: if (autoCorrect && !mine && !asTyped) SpellChecker.suggestion(word, raw)?.takeIf { it != word } else null
             // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
             // từ người dùng hay gõ được ưu tiên trước từ điển chung
             val learned = if (learn) UserDict.suggest(word, 2) else emptyList()
             val cands = (listOfNotNull(fix) + learned + Dictionary.suggest(word, 4)).distinct().filter { it != word }
-            val list = listOf(word, cands.getOrElse(0) { "" }, cands.getOrElse(1) { "" })
-            mainHandler.post {
-                if (seq == suggestSeq && root === r) r.setSuggestions(list, correction = fix != null)
-            }
+            listOf(word, cands.getOrElse(0) { "" }, cands.getOrElse(1) { "" }) to (fix != null)
         }
     }
 

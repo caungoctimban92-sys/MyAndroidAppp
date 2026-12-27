@@ -264,6 +264,34 @@ object SpellChecker {
             it[0].isLowerCase() && it != raw && it.replaceFirstChar(Char::uppercaseChar) == raw
         }
 
+    /** Thương hiệu tự viết đúng kiểu hoa–thường khi gõ không bấm Shift giữa chữ. */
+    private val BRANDS = listOf("TikTok", "iPhone").associateBy { it.lowercase() }
+
+    /**
+     * "tiktok" / "Tiktok" → "TikTok", "iphone" / "Iphone" → "iPhone". Chỉ khi chữ hoa (nếu có) nằm ở chữ đầu:
+     * "TIKTOK" hay kiểu viết hoa khác là người dùng cố ý → null.
+     */
+    fun brandForm(raw: String): String? =
+        BRANDS[raw.lowercase()]?.takeIf { it != raw && raw.drop(1).none(Char::isUpperCase) }
+
+    /** Từ đúng phải phổ biến từ mức này thì mới coi chữ đảo phím là lỗi gõ rõ ràng. */
+    private const val CLEAR_TYPO_MIN = 1500
+
+    /**
+     * Lỗi gõ RÕ RÀNG, không bao giờ được nhớ thành từ riêng: chữ có dấu tiếng Việt, sai cấu tạo, không có trong từ điển,
+     * và chỉ cần đổi chỗ hai chữ cái liền nhau là ra từ rất phổ biến ("khôgn" → "không", "nhữgn" → "những").
+     * Tên riêng, tiếng Anh, viết tắt (đc), chữ kéo dài (yêuu), chữ thiếu phím (khôg) KHÔNG thuộc loại này → vẫn học được.
+     */
+    fun isClearTypo(word: String): Boolean {
+        if (!Lexicon.loaded || word.length !in 3..8) return false
+        val w = word.lowercase()
+        if (Dictionary.removeDiacritics(w) == w || w in KEEP || w in ODD_VIETNAMESE_NAMES) return false
+        if (Lexicon.isReal(w) || VietnameseTelexEngine.isValidSyllable(w)) return false
+        return (0 until w.length - 1).any { i ->
+            w[i] != w[i + 1] && Lexicon.count(w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2)) >= CLEAR_TYPO_MIN
+        }
+    }
+
     /** Chữ → chuỗi phím Telex ("người" → "nguwowif"), để so độ gần với phím đã gõ. */
     private fun toTelexKeys(w: String): String {
         val nfd = java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD)
