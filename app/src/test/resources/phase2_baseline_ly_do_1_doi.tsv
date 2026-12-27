@@ -1,0 +1,48 @@
+id	truoc	sau	commit	ly_do
+TEN-04	PASS: Tiktok	PASS: TikTok	4a2bc4a	Đổi kỳ vọng, duyệt 27/12/2026: Space tự viết TikTok khi không bấm Shift giữa chữ
+TEN-05	PASS: tiktok	PASS: TikTok	4a2bc4a	Đổi kỳ vọng, duyệt 27/12/2026: Space tự viết TikTok khi không bấm Shift giữa chữ
+TEN-07	PASS: iphone	PASS: iPhone	4a2bc4a	Đổi kỳ vọng, duyệt 27/12/2026: Space tự viết iPhone khi không bấm Shift giữa chữ
+HOANTAC-03	PASS: Khôgn khôgn khôgn	PASS: Khôgn khôgn không	4a2bc4a	Đổi kỳ vọng, duyệt 27/12/2026: "khôgn" là lỗi gõ rõ ràng, không được nhớ thành từ riêng
+C1-01	FAIL: Huees	PASS: Huế	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-02	FAIL: Huese	PASS: Huế	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-03	FAIL: Quynhf	PASS: Quỳnh	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-04	FAIL: Quyfnh	PASS: Quỳnh	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-05	FAIL: Thuyf	PASS: Thuỳ	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-06	FAIL: Quy Nhown	PASS: Quy Nhơn	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-07	FAIL: Thuys	PASS: Thuý	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-08	FAIL: Huwowngf	PASS: Hường	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-09	FAIL: Huwowfng	PASS: Hường	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-10	FAIL: Doanx	PASS: Doãn	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-11	FAIL: Quảng Ngaix	PASS: Quảng Ngãi	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-12	FAIL: Bà Riaj	PASS: Bà Rịa	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-13	FAIL: Bắc Kanj	PASS: Bắc Kạn	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+C1-14	FAIL: huees=1	PASS: huees=0	fb8d92f	Đã sửa lỗi C1: giữ tên Việt viết hoa giữa câu
+H2-01	FAIL: Mua ôpp	PASS: Mua oppo	3fdccfe	Đã sửa lỗi H2 (đợt 1): hoàn tác trả về đúng phím đã gõ
+H2-02	FAIL: Mua mêm	PASS: Mua meme	3fdccfe	Đã sửa lỗi H2 (đợt 1): hoàn tác trả về đúng phím đã gõ
+H2-03	FAIL: Ôpp	PASS: Oppo	3fdccfe	Đã sửa lỗi H2 (đợt 1): hoàn tác trả về đúng phím đã gõ
+H4-01	FAIL: hoang.nguyên@fpt.com	PASS: hoang.nguyen@fpt.com	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H4-02	FAIL: linh.phạm@gmail.com	PASS: linh.pham@gmail.com	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H4-03	FAIL: khanh.le@bác.com.vn	PASS: khanh.le@abc.com.vn	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H4-04	FAIL: hoang.nguyên@fpt.com	PASS: hoang.nguyen@fpt.com	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H4-05	FAIL: ốp.com	PASS: oppo.com	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H4-06	FAIL: không	PASS: khôgn	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H4-07	FAIL: 1	PASS: 0	3fdccfe	Đã sửa lỗi H4 (đợt 1, đợt 2 tắt hẳn ở email/web): không tự sửa, không học ở ô email, web, không gợi ý
+H5-01	FAIL: Tôi khôgnkhông	PASS: Tôi không	31e2438	Đã sửa lỗi H5: bấm gợi ý thì thay chữ đang gõ
+H6-01	FAIL: Viểt	PASS: Vietjet	4a2bc4a	Hết lỗi nhờ hiện đúng phím đã gõ khi Telex ghép mũ từ xa
+H6-04	FAIL: Yamha	PASS: Yamaha	4a2bc4a	Hết lỗi nhờ hiện đúng phím đã gõ khi Telex ghép mũ từ xa
+M2-07	FAIL: cộm	PASS: combo	3fdccfe	Đã sửa (đợt 1): trả lại phím đã gõ khi Telex ghép mũ từ xa
+M2-09	FAIL: ốp	PASS: oppo	3fdccfe	Đã sửa (đợt 1): trả lại phím đã gõ khi Telex ghép mũ từ xa
+M4-03	FAIL: Ếch	PASS: Excel	3fdccfe	Hết lỗi nhờ trả lại phím đã gõ khi Telex ghép mũ từ xa (đợt 1)
+M9-01	FAIL: IPhone	PASS: iPhone	3fdccfe	Đã sửa lỗi M9 (đợt 1): giữ kiểu viết iPhone
+M9-02	FAIL: IPhone	PASS: iPhone	3fdccfe	Đã sửa lỗi M9 (đợt 1): giữ kiểu viết iPhone
+M11-04	FAIL: #ốp	PASS: #oppo	3fdccfe	Hết lỗi nhờ trả lại phím đã gõ khi Telex ghép mũ từ xa (đợt 1)
+H1-01	FAIL: Anh ăn chaos	PASS: Anh ăn cháo	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-02	FAIL: Bàn chair	PASS: Bàn chải	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-03	FAIL: Nước chef	PASS: Nước chè	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-04	FAIL: Bánh test	PASS: Bánh tét	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-05	FAIL: Con bus	PASS: Con bú	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-06	FAIL: Dự this	PASS: Dự thí	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-07	FAIL: Ốc seen	PASS: Ốc sên	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-08	FAIL: Tầm tax	PASS: Tầm tã	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-09	FAIL: Mùa rest	PASS: Mùa rét	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-10	FAIL: Con bus	PASS: Con bú	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh

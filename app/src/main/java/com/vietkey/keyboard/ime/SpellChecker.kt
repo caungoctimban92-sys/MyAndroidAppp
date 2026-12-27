@@ -292,6 +292,38 @@ object SpellChecker {
         }
     }
 
+    /** Từ Anh chắc chắn đi với "is"; không gồm từ mượn hay dùng trong câu Việt ("shop í", "team í"). */
+    private val BEFORE_IS = setOf(
+        "this", "that", "it", "he", "she", "what", "who", "where", "when", "why", "how", "which", "here",
+        "everything", "something", "everyone", "someone", "nothing", "name", "life", "today", "tomorrow", "one",
+    )
+
+    /**
+     * "is" gõ Telex ra "í", mà "í" là chữ Việt hay dùng khi nhắn tin ("anh í", "cái í") → chỉ trả lại "is" khi chữ trước
+     * [prev] chắc chắn là tiếng Anh ("this is", "he is").
+     */
+    fun isEnglishIs(raw: String, prev: String?): Boolean = raw.lowercase() == "is" && prev?.lowercase() in BEFORE_IS
+
+    /** Cụm hay gặp chưa có trong vi_pairs.txt; chỉ dùng để chọn giữa chữ Việt và từ Anh gõ trùng phím. */
+    private val EXTRA_PHRASES = (
+        "con bú,cho bú,bé bú,đang bú,đòi bú,ăn cháo,nấu cháo,húp cháo,bán cháo,tô cháo,bát cháo,nồi cháo,ăn chè,uống chè,nấu chè,pha chè,ly chè," +
+        "lược chải,con sên,trời rét,gió rét,chống rét,thay tã,mặc tã,đóng tã,bỉm tã,gói tét"
+    ).split(',').toSet()
+
+    /** Cụm có trong vi_pairs.txt nhưng khi nhắn tin thì từ Anh hay gặp hơn: bắt bus, cho box, làm air, be best. */
+    private val ENGLISH_PHRASES = setOf("bắt bú", "cho bõ", "làm ải", "be bét")
+
+    /**
+     * [lower] là chữ Việt có thật, đi với chữ trước [prev] thành cụm quen thuộc, và [raw] đúng là cách gõ Telex của nó
+     * ("chair" = chải; còn "texts" không phải cách gõ "tét"). Viết hoa chữ đầu giữa câu có thể là tên riêng → không tính.
+     */
+    private fun isVietnamesePhrase(prev: String?, lower: String, raw: String): Boolean {
+        if (prev == null || !Lexicon.isReal(lower) || raw.length != toTelexKeys(lower).length) return false
+        if (raw.any { it.isUpperCase() } && raw.any { it.isLowerCase() }) return false
+        val phrase = "${prev.lowercase()} $lower"
+        return phrase in EXTRA_PHRASES || (phrase !in ENGLISH_PHRASES && WordPairs.has(prev, lower))
+    }
+
     /** Chữ → chuỗi phím Telex ("người" → "nguwowif"), để so độ gần với phím đã gõ. */
     private fun toTelexKeys(w: String): String {
         val nfd = java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD)
@@ -325,7 +357,10 @@ object SpellChecker {
         if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) {
             return if (autoCorrect && raw.length >= 4) fixMissedVowel(raw)?.let { matchCase(word, it) } else null
         }
-        if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH) return raw
+        // chữ Việt đi với chữ trước thành cụm quen thuộc ("bàn chải", "nước chè") → không đổi thành từ Anh ("chair", "chef")
+        val vietnamesePhrase = isVietnamesePhrase(prev, lower, raw)
+        if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH && !vietnamesePhrase) return raw
+        if (restoreEnglish && isEnglishIs(raw, prev)) return raw
         // gõ lặp phím dấu để bỏ dấu (maxx → max, như Laban Key) là cố ý → giữ nguyên, không tự sửa
         if (rawLower.zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
 
@@ -337,7 +372,7 @@ object SpellChecker {
             // không nhường cho từ Anh hiếm ("ồ" ← "oof" là sai)
             // (F1) chỉ trả lại khi phím gốc đáng tin và Telex đã ghép dấu / nuốt phím dấu gõ lặp giữa chữ:
             // "oppoo" → "oppo" (o thứ hai là phím bỏ mũ) giữ chữ đang hiện, không chèn lại phím bỏ mũ
-            if (restoreEnglish && raw.isNotEmpty() && raw != word && restorableRaw(word, raw) && looksEnglish(rawLower) &&
+            if (restoreEnglish && !vietnamesePhrase && raw.isNotEmpty() && raw != word && restorableRaw(word, raw) && looksEnglish(rawLower) &&
                 (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000) ||
                     (Lexicon.count(lower) < 60 && Lexicon.englishRank(rawLower) < 12000))) return raw
             if (Lexicon.isReal(lower)) return null
@@ -456,7 +491,13 @@ object SpellChecker {
         val swap = if (allowRaw) fixSwapped(raw, minCount = 100) else null
         // ngón tay to / gõ nhanh: chạm thừa phím sát bên, hoặc sót 1 phím
         val fat = if (allowRaw && allowFat) fixFatFinger(raw, prev) else null
-        val rf0 = listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
+        // Chỉ gõ một phím dấu thanh: đảo 2 phím mà giữ đúng dấu đó ("tieesgn" → "tiếng") hợp lý hơn trượt phím làm đổi dấu
+        // (g → f ra "tiền"), dù từ sau phổ biến hơn. Gõ từ hai phím dấu trở lên thì chính phím dấu có thể bị trượt → không áp dụng.
+        val typedTone = toneOf(lower)
+        val keepsTone = swap != null && slip != null && typedTone != null && raw.lowercase().count { it in "sfrxj" } == 1 &&
+            toneOf(swap) == typedTone && toneOf(slip) != typedTone
+        val rf0 = if (keepsTone) swap
+            else listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
         // trượt/đảo phím là lời giải thích tự nhiên hơn → chỉ nhường cho thừa/sót phím khi kém xa
         val rf = when {
             fat == null -> rf0
