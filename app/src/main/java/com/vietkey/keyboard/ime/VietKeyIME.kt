@@ -74,6 +74,19 @@ class VietKeyIME : InputMethodService(),
      * "Messo", Xoá → "Mes" với phím gốc "Mess", gõ "i" ra "Messi".
      */
     private val steps = ArrayList<Pair<String, String>>()
+    /**
+     * Từ đang gõ dở lúc bàn phím bị ẩn (xoay màn, gập / mở máy, sang ứng dụng khác rồi quay lại). Ô nhập chỉ giữ chữ đang hiện ("ươ"),
+     * không giữ phím đã bấm ("wo") → nhớ ở đây để gõ tiếp vẫn ra "work", không phải "ươi". Chỉ nằm trong RAM, dùng một lần.
+     */
+    private class Paused(
+        val steps: List<Pair<String, String>>, val literal: Pair<String, String>?, val toneStep: Pair<String, String>?,
+        val ctxPrev: String?, val prevWord: String?, val app: String?,
+    ) {
+        /** Chữ đã học lúc ẩn bàn phím dù chưa gõ xong → gõ tiếp thì gỡ, không thì đếm hai lần. */
+        var learned: String? = null
+        var prevForm: String? = null
+    }
+    private var paused: Paused? = null
     /** Phần còn lại của từ nằm SAU con trỏ khi sửa ở giữa từ ("toa|n" → "n"); rỗng khi gõ bình thường. */
     private var tail = ""
     private var telex = true
@@ -280,7 +293,7 @@ class VietKeyIME : InputMethodService(),
         stopListening("bàn phím ẩn")
         // bàn phím ẩn → nhả hẳn dịch vụ nhận giọng nói (không giữ kết nối tới Google chạy ngầm)
         recognizer?.let { r -> mainHandler.postDelayed({ if (!isInputViewShown && recognizer === r) { r.destroy(); recognizer = null } }, 1500) }
-        commitComposing()
+        pauseWord()
         saveUserDict()
         root?.keyboardView?.cancelAllTouches()
         TouchDiag.sensitive = false // bàn phím xem trước trong app (khi IME ẩn) không phải ô mật khẩu
@@ -484,7 +497,7 @@ class VietKeyIME : InputMethodService(),
                 if (composing.isEmpty()) {
                     tail = lettersAfterCursor(conn)
                     if (tail.isNotEmpty() && !vni && editInsideWord(conn, lettersBeforeCursor(conn), ch)) { afterLetter(); return }
-                    reattachWordBeforeCursor(conn, ch)
+                    reattachWordBeforeCursor(conn)
                 } else if (tail.isNotEmpty() && !vni && editInsideWord(conn, composing.toString(), ch)) { afterLetter(); return }
                 rawKeys.append(ch)
                 declinedShortcut = null
@@ -517,6 +530,7 @@ class VietKeyIME : InputMethodService(),
             }
             if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
         } else {
+            if (text.length == 1) resumeWord(conn)
             val hadWord = composing.isNotEmpty()
             commitComposing(correct = true)
             // tự sửa do dấu câu: Xoá ngay sau đó trả lại chữ gốc, giống như sau dấu cách
@@ -547,6 +561,41 @@ class VietKeyIME : InputMethodService(),
     private fun afterLetter() {
         if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
         updateSuggestions()
+    }
+
+    /** Chốt từ vì bàn phím bị ẩn, và nhớ phím đã gõ phòng khi người dùng gõ tiếp đúng từ đó. */
+    private fun pauseWord() {
+        val word = composing.toString()
+        val p = if (isPasswordField() || tail.isNotEmpty() || (word.isEmpty() && ctxPrev == null)) null
+            else Paused(steps.toList(), literal, toneStep, ctxPrev, prevWord, currentInputEditorInfo?.packageName)
+        val times = UserDict.count(word)
+        p?.prevForm = UserDict.formOf(word)
+        commitComposing()
+        if (word.isNotEmpty() && UserDict.count(word) > times) p?.learned = word
+        paused = p
+    }
+
+    /** [word] ngay trước con trỏ đúng là từ đang gõ dở lúc ẩn bàn phím → lấy lại phím gốc của nó vào [rawKeys], [steps]. */
+    private fun restoreKeys(p: Paused, word: String): Boolean {
+        val at = p.steps.indexOfLast { it.first == word }
+        if (at < 0) return false
+        steps += p.steps.take(at + 1)
+        rawKeys.append(p.steps[at].second)
+        literal = p.literal?.takeIf { it.first == word }
+        toneStep = p.toneStep?.takeIf { it.second == word }
+        p.learned?.let { UserDict.unlearn(it, p.prevWord, prevForm = p.prevForm) }
+        return true
+    }
+
+    /** Phím đầu tiên sau khi bàn phím hiện lại là dấu cách / dấu câu / Enter / Xoá: từ gõ dở trở lại trạng thái đang soạn để xử lý như thường. */
+    private fun resumeWord(conn: android.view.inputmethod.InputConnection) {
+        val p = paused ?: return
+        if (p.steps.isEmpty() || composing.isNotEmpty()) return
+        val word = p.steps.last().first
+        if (p.app != currentInputEditorInfo?.packageName || (selStart != selEnd && selStart >= 0)) { paused = null; return }
+        if (lettersBeforeCursor(conn) != word || lettersAfterCursor(conn).isNotEmpty()) { paused = null; return }
+        reattachWordBeforeCursor(conn)
+        if (composing.isNotEmpty()) showComposing(conn, composing)
     }
 
     private fun lettersBeforeCursor(conn: android.view.inputmethod.InputConnection): String =
@@ -638,19 +687,21 @@ class VietKeyIME : InputMethodService(),
      * Một số app (Messenger…) tự "chốt" chữ đang gõ giữa chừng → gõ tiếp dấu ra "Cùngx" thay vì "Cũng".
      * Nếu ngay trước con trỏ là một chữ (chưa có dấu cách) → kéo chữ đó về lại để gõ/sửa tiếp, như iPhone.
      */
-    private fun reattachWordBeforeCursor(conn: android.view.inputmethod.InputConnection, ch: Char) {
+    private fun reattachWordBeforeCursor(conn: android.view.inputmethod.InputConnection) {
         if (selStart != selEnd && selStart >= 0) return
         val before = conn.getTextBeforeCursor(24, 0)?.toString() ?: return
+        val resumed = paused?.takeIf { it.app == currentInputEditorInfo?.packageName }
+        paused = null
+        if (resumed != null && ctxPrev == null) { ctxPrev = resumed.ctxPrev; prevWord = resumed.prevWord } // dòng dưới so lại với chữ thật trong ô
         syncPrevWord(before)
         val word = before.takeLastWhile { it.isLetter() }
         if (word.isEmpty() || word.length > 7) return
-        // phần đầu lệnh kiểm thử bị app chốt sẵn ("vkr" + e) → luôn kéo về để nhận đủ lệnh
-        val cmdPart = StatsCommand.keepLiteral(word + ch)
-        if (!cmdPart && word.none { Dictionary.removeDiacritics(it.lowercaseChar().toString()) in "aeiouy" }) return
+        // Kể cả khi mới có phụ âm: xoay màn / gập máy lúc vừa gõ "V" mà không kéo về thì "iệt" bị coi là một từ riêng → "Vbiệt".
         // Luôn kéo cả chữ về, kể cả khi phím vừa bấm là phụ âm thường: nếu không, app chốt
         // "thữ" giữa chừng → "c" mở từ mới → "j" không còn đặt dấu được → "thữcj".
         conn.deleteSurroundingText(word.length, 0)
         composing.append(word)
+        if (resumed != null && restoreKeys(resumed, word)) return
         rawKeys.append(word)
         steps += word to word
     }
@@ -662,6 +713,7 @@ class VietKeyIME : InputMethodService(),
             refreshSearch(); updateSuggestions()
             return
         }
+        ic?.let { resumeWord(it) }
         if (statsCommand()) { updateSuggestions(); return }
         if (expandShortcut()) { updateSuggestions(); return }
         commitComposing(correct = true)
@@ -846,6 +898,7 @@ class VietKeyIME : InputMethodService(),
                 return
             }
         }
+        resumeWord(conn)
         if (composing.isNotEmpty()) {
             val step = toneStep?.takeIf { composing.toString() == it.second }
             if (step != null && (step.first.last() != step.second.last() || !VietnameseTelexEngine.hasVietnameseVowels(step.second))) {
@@ -904,6 +957,7 @@ class VietKeyIME : InputMethodService(),
             runSearch()
             return
         }
+        ic?.let { resumeWord(it) }
         commitComposing(correct = true)
         prevWord = null
         ctxPrev = null; prevAuto = null

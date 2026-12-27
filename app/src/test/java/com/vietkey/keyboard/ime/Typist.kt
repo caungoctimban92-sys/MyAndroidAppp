@@ -220,5 +220,19 @@ class Typist(val editor: FakeEditor = FakeEditor(), telexOn: Boolean = true, kee
         return "${list[0]} | ${if (bold) "*" else ""}${list[1]} | ${list[2]}"
     }
     fun moveCursorTo(pos: Int): Typist { editor.cursor = pos; appReportsSelection(1000); return this }
+    /**
+     * Xoay màn / gập / mở máy: Android ẩn bàn phím rồi mở lại trên cùng ô nhập, con trỏ giữ nguyên chỗ.
+     * Chỉ mô phỏng phần xử lý chữ, không vẽ lại giao diện.
+     */
+    fun rotate(whileHidden: () -> Unit = {}): Typist {
+        ime.onFinishInputView(true)
+        whileHidden()
+        editor.info.initialSelStart = editor.cursor
+        editor.info.initialSelEnd = editor.cursor
+        ime.onStartInput(editor.info, false)
+        ime.onStartInputView(editor.info, false)
+        appReportsSelection(1000)
+        return this
+    }
     fun hideKeyboard(): Typist { ime.onFinishInputView(false); appReportsSelection(1000); return this }
 }
