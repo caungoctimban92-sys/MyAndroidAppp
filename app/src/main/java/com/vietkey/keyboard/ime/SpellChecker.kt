@@ -16,6 +16,12 @@ import kotlin.math.min
  */
 object SpellChecker {
 
+    /**
+     * Đang gõ VNI: phím gốc truyền vào là chính chữ đang hiện, vì VNI không làm biến dạng từ tiếng Anh. Các phép sửa dựa trên
+     * chuỗi phím Telex (trượt g → f thành dấu huyền…) không đúng với VNI nên bị tắt, chỉ sửa theo chữ.
+     */
+    @Volatile var vni = false
+
     /** Lỗi chính tả thường gặp nhưng vẫn là âm tiết "hợp lệ" về cấu trúc. */
     private val COMMON_MISTAKES = mapOf(
         "nghành" to "ngành", "củng" to "cũng", "vẩn" to "vẫn", "lổi" to "lỗi",
@@ -69,13 +75,13 @@ object SpellChecker {
 
     /** (đo đạc) Kết quả [correct] với đúng các tham số này đã có sẵn trong bộ nhớ chưa – không tính gì thêm. */
     fun isPrecomputed(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String? = null): Boolean {
-        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
+        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}$vni"
         return synchronized(correctMemo) { correctMemo.containsKey(key) }
     }
 
     fun correct(word: String, raw: String, autoCorrect: Boolean, restoreEnglish: Boolean, prev: String? = null): String? {
         if (word.isEmpty() || !word.all { it.isLetter() }) return null
-        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
+        val key = "$word\u0000$raw\u0000$prev\u0000$autoCorrect$restoreEnglish${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}$vni"
         synchronized(correctMemo) { correctMemo[key]?.let { return it as? String } }
         val res = correctFull(word, raw, autoCorrect, restoreEnglish, prev)
         synchronized(correctMemo) { correctMemo[key] = res ?: NONE }
@@ -132,7 +138,7 @@ object SpellChecker {
             val normTyped = Dictionary.removeDiacritics(lower)
             val hasMarks = normTyped != lower
             val rawMarked = listOf("aa", "ee", "oo", "dd", "aw", "ow", "uw").any { rawLower.contains(it) } ||
-                rawLower.last() in "sfrxj"
+                rawLower.last() in "sfrxj" || vni
             val vowelGroups = Regex("[aeiouy]+").findAll(normTyped).count()
             val dropsLetters = normTyped.length != Dictionary.removeDiacritics(res.lowercase()).length
             val foreign = (hasMarks && !rawMarked) || vowelGroups >= 2
@@ -147,7 +153,7 @@ object SpellChecker {
     }
 
     private fun isCapsTypo(raw: String, shown: String, fix: String): Boolean =
-        listOf("aa", "ee", "oo", "dd", "aw", "ow", "uw").any { it in raw } && !VietnameseTelexEngine.isValidSyllable(shown) &&
+        listOf("aa", "ee", "oo", "dd", "aw", "ow", "uw").any { it in raw || (vni && Dictionary.removeDiacritics(shown) != shown) } && !VietnameseTelexEngine.isValidSyllable(shown) &&
             Lexicon.count(fix) >= CLEAR_TYPO_MIN && Dictionary.removeDiacritics(shown).toSet() == Dictionary.removeDiacritics(fix).toSet()
 
     /** Địa danh Việt viết khác quy tắc âm tiết thông thường (k đứng trước a, k cuối chữ). */
@@ -176,7 +182,7 @@ object SpellChecker {
         if (raw.isEmpty()) return false
         if (lower in ODD_VIETNAMESE_NAMES) return true
         if (!rareButValid(word, raw, lower)) return false
-        val r = raw.lowercase()
+        val r = lastToneKeyOnly(raw.lowercase())
         if (r[0] == 'w' || Lexicon.englishRank(r) in 0 until 12000) return false // Wix; Or, Ex, Toes
         val nfd = java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
         val toneAt = nfd.indexOfFirst { it in TONE_MARKS }
@@ -206,6 +212,15 @@ object SpellChecker {
             key == 's' && (after == "n" || marks > 0 && after != "t" && after != "ch") -> true // Xisn, Gaasm; còn Bost, Gaasch thì không
             else -> known
         }
+    }
+
+    /** Gõ nhầm dấu rồi gõ lại dấu khác ("thuysf" = thuỳ): Telex lấy dấu cuối, nên bỏ các phím dấu trước đó. */
+    private fun lastToneKeyOnly(r: String): String {
+        val v = r.indexOfFirst { it in "aeiouyw" }
+        if (v < 0) return r
+        val at = (v until r.length).filter { r[it] in "sfrxj" }
+        if (at.size < 2 || at.map { r[it] }.toSet().size < 2) return r
+        return r.filterIndexed { i, _ -> i !in at.dropLast(1) }
     }
 
     /**
@@ -339,10 +354,10 @@ object SpellChecker {
         "abc api cpu gpu kpi vat vlog vlogger hashtag usb ssd hdd ram rom led lcd oled gps nfc sms atm ceo cfo cto pr seo url html css pdf ios " +
         "livestream podcast voucher freeship unbox combo topup ielts toeic toefl gmail outlook icloud " +
         // công nghệ, bán lẻ
-        "sony dell nike adidas asus acer lenovo xiaomi redmi huawei vivo realme nokia oppo lg hp canon nikon logitech anker baseus ugreen " +
+        "sony dell nike adidas asus acer lenovo xiaomi redmi huawei vivo originos funtouch realme nokia oppo lg hp canon nikon logitech anker baseus ugreen " +
         "toshiba panasonic sharp daikin philips electrolux casio seiko rolex gucci prada chanel dior zara uniqlo puma vans asics fila crocs " +
         "ikea lego coca pepsi fanta sprite redbull heineken nestle milo omo knorr maggi vinamilk vinfast vinhomes winmart coopmart " +
-        "netflix spotify youtube instagram telegram viber whatsapp messenger discord zoom canva figma notion github chatgpt gemini shopee " +
+        "netflix spotify youtube audition instagram telegram viber whatsapp messenger discord zoom canva figma notion github chatgpt gemini shopee " +
         "honda yamaha suzuki isuzu toyota mazda hyundai kia lexus audi bmw porsche tesla ferrari visa mastercard paypal " +
         // mỹ phẩm, nghệ sĩ, cầu thủ, nơi chốn
         "cosrx merzy nars innisfree laneige maybelline loreal jisoo jennie lisa rose moon sana noor rust mars laos " +
@@ -436,13 +451,13 @@ object SpellChecker {
         val rawLower = raw.lowercase()
         // viết tắt / teencode: giữ đúng như đã gõ (kể cả khi Telex đã biến "hehe" → "hêh")
         if (rawLower in KEEP && raw != word && raw.all { it.isLetter() }) return raw
-        if (lower in KEEP || rawLower in KEEP || lower in ENGLISH) return null
+        if (lower in KEEP || rawLower in KEEP || lower in ENGLISH || lower in ODD_VIETNAMESE_NAMES) return null
         // viết tắt, thương hiệu, tên quen thuộc (kpi, sony, asus): giữ đúng phím đã gõ
         if (isKnownName(word, raw, prev)) return raw.takeIf { it != word }
         // không có nguyên âm → thường là viết tắt (ntn, cmt, sdt, hcm...), trừ khi chỉ trượt 1 phím
         // nguyên âm sang phím bên cạnh ("mjnhf" → "mình": j nằm sát i)
         if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) {
-            return if (autoCorrect && raw.length >= 4) fixMissedVowel(raw)?.let { matchCase(word, it) } else null
+            return if (autoCorrect && !vni && raw.length >= 4) fixMissedVowel(raw)?.let { matchCase(word, it) } else null
         }
         // chữ Việt đi với chữ trước thành cụm quen thuộc ("bàn chải", "nước chè") → không đổi thành từ Anh ("chair", "chef")
         val vietnamesePhrase = isVietnamesePhrase(prev, lower, raw)
@@ -479,7 +494,7 @@ object SpellChecker {
             }
             // từ Anh ít gặp mà chỉ là trượt 1 phím của một từ Việt rất phổ biến ("nod" ← "nos" = "nó")
             if (raw == word && looksEnglish(lower)) {
-                if (autoCorrect && lower.length <= 4 && Lexicon.englishRank(lower) > 4000) {
+                if (!vni && autoCorrect && lower.length <= 4 && Lexicon.englishRank(lower) > 4000) {
                     // chỉ khi phím CUỐI trượt khỏi phím dấu (s/f/r/x/j): "nod" = "nos" trượt s→d
                     val r = raw.lowercase()
                     var best: String? = null
@@ -514,46 +529,10 @@ object SpellChecker {
         return null
     }
 
-    /** Gợi ý sửa (để hiện trên thanh gợi ý khi đang gõ), không tính khôi phục tiếng Anh. */
-    /** Nhớ ~64 kết quả gần nhất: bấm cách sau khi gõ dùng lại ngay kết quả đã tính lúc hiện gợi ý. */
-    private val memo = object : LinkedHashMap<String, Any>(96, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Any>?) = size > 64
-    }
     private val NONE = Any()
 
-    fun suggestion(word: String, raw: String = word): String? {
-        val key = "$word\u0000$raw\u0000${Lexicon.loaded}${VietnameseTelexEngine.modernToneStyle}"
-        synchronized(memo) { memo[key]?.let { return it as? String } }
-        val res = compute(word, raw)
-        synchronized(memo) { memo[key] = res ?: NONE }
-        return res
-    }
-
-    private fun compute(word: String, raw: String): String? {
-        if (word.length < 2 || !word.all { it.isLetter() }) return null
-        val lower = word.lowercase()
-        if (lower in KEEP || lower in ENGLISH || raw.lowercase() in KEEP || isKnownName(word, raw, null)) return null
-        // tên có chữ hoa ở giữa (iOS, eBay, GoPro, TikTok) → không gợi ý "sửa" thành chữ Việt (đồng bộ với [correct])
-        if (Lexicon.loaded && isMixedCaseName(raw) && !Lexicon.isReal(lower)) return null
-        // gõ lặp phím dấu để bỏ dấu (maxx → max) là cố ý → không gợi ý sửa
-        if (raw.lowercase().zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
-        if (Lexicon.loaded && !Lexicon.isReal(lower) && ToneStyle.alt(lower)?.let { Lexicon.isReal(it) } == true) return null
-        if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) return null
-        COMMON_MISTAKES[lower]?.let { return matchCase(word, it) }
-        if (Lexicon.loaded) {
-            if (Lexicon.isReal(lower)) return null
-            if (rareButValid(word, raw, lower)) {
-                val f = bestFix(lower, raw, allowFat = false)
-                if (f != null && keepsTypedTone(lower, f).not()) return null
-                return if (f != null && Lexicon.count(f) >= 1500) matchCase(word, f) else null
-            }
-            if (looksEnglish(raw.lowercase()) || (raw == word && looksEnglish(lower))) return null
-            return bestFix(lower, raw)?.let { matchCase(word, it) }
-        }
-        if (word.length < 3) return null
-        if (VietnameseTelexEngine.isValidSyllable(word)) return null
-        return closestWord(word)?.let { matchCase(word, it) }
-    }
+    /** Chữ sẽ ra khi bấm Space (chưa xét chữ đứng trước), null nếu giữ nguyên: ô gợi ý in đậm luôn khớp với kết quả. */
+    fun suggestion(word: String, raw: String = word): String? = correct(word, raw, true, true, null)?.takeIf { it != word }
 
     /** Từ tiếng Anh thông dụng (≥ 3 chữ, nằm trong ~12.000 từ phổ biến nhất). */
     /** Thử đổi 1 phím trong chuỗi phím đã gõ sang phím kề bên; chọn từ Việt phổ biến nhất (≥ 30 lần). */
@@ -563,7 +542,7 @@ object SpellChecker {
 
     /** Có dấu, đúng cấu tạo âm tiết Việt (vần tắc c/ch/p/t chỉ đi với sắc/nặng) nhưng không có trong từ điển. */
     private fun rareButValid(word: String, raw: String, lower: String): Boolean {
-        if (raw == word || Dictionary.removeDiacritics(lower) == lower) return false
+        if ((raw == word && !vni) || Dictionary.removeDiacritics(lower) == lower) return false
         if (!VietnameseTelexEngine.isValidSyllable(lower)) return false
         val base = Dictionary.removeDiacritics(lower)
         val stop = base.endsWith("c") || base.endsWith("ch") || base.endsWith("p") || base.endsWith("t")
@@ -571,8 +550,20 @@ object SpellChecker {
         return true
     }
 
+    private const val WITH_W = "ăắằẳẵặơớờởỡợưứừửữự"
+
     /** Sửa theo chữ đã ghép; nếu không được (hoặc kém xa) thì thử sửa 1 phím trượt ở chuỗi phím gốc. */
-    private fun bestFix(lower: String, raw: String, prev: String? = null, allowRaw: Boolean = true, allowFat: Boolean = true): String? {
+    private fun bestFix(lower: String, raw: String, prev: String? = null, allowRaw: Boolean = !vni, allowFat: Boolean = true): String? {
+        // "lầ", "mấ": chắc chắn sót âm cuối → viết tiếp ("lần") thay vì bỏ mũ ("là") hay đảo chữ ("ấm"), khi có một khả năng nổi trội.
+        // Chỉ xét mũ (gõ aa, ee, oo hoặc số 6): phím w nằm sát a nên "lawf" thường là chạm thừa của "là".
+        // Phải có đúng một phím dấu s f r x: không dấu ("quaa") hoặc j ("ddaaj") thì hay là trượt từ s, n, u ("quá", "đâu").
+        val r0 = raw.lowercase()
+        if (lower.none { it in WITH_W } && 'w' !in r0 && (vni || r0.count { it in "sfrxj" } == 1 && 'j' !in r0) && toneOf(lower) != null &&
+            VietnameseTelexEngine.lacksFinal(lower)) {
+            val all = Lexicon.completions(lower)
+            all.firstOrNull { WordPairs.has(prev, it) }?.let { return it }
+            all.firstOrNull()?.takeIf { Lexicon.count(it) >= 100 && Lexicon.count(it) * 2 >= all.sumOf { w -> Lexicon.count(w) } }?.let { return it }
+        }
         // ngữ cảnh: ứng viên đi với chữ trước thành cặp quen thuộc được cộng điểm (≈ phổ biến hơn ~500 lần)
         val bonus: ((String) -> Double)? = if (prev == null) null else { w -> if (WordPairs.has(prev, w)) 25.0 else 0.0 }
         val lc = Lexicon.correct(lower, bonus)

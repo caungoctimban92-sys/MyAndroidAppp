@@ -15,3 +15,9 @@ viet_hoa_giua_cau.tieng_anh_bi_doi	219	147	fix-h3-double-letters	Tốt lên: t�
 tieng_anh.bi_doi	171	169	dot-a-sua-loi-pho-bien	Tốt lên: giữ off và tên quen thuộc
 tieng_anh.co_phim_dau_dup.bi_doi	9	8	dot-a-sua-loi-pho-bien	Tốt lên: giữ off và tên quen thuộc
 viet_hoa_giua_cau.tieng_anh_bi_doi	147	144	dot-a-sua-loi-pho-bien	Tốt lên: giữ off và tên quen thuộc
+go_nham.neighbour.sua_dung	1700	1698	dot-b-vni-sua-giua-tu	KÉM ĐI rất nhẹ: viết tiếp chữ sót âm cuối (tieef thành "tiền") và nhận Đắk, Lắk, Kạn
+go_nham.neighbour.sua_sai	206	208	dot-b-vni-sua-giua-tu	KÉM ĐI rất nhẹ: viết tiếp chữ sót âm cuối (tieef thành "tiền") và nhận Đắk, Lắk, Kạn
+go_nham.extra.sua_dung	1724	1722	dot-b-vni-sua-giua-tu	KÉM ĐI rất nhẹ: viết tiếp chữ sót âm cuối (tieef thành "tiền") và nhận Đắk, Lắk, Kạn
+go_nham.extra.sua_sai	220	222	dot-b-vni-sua-giua-tu	KÉM ĐI rất nhẹ: viết tiếp chữ sót âm cuối (tieef thành "tiền") và nhận Đắk, Lắk, Kạn
+go_nham.missing.sua_dung	369	377	dot-b-vni-sua-giua-tu	Tốt lên: viết tiếp chữ sót âm cuối (tieef thành "tiền") và nhận Đắk, Lắk, Kạn
+go_nham.missing.sua_sai	407	399	dot-b-vni-sua-giua-tu	Tốt lên: viết tiếp chữ sót âm cuối (tieef thành "tiền") và nhận Đắk, Lắk, Kạn

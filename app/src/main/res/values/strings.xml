@@ -54,4 +54,6 @@
     <!-- IME -->
     <string name="telex_on">Telex: BẬT</string>
     <string name="telex_off">Telex: TẮT</string>
+    <string name="vni_on">VNI: BẬT</string>
+    <string name="vni_off">VNI: TẮT</string>
 </resources>

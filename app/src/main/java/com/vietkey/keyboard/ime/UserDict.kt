@@ -50,6 +50,10 @@ object UserDict {
     /** Chữ Việt thường gõ VIẾT HOA cả chữ (KHÔNG, ƠN) là đang nhấn mạnh, không phải kiểu viết riêng như CCCD. */
     private fun isShouting(w: String) = w.all { it.isUpperCase() } && Lexicon.isReal(w)
 
+    /** Viết hoa chữ đầu GIỮA câu, không phải chữ Việt hay từ Anh thông dụng → tên riêng (Messi), nhớ kiểu viết hoa. */
+    private fun isProperName(w: String) = w.length >= 3 && w[0].isUpperCase() && w.drop(1).all { it.isLowerCase() } &&
+        !Lexicon.isReal(w) && Lexicon.englishRank(w) !in 0 until 12000 && Lexicon.loaded
+
     /** Cách hiển thị một từ đã học: kiểu viết hoa gốc nếu có, không thì theo chữ đầu của [prefix]. */
     private fun display(key: String, prefix: String?): String =
         forms[key]?.takeUnless { isShouting(it) } ?: if (prefix != null && prefix.first().isUpperCase()) key.replaceFirstChar { it.uppercaseChar() } else key
@@ -60,7 +64,7 @@ object UserDict {
         val w = key(word)
         synchronized(lock) {
             words[w] = (words[w] ?: 0) + weight
-            if (hasInnerCaps(word) && !isShouting(word)) forms[w] = word
+            if ((hasInnerCaps(word) && !isShouting(word)) || (prev != null && isProperName(word))) forms[w] = word
             if (prev != null && isWord(prev) && !SpellChecker.isClearTypo(prev)) {
                 val p = key(prev)
                 val m = bigrams.getOrPut(p) { HashMap(4) }

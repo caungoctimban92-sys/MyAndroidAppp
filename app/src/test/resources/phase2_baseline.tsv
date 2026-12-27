@@ -210,11 +210,11 @@ H4-06	PASS	ô yêu cầu không gợi ý: không tự sửa	khôgn 	khôgn
 H4-07	PASS	không học từ ô email	0	0
 H5-01	PASS	gợi ý phải THAY chữ đang gõ	Tôi không 	Tôi không 
 H6-01	PASS	Vietjer<t thành Vietjet	Vietjet	Vietjet
-H6-02	FAIL	Samsumg<<ng thành Samsung	Samsung	Sámung
-H6-03	FAIL	Messo<i thành Messi	Messi	Mesi
+H6-02	PASS	Samsumg<<ng thành Samsung	Samsung	Samsung
+H6-03	PASS	Messo<i thành Messi	Messi	Messi
 H6-04	PASS	Yamahs<a thành Yamaha	Yamaha	Yamaha
-H6-05	FAIL	Toyots<a thành Toyota	Toyota	Toýoa
-H6-06	FAIL	Netflic<x thành Netflix	Netflix	Nètlix
+H6-05	PASS	Toyots<a thành Toyota	Toyota	Toyota
+H6-06	PASS	Netflic<x thành Netflix	Netflix	Netflix
 H7-01	PASS	gõ KHÔNG 2 lần, gợi ý 'kh' vẫn là chữ thường	không	không
 H7-02	PASS	ƠN hoa 2 lần, ơn thường 20 lần	ơn	ơn
 H7-03	PASS	gợi ý từ tiếp theo không bị HOA	[ơn]	[ơn]
@@ -242,19 +242,19 @@ M4-05	PASS	Asus đầu câu	Asus	Asus
 M4-06	PASS	Asus giữa câu	Asus	Asus
 M4-07	PASS	bấm gợi ý 'Tôi' rồi gõ Sony	Tôi Sony 	Tôi Sony 
 M5-01	PASS	tự sửa do dấu phẩy, Xoá phải lấy lại được chữ gốc	có chữ gốc	có chữ gốc
-M6-01	FAIL	ẩn bàn phím giữa chữ thì không học chữ dở	nghiê=0	nghiê=1
-M6-02	FAIL	xoá 'yêu' đã chốt, gõ 'thích': không học yêu→thích	[]	[thích]
-M6-03	FAIL	dời con trỏ đi chỗ khác: không học cặp không liền nhau	[]	[bạn]
-M7-01	FAIL	gợi ý khớp Space: cod	khớp	gợi ý 'cod', Space 'có'
-M7-02	FAIL	gợi ý khớp Space: mjnhf	khớp	gợi ý 'mjnhf', Space 'mình'
-M7-03	FAIL	gợi ý khớp Space: bznj	khớp	gợi ý 'bznj', Space 'bạn'
-M7-04	FAIL	gợi ý khớp Space: chaos	khớp	gợi ý 'cháo', Space 'chaos'
-M8-01	FAIL	't' có 'tôi'	có	không có
-M8-02	FAIL	'd' có 'đi'	có	không có
+M6-01	PASS	ẩn bàn phím giữa chữ thì không học chữ dở	nghiê=0	nghiê=0
+M6-02	PASS	xoá 'yêu' đã chốt, gõ 'thích': không học yêu→thích	[]	[]
+M6-03	PASS	dời con trỏ đi chỗ khác: không học cặp không liền nhau	[]	[]
+M7-01	PASS	gợi ý khớp Space: cod	khớp	khớp
+M7-02	PASS	gợi ý khớp Space: mjnhf	khớp	khớp
+M7-03	PASS	gợi ý khớp Space: bznj	khớp	khớp
+M7-04	PASS	gợi ý khớp Space: chaos	khớp	khớp
+M8-01	PASS	't' có 'tôi'	có	có
+M8-02	PASS	'd' có 'đi'	có	có
 M9-01	PASS	iPhone đầu ô khi Shift tự bật	iPhone 	iPhone 
 M9-02	PASS	kiểu iPhone đã nhớ không bị ghi đè	iPhone	iPhone
-M9-03	FAIL	nhớ 'Messi' viết hoa chữ đầu	[Messi]	[messi]
-M10-01	FAIL	sót 1 phím: tỷ lệ sửa sai ≤ sửa đúng	đạt	đúng 369, sai 407 trên 1193
+M9-03	PASS	nhớ 'Messi' viết hoa chữ đầu	[Messi]	[Messi]
+M10-01	FAIL	sót 1 phím: tỷ lệ sửa sai ≤ sửa đúng	đạt	đúng 377, sai 399 trên 1193
 M11-01	PASS	ios17	ios17	ios17
 M11-02	PASS	sony7	sony7	sony7
 M11-03	PASS	asus5	asus5	asus5
@@ -347,9 +347,9 @@ C1R-02	PASS	Sims giữa câu	Sims	Sims
 C1R-03	PASS	Nix giữa câu	Nix	Nix
 C1R-04	PASS	Sax giữa câu	Sax	Sax
 C1R-05	PASS	Lees giữa câu	Lees	Lees
-L6-01	FAIL	ddawks thành đắk	đắk	đắn
-L6-02	FAIL	lawks thành lắk	lắk	lắm
-L6-03	FAIL	DDawks Lawks thành Đắk Lắk	Đắk Lắk	DDawks Lawks
+L6-01	PASS	ddawks thành đắk	đắk	đắk
+L6-02	PASS	lawks thành lắk	lắk	lắk
+L6-03	PASS	DDawks Lawks thành Đắk Lắk	Đắk Lắk	Đắk Lắk
 TENC1-01	PASS	Mens giữa câu	Mens	Mens
 TENC1-02	PASS	MENS giữa câu	MENS	MENS
 TENC1-03	PASS	Chas giữa câu	Chas	Chas
@@ -571,9 +571,9 @@ DIEUKIEN-22	PASS	không đủ bằng chứng thì giữ phím gốc: Hwuowngf	Hw
 DIEUKIEN-23	PASS	không đủ bằng chứng thì giữ phím gốc: Bern	Bern	Bern
 DIEUKIEN-24	PASS	không đủ bằng chứng thì giữ phím gốc: Bost	Bost	Bost
 DIEUKIEN-25	PASS	không đủ bằng chứng thì giữ phím gốc: Bosch	Bosch	Bosch
-DIEUKIEN2-01	FAIL	gõ nhầm dấu rồi gõ lại dấu khác: Thuysf	Thuỳ	Thuysf
-DIEUKIEN2-02	FAIL	gõ nhầm dấu rồi gõ lại dấu khác: Thuyfs	Thuý	Thuyfs
-DIEUKIEN2-03	FAIL	gõ nhầm dấu rồi gõ lại dấu khác: Quysnhf	Quỳnh	Quysnhf
+DIEUKIEN2-01	PASS	gõ nhầm dấu rồi gõ lại dấu khác: Thuysf	Thuỳ	Thuỳ
+DIEUKIEN2-02	PASS	gõ nhầm dấu rồi gõ lại dấu khác: Thuyfs	Thuý	Thuý
+DIEUKIEN2-03	PASS	gõ nhầm dấu rồi gõ lại dấu khác: Quysnhf	Quỳnh	Quỳnh
 DIEUKIEN-26	PASS	phím gốc không đáng tin: ''	Huế	Huế
 DIEUKIEN-27	PASS	phím gốc không đáng tin: 'Huế'	Huế	Huế
 DIEUKIEN-28	PASS	phím gốc không đáng tin: 'Huê'	Huế	Huế

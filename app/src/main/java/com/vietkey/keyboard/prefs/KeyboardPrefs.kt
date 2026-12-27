@@ -35,6 +35,7 @@ data class KeyboardSettings(
     val spaceLabel: String,
     val haptic: Boolean,
     val sound: Boolean,
+    /** Bật gõ tiếng Việt (Telex hoặc VNI, xem [vni]). */
     val telex: Boolean,
     val modernTone: Boolean,
     val suggestions: Boolean,
@@ -74,6 +75,8 @@ data class KeyboardSettings(
     val learnHabits: Boolean = true,
     /** Hình nền bàn phím: BG_NONE / BG_DRUM (trống đồng có sẵn) / BG_PHOTO (ảnh của người dùng). */
     val bgKind: String = BG_NONE,
+    /** true = kiểu gõ VNI, false = Telex. */
+    val vni: Boolean = false,
 ) {
     companion object {
         const val BG_NONE = "none"
@@ -103,7 +106,9 @@ class KeyboardPrefs(context: Context) {
         heightPercent = 100,
         cornerRadiusDp = 6,
         keyGapDp = sp.getInt(KEY_GAP, 5).coerceIn(3, 8),
-        numberRow = sp.getBoolean(KEY_NUMBER_ROW, false),
+        // VNI bỏ dấu bằng phím số → luôn có hàng số
+        numberRow = sp.getBoolean(KEY_NUMBER_ROW, false) || sp.getBoolean(KEY_VNI, false),
+        vni = sp.getBoolean(KEY_VNI, false),
         upperLabels = sp.getBoolean(KEY_UPPER_LABELS, true),
         decoOn = sp.getBoolean(KEY_DECO_ON, false),
         decoText = sp.getString(KEY_DECO_TEXT, null) ?: "Vie-KeyBoard",
@@ -217,6 +222,7 @@ class KeyboardPrefs(context: Context) {
         const val KEY_HAPTIC = "haptic"
         const val KEY_SOUND = "sound"
         const val KEY_TELEX = "telex"
+        const val KEY_VNI = "vni"
         const val KEY_MODERN_TONE = "modern_tone"
         const val KEY_SUGGESTIONS = "suggestions"
         const val KEY_AUTOCORRECT = "autocorrect"

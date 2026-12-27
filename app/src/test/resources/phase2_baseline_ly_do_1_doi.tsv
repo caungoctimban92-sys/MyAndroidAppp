@@ -127,3 +127,24 @@ TENTHUONG-53	FAIL: iu	PASS: isuzu	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh 
 TENTHUONG-54	FAIL: knor	PASS: knorr	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
 TENTHUONG-55	FAIL: me	PASS: merzy	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
 TENTHUONG-57	FAIL: sửa	PASS: suarez	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+H6-02	FAIL: Sámung	PASS: Samsung	dot-b-vni-sua-giua-tu	Đã sửa H6: Xoá rồi gõ lại lấy lại được phím gốc
+H6-03	FAIL: Mesi	PASS: Messi	dot-b-vni-sua-giua-tu	Đã sửa H6: Xoá rồi gõ lại lấy lại được phím gốc
+H6-05	FAIL: Toýoa	PASS: Toyota	dot-b-vni-sua-giua-tu	Đã sửa H6: Xoá rồi gõ lại lấy lại được phím gốc
+H6-06	FAIL: Nètlix	PASS: Netflix	dot-b-vni-sua-giua-tu	Đã sửa H6: Xoá rồi gõ lại lấy lại được phím gốc
+M6-01	FAIL: nghiê=1	PASS: nghiê=0	dot-b-vni-sua-giua-tu	Đã sửa M6: không học chữ gõ dở, không học cặp từ không đứng liền nhau
+M6-02	FAIL: [thích]	PASS: []	dot-b-vni-sua-giua-tu	Đã sửa M6: không học chữ gõ dở, không học cặp từ không đứng liền nhau
+M6-03	FAIL: [bạn]	PASS: []	dot-b-vni-sua-giua-tu	Đã sửa M6: không học chữ gõ dở, không học cặp từ không đứng liền nhau
+M7-01	FAIL: gợi ý 'cod', Space 'có'	PASS: khớp	dot-b-vni-sua-giua-tu	Đã sửa M7: ô gợi ý in đậm đúng bằng chữ ra khi bấm Space
+M7-02	FAIL: gợi ý 'mjnhf', Space 'mình'	PASS: khớp	dot-b-vni-sua-giua-tu	Đã sửa M7: ô gợi ý in đậm đúng bằng chữ ra khi bấm Space
+M7-03	FAIL: gợi ý 'bznj', Space 'bạn'	PASS: khớp	dot-b-vni-sua-giua-tu	Đã sửa M7: ô gợi ý in đậm đúng bằng chữ ra khi bấm Space
+M7-04	FAIL: gợi ý 'cháo', Space 'chaos'	PASS: khớp	dot-b-vni-sua-giua-tu	Đã sửa M7: ô gợi ý in đậm đúng bằng chữ ra khi bấm Space
+M8-01	FAIL: không có	PASS: có	dot-b-vni-sua-giua-tu	Đã sửa M8: gợi ý theo từ hay nhắn khi mới gõ một chữ cái
+M8-02	FAIL: không có	PASS: có	dot-b-vni-sua-giua-tu	Đã sửa M8: gợi ý theo từ hay nhắn khi mới gõ một chữ cái
+M9-03	FAIL: [messi]	PASS: [Messi]	dot-b-vni-sua-giua-tu	Đã sửa M9: nhớ tên riêng viết hoa chữ đầu
+M10-01	FAIL: đúng 369, sai 407 trên 1193	FAIL: đúng 377, sai 399 trên 1193	dot-b-vni-sua-giua-tu	VẪN LÀ LỖI ĐÃ BIẾT, tốt lên một phần: viết tiếp chữ sót âm cuối
+L6-01	FAIL: đắn	PASS: đắk	dot-b-vni-sua-giua-tu	Đã sửa L6: k cuối đi với ă (Đắk Lắk)
+L6-02	FAIL: lắm	PASS: lắk	dot-b-vni-sua-giua-tu	Đã sửa L6: k cuối đi với ă (Đắk Lắk)
+L6-03	FAIL: DDawks Lawks	PASS: Đắk Lắk	dot-b-vni-sua-giua-tu	Đã sửa L6: k cuối đi với ă (Đắk Lắk)
+DIEUKIEN2-01	FAIL: Thuysf	PASS: Thuỳ	dot-b-vni-sua-giua-tu	Đã sửa: gõ nhầm dấu rồi gõ lại dấu khác thì tính theo dấu cuối
+DIEUKIEN2-02	FAIL: Thuyfs	PASS: Thuý	dot-b-vni-sua-giua-tu	Đã sửa: gõ nhầm dấu rồi gõ lại dấu khác thì tính theo dấu cuối
+DIEUKIEN2-03	FAIL: Quysnhf	PASS: Quỳnh	dot-b-vni-sua-giua-tu	Đã sửa: gõ nhầm dấu rồi gõ lại dấu khác thì tính theo dấu cuối
