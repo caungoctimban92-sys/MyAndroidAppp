@@ -12,3 +12,6 @@ go_nham.extra.sua_sai	221	220	e4292f0	Tốt lên: issue #3, đảo phím giữ �
 tieng_anh.bi_doi	574	171	fix-h3-double-letters	Tốt lên: từ Anh có chữ đôi không bị mất một chữ (lỗi H3)
 tieng_anh.co_phim_dau_dup.bi_doi	412	9	fix-h3-double-letters	Tốt lên: từ Anh có chữ đôi không bị mất một chữ (lỗi H3)
 viet_hoa_giua_cau.tieng_anh_bi_doi	219	147	fix-h3-double-letters	Tốt lên: từ Anh có chữ đôi không bị mất một chữ (lỗi H3)
+tieng_anh.bi_doi	171	169	dot-a-sua-loi-pho-bien	Tốt lên: giữ off và tên quen thuộc
+tieng_anh.co_phim_dau_dup.bi_doi	9	8	dot-a-sua-loi-pho-bien	Tốt lên: giữ off và tên quen thuộc
+viet_hoa_giua_cau.tieng_anh_bi_doi	147	144	dot-a-sua-loi-pho-bien	Tốt lên: giữ off và tên quen thuộc

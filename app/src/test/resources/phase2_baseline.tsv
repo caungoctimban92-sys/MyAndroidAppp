@@ -215,33 +215,33 @@ H6-03	FAIL	Messo<i thành Messi	Messi	Mesi
 H6-04	PASS	Yamahs<a thành Yamaha	Yamaha	Yamaha
 H6-05	FAIL	Toyots<a thành Toyota	Toyota	Toýoa
 H6-06	FAIL	Netflic<x thành Netflix	Netflix	Nètlix
-H7-01	FAIL	gõ KHÔNG 2 lần, gợi ý 'kh' vẫn là chữ thường	không	KHÔNG
-H7-02	FAIL	ƠN hoa 2 lần, ơn thường 20 lần	ơn	ƠN
-H7-03	FAIL	gợi ý từ tiếp theo không bị HOA	[ơn]	[ƠN]
-M1-01	FAIL	đã Xoá để từ chối cf thì Space không bung lại	Uống cf 	Uống cafe 
-M1-02	FAIL	Washington DC	Washington DC	Washington Được
-M2-01	FAIL	abc	abc	bác
-M2-02	FAIL	vat	vat	và
-M2-03	FAIL	api	api	ai
-M2-04	FAIL	cpu	cpu	cúp
-M2-05	FAIL	kpi	kpi	kịp
-M2-06	FAIL	vlog	vlog	vớt
+H7-01	PASS	gõ KHÔNG 2 lần, gợi ý 'kh' vẫn là chữ thường	không	không
+H7-02	PASS	ƠN hoa 2 lần, ơn thường 20 lần	ơn	ơn
+H7-03	PASS	gợi ý từ tiếp theo không bị HOA	[ơn]	[ơn]
+M1-01	PASS	đã Xoá để từ chối cf thì Space không bung lại	Uống cf 	Uống cf 
+M1-02	PASS	Washington DC	Washington DC	Washington DC
+M2-01	PASS	abc	abc	abc
+M2-02	PASS	vat	vat	vat
+M2-03	PASS	api	api	api
+M2-04	PASS	cpu	cpu	cpu
+M2-05	PASS	kpi	kpi	kpi
+M2-06	PASS	vlog	vlog	vlog
 M2-07	PASS	combo	combo	combo
-M2-08	FAIL	hashtag	hashtag	hàng
+M2-08	PASS	hashtag	hashtag	hashtag
 M2-09	PASS	oppo	oppo	oppo
-M2-10	FAIL	sony	sony	sống
-M2-11	FAIL	dell	dell	đẹp
-M2-12	FAIL	nike	nike	niên
-M3-01	FAIL	KHOOGN thành KHÔNG	KHÔNG	KHOOGN
-M3-02	FAIL	THUOWNGG thành THƯƠNG	THƯƠNG	THUOWNGG
-M4-01	FAIL	Sony đầu câu	Sony	Sống
-M4-02	FAIL	Coca đầu câu	Coca	Cóc
+M2-10	PASS	sony	sony	sony
+M2-11	PASS	dell	dell	dell
+M2-12	PASS	nike	nike	nike
+M3-01	PASS	KHOOGN thành KHÔNG	KHÔNG	KHÔNG
+M3-02	PASS	THUOWNGG thành THƯƠNG	THƯƠNG	THƯƠNG
+M4-01	PASS	Sony đầu câu	Sony	Sony
+M4-02	PASS	Coca đầu câu	Coca	Coca
 M4-03	PASS	Excel đầu câu	Excel	Excel
-M4-04	FAIL	Jisoo đầu câu	Jisoo	Gió
-M4-05	FAIL	Asus đầu câu	Asus	Aus
-M4-06	FAIL	Asus giữa câu	Asus	Aus
-M4-07	FAIL	bấm gợi ý 'Tôi' rồi gõ Sony	Tôi Sony 	Tôi Sống 
-M5-01	FAIL	tự sửa do dấu phẩy, Xoá phải lấy lại được chữ gốc	có chữ gốc	mất chữ gốc
+M4-04	PASS	Jisoo đầu câu	Jisoo	Jisoo
+M4-05	PASS	Asus đầu câu	Asus	Asus
+M4-06	PASS	Asus giữa câu	Asus	Asus
+M4-07	PASS	bấm gợi ý 'Tôi' rồi gõ Sony	Tôi Sony 	Tôi Sony 
+M5-01	PASS	tự sửa do dấu phẩy, Xoá phải lấy lại được chữ gốc	có chữ gốc	có chữ gốc
 M6-01	FAIL	ẩn bàn phím giữa chữ thì không học chữ dở	nghiê=0	nghiê=1
 M6-02	FAIL	xoá 'yêu' đã chốt, gõ 'thích': không học yêu→thích	[]	[thích]
 M6-03	FAIL	dời con trỏ đi chỗ khác: không học cặp không liền nhau	[]	[bạn]
@@ -255,9 +255,9 @@ M9-01	PASS	iPhone đầu ô khi Shift tự bật	iPhone 	iPhone
 M9-02	PASS	kiểu iPhone đã nhớ không bị ghi đè	iPhone	iPhone
 M9-03	FAIL	nhớ 'Messi' viết hoa chữ đầu	[Messi]	[messi]
 M10-01	FAIL	sót 1 phím: tỷ lệ sửa sai ≤ sửa đúng	đạt	đúng 369, sai 407 trên 1193
-M11-01	FAIL	ios17	ios17	ói17
-M11-02	FAIL	sony7	sony7	sống7
-M11-03	FAIL	asus5	asus5	á5
+M11-01	PASS	ios17	ios17	ios17
+M11-02	PASS	sony7	sony7	sony7
+M11-03	PASS	asus5	asus5	asus5
 M11-04	PASS	#oppo	#oppo	#oppo
 M11-05	PASS	@messi	@messi	@messi
 C1B-01	PASS	Thuyf thành Thuỳ giữa câu	Thuỳ	Thuỳ
@@ -446,48 +446,48 @@ TENC1-93	PASS	Thoms giữa câu	Thoms	Thoms
 TENC1-94	PASS	THOMS giữa câu	THOMS	THOMS
 TENC1-95	PASS	Truax giữa câu	Truax	Truax
 TENC1-96	PASS	TRUAX giữa câu	TRUAX	TRUAX
-TENCU-01	FAIL	Asus giữa câu	Asus	Aus
-TENCU-02	FAIL	ASUS giữa câu	ASUS	AUS
-TENCU-03	FAIL	Asics giữa câu	Asics	Aics
-TENCU-04	FAIL	ASICS giữa câu	ASICS	AICS
-TENCU-05	FAIL	Baseus giữa câu	Baseus	Baeus
-TENCU-06	FAIL	BASEUS giữa câu	BASEUS	BAEUS
-TENCU-07	FAIL	Cosrx giữa câu	Cosrx	Cõ
-TENCU-08	FAIL	COSRX giữa câu	COSRX	CÕ
-TENCU-09	FAIL	Haaland giữa câu	Haaland	Haland
-TENCU-10	FAIL	HAALAND giữa câu	HAALAND	HALAND
-TENCU-11	FAIL	Isuzu giữa câu	Isuzu	Iuu
-TENCU-12	FAIL	ISUZU giữa câu	ISUZU	IUU
-TENCU-13	FAIL	Knorr giữa câu	Knorr	Knor
-TENCU-14	FAIL	KNORR giữa câu	KNORR	KNOR
+TENCU-01	PASS	Asus giữa câu	Asus	Asus
+TENCU-02	PASS	ASUS giữa câu	ASUS	ASUS
+TENCU-03	PASS	Asics giữa câu	Asics	Asics
+TENCU-04	PASS	ASICS giữa câu	ASICS	ASICS
+TENCU-05	PASS	Baseus giữa câu	Baseus	Baseus
+TENCU-06	PASS	BASEUS giữa câu	BASEUS	BASEUS
+TENCU-07	PASS	Cosrx giữa câu	Cosrx	Cosrx
+TENCU-08	PASS	COSRX giữa câu	COSRX	COSRX
+TENCU-09	PASS	Haaland giữa câu	Haaland	Haaland
+TENCU-10	PASS	HAALAND giữa câu	HAALAND	HAALAND
+TENCU-11	PASS	Isuzu giữa câu	Isuzu	Isuzu
+TENCU-12	PASS	ISUZU giữa câu	ISUZU	ISUZU
+TENCU-13	PASS	Knorr giữa câu	Knorr	Knorr
+TENCU-14	PASS	KNORR giữa câu	KNORR	KNORR
 TENCU-15	FAIL	Laos giữa câu	Laos	Láo
 TENCU-16	FAIL	LAOS giữa câu	LAOS	LÁO
-TENCU-17	FAIL	Mars giữa câu	Mars	Má
-TENCU-18	FAIL	MARS giữa câu	MARS	MÁ
-TENCU-19	FAIL	Merzy giữa câu	Merzy	Mey
-TENCU-20	FAIL	MERZY giữa câu	MERZY	MEY
+TENCU-17	PASS	Mars giữa câu	Mars	Mars
+TENCU-18	PASS	MARS giữa câu	MARS	MARS
+TENCU-19	PASS	Merzy giữa câu	Merzy	Merzy
+TENCU-20	PASS	MERZY giữa câu	MERZY	MERZY
 TENCU-21	FAIL	Moon giữa câu	Moon	Môn
 TENCU-22	FAIL	MOON giữa câu	MOON	MÔN
-TENCU-23	FAIL	Nars giữa câu	Nars	Ná
-TENCU-24	FAIL	NARS giữa câu	NARS	NÁ
+TENCU-23	PASS	Nars giữa câu	Nars	Nars
+TENCU-24	PASS	NARS giữa câu	NARS	NARS
 TENCU-25	FAIL	Noor giữa câu	Noor	Nổ
 TENCU-26	FAIL	NOOR giữa câu	NOOR	NỔ
-TENCU-27	FAIL	Omo giữa câu	Omo	Ôm
-TENCU-28	FAIL	OMO giữa câu	OMO	ÔM
+TENCU-27	PASS	Omo giữa câu	Omo	Omo
+TENCU-28	PASS	OMO giữa câu	OMO	OMO
 TENCU-29	PASS	Ross giữa câu	Ross	Ross
 TENCU-30	PASS	ROSS giữa câu	ROSS	ROSS
 TENCU-31	FAIL	Rust giữa câu	Rust	Rút
 TENCU-32	FAIL	RUST giữa câu	RUST	RÚT
-TENCU-33	FAIL	Sana giữa câu	Sana	Sân
-TENCU-34	FAIL	SANA giữa câu	SANA	SÂN
-TENCU-35	FAIL	Suarez giữa câu	Suarez	Suae
-TENCU-36	FAIL	SUAREZ giữa câu	SUAREZ	SUAE
+TENCU-33	PASS	Sana giữa câu	Sana	Sana
+TENCU-34	PASS	SANA giữa câu	SANA	SANA
+TENCU-35	PASS	Suarez giữa câu	Suarez	Suarez
+TENCU-36	PASS	SUAREZ giữa câu	SUAREZ	SUAREZ
 TENCU-37	PASS	Tess giữa câu	Tess	Tess
 TENCU-38	PASS	TESS giữa câu	TESS	TESS
 TENCU-39	FAIL	Vans giữa câu	Vans	Ván
 TENCU-40	FAIL	VANS giữa câu	VANS	VÁN
-TENCU-41	FAIL	Visa giữa câu	Visa	Vía
-TENCU-42	FAIL	VISA giữa câu	VISA	VÍA
+TENCU-41	PASS	Visa giữa câu	Visa	Visa
+TENCU-42	PASS	VISA giữa câu	VISA	VISA
 TENTHUONG-01	FAIL	mens giữa câu	mens	mén
 TENTHUONG-02	FAIL	chas giữa câu	chas	chứ
 TENTHUONG-03	FAIL	hwa giữa câu	hwa	hứa
@@ -536,15 +536,15 @@ TENTHUONG-45	FAIL	sims giữa câu	sims	sím
 TENTHUONG-46	FAIL	teems giữa câu	teems	tế
 TENTHUONG-47	FAIL	thoms giữa câu	thoms	thóm
 TENTHUONG-48	FAIL	truax giữa câu	truax	trũa
-TENTHUONG-49	FAIL	asus giữa câu	asus	á
-TENTHUONG-50	FAIL	asics giữa câu	asics	ác
-TENTHUONG-51	FAIL	baseus giữa câu	baseus	báu
-TENTHUONG-52	FAIL	haaland giữa câu	haaland	haland
-TENTHUONG-53	FAIL	isuzu giữa câu	isuzu	iu
-TENTHUONG-54	FAIL	knorr giữa câu	knorr	knor
-TENTHUONG-55	FAIL	merzy giữa câu	merzy	me
+TENTHUONG-49	PASS	asus giữa câu	asus	asus
+TENTHUONG-50	PASS	asics giữa câu	asics	asics
+TENTHUONG-51	PASS	baseus giữa câu	baseus	baseus
+TENTHUONG-52	PASS	haaland giữa câu	haaland	haaland
+TENTHUONG-53	PASS	isuzu giữa câu	isuzu	isuzu
+TENTHUONG-54	PASS	knorr giữa câu	knorr	knorr
+TENTHUONG-55	PASS	merzy giữa câu	merzy	merzy
 TENTHUONG-56	PASS	ross giữa câu	ross	ross
-TENTHUONG-57	FAIL	suarez giữa câu	suarez	sửa
+TENTHUONG-57	PASS	suarez giữa câu	suarez	suarez
 TENTHUONG-58	PASS	tess giữa câu	tess	tess
 DIEUKIEN-01	PASS	gõ đúng kiểu Telex: Quynhf	Quỳnh	Quỳnh
 DIEUKIEN-02	PASS	gõ đúng kiểu Telex: Quyfnh	Quỳnh	Quỳnh

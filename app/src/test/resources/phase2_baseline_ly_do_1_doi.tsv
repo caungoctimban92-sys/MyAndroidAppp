@@ -64,3 +64,66 @@ TENCU-37	FAIL: Tes	PASS: Tess	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (
 TENCU-38	FAIL: TES	PASS: TESS	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
 TENTHUONG-56	FAIL: ros	PASS: ross	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
 TENTHUONG-58	FAIL: tes	PASS: tess	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+H7-01	FAIL: KHÔNG	PASS: không	dot-a-sua-loi-pho-bien	Đã sửa H7: chữ Việt gõ VIẾT HOA để nhấn mạnh không bị nhớ thành kiểu viết riêng
+H7-02	FAIL: ƠN	PASS: ơn	dot-a-sua-loi-pho-bien	Đã sửa H7: chữ Việt gõ VIẾT HOA để nhấn mạnh không bị nhớ thành kiểu viết riêng
+H7-03	FAIL: [ƠN]	PASS: [ơn]	dot-a-sua-loi-pho-bien	Đã sửa H7: chữ Việt gõ VIẾT HOA để nhấn mạnh không bị nhớ thành kiểu viết riêng
+M1-01	FAIL: Uống cafe	PASS: Uống cf	dot-a-sua-loi-pho-bien	Đã sửa M1: vừa Xoá để từ chối gõ tắt thì Space không bung lại
+M1-02	FAIL: Washington Được	PASS: Washington DC	dot-a-sua-loi-pho-bien	Đã sửa M1: DC viết hoa giữa câu không phải gõ tắt
+M2-01	FAIL: bác	PASS: abc	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-02	FAIL: và	PASS: vat	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-03	FAIL: ai	PASS: api	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-04	FAIL: cúp	PASS: cpu	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-05	FAIL: kịp	PASS: kpi	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-06	FAIL: vớt	PASS: vlog	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-08	FAIL: hàng	PASS: hashtag	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-10	FAIL: sống	PASS: sony	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-11	FAIL: đẹp	PASS: dell	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M2-12	FAIL: niên	PASS: nike	dot-a-sua-loi-pho-bien	Đã sửa M2: danh sách viết tắt, thương hiệu quen thuộc
+M3-01	FAIL: KHOOGN	PASS: KHÔNG	dot-a-sua-loi-pho-bien	Đã sửa M3: VIẾT HOA cả chữ gõ đảo hoặc thừa phím vẫn được sửa
+M3-02	FAIL: THUOWNGG	PASS: THƯƠNG	dot-a-sua-loi-pho-bien	Đã sửa M3: VIẾT HOA cả chữ gõ đảo hoặc thừa phím vẫn được sửa
+M4-01	FAIL: Sống	PASS: Sony	dot-a-sua-loi-pho-bien	Đã sửa M4: danh sách thương hiệu quen thuộc
+M4-02	FAIL: Cóc	PASS: Coca	dot-a-sua-loi-pho-bien	Đã sửa M4: danh sách thương hiệu quen thuộc
+M4-04	FAIL: Gió	PASS: Jisoo	dot-a-sua-loi-pho-bien	Đã sửa M4: danh sách thương hiệu quen thuộc
+M4-05	FAIL: Aus	PASS: Asus	dot-a-sua-loi-pho-bien	Đã sửa M4: danh sách thương hiệu quen thuộc
+M4-06	FAIL: Aus	PASS: Asus	dot-a-sua-loi-pho-bien	Đã sửa M4: danh sách thương hiệu quen thuộc
+M4-07	FAIL: Tôi Sống	PASS: Tôi Sony	dot-a-sua-loi-pho-bien	Đã sửa M4: danh sách thương hiệu quen thuộc
+M5-01	FAIL: mất chữ gốc	PASS: có chữ gốc	dot-a-sua-loi-pho-bien	Đã sửa M5: Xoá sau dấu câu trả lại chữ gốc
+M11-01	FAIL: ói17	PASS: ios17	dot-a-sua-loi-pho-bien	Đã sửa M11: tên quen thuộc dính số
+M11-02	FAIL: sống7	PASS: sony7	dot-a-sua-loi-pho-bien	Đã sửa M11: tên quen thuộc dính số
+M11-03	FAIL: á5	PASS: asus5	dot-a-sua-loi-pho-bien	Đã sửa M11: tên quen thuộc dính số
+TENCU-01	FAIL: Aus	PASS: Asus	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-02	FAIL: AUS	PASS: ASUS	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-03	FAIL: Aics	PASS: Asics	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-04	FAIL: AICS	PASS: ASICS	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-05	FAIL: Baeus	PASS: Baseus	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-06	FAIL: BAEUS	PASS: BASEUS	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-07	FAIL: Cõ	PASS: Cosrx	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-08	FAIL: CÕ	PASS: COSRX	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-09	FAIL: Haland	PASS: Haaland	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-10	FAIL: HALAND	PASS: HAALAND	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-11	FAIL: Iuu	PASS: Isuzu	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-12	FAIL: IUU	PASS: ISUZU	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-13	FAIL: Knor	PASS: Knorr	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-14	FAIL: KNOR	PASS: KNORR	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-17	FAIL: Má	PASS: Mars	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-18	FAIL: MÁ	PASS: MARS	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-19	FAIL: Mey	PASS: Merzy	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-20	FAIL: MEY	PASS: MERZY	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-23	FAIL: Ná	PASS: Nars	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-24	FAIL: NÁ	PASS: NARS	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-27	FAIL: Ôm	PASS: Omo	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-28	FAIL: ÔM	PASS: OMO	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-33	FAIL: Sân	PASS: Sana	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-34	FAIL: SÂN	PASS: SANA	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-35	FAIL: Suae	PASS: Suarez	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-36	FAIL: SUAE	PASS: SUAREZ	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-41	FAIL: Vía	PASS: Visa	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENCU-42	FAIL: VÍA	PASS: VISA	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-49	FAIL: á	PASS: asus	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-50	FAIL: ác	PASS: asics	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-51	FAIL: báu	PASS: baseus	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-52	FAIL: haland	PASS: haaland	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-53	FAIL: iu	PASS: isuzu	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-54	FAIL: knor	PASS: knorr	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-55	FAIL: me	PASS: merzy	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc
+TENTHUONG-57	FAIL: sửa	PASS: suarez	dot-a-sua-loi-pho-bien	Hết lỗi nhờ danh sách tên quen thuộc

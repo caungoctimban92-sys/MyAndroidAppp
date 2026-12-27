@@ -32,7 +32,8 @@ class DoubledLettersTest(private val case: DeleteCase) {
                 c("máy đã học nhầm 'mis'", "Tôi miss ") { t(); repeat(9) { UserDict.learn("mis", "tôi") }; t(true).type("tooi miss ").text }
                 c("học đúng chữ 'miss'", "miss=1 mis=0") { t().type("tooi miss "); "miss=${UserDict.count("miss")} mis=${UserDict.count("mis")}" }
                 // ---- gõ lặp phím dấu là cố ý bỏ dấu: như cũ
-                for ((k, w) in listOf("off" to "of", "ass" to "as", "maxx" to "max", "boxx" to "box", "losses" to "loses", "taxx" to "tax"))
+                // ĐỔI KỲ VỌNG (Đợt A), chủ dự án yêu cầu 28/12/2026 sau khi thử 1.0.56: "off" bỏ khỏi danh sách này, xem BatchATest.
+                for ((k, w) in listOf("ass" to "as", "maxx" to "max", "boxx" to "box", "losses" to "loses", "taxx" to "tax"))
                     c("bỏ dấu: $k", "Tôi $w ") { t().type("tooi $k ").text }
                 // ---- tiếng Việt không đổi
                 for ((k, w) in listOf("tieengs" to "tiếng", "khoogn" to "không", "cuxng" to "cũng", "sair" to "sải", "dduowngf" to "đường", "xaaus" to "xấu"))
