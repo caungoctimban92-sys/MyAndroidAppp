@@ -11,6 +11,11 @@ on:
         description: "Có gì mới (để trống = tự lấy theo các lần sửa)"
         required: false
         default: ""
+      check_only:
+        description: "Chỉ kiểm tra, KHÔNG phát hành"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -39,6 +44,20 @@ jobs:
           gh release download test-build -R "$REPO" -p Vie-KeyBoard-release.apk -D dist
           echo "VER=$VER" >> "$GITHUB_ENV"
 
+      # Tag test-build không tự dời theo bản build mới (nằm mãi ở 8e5e5aa) nên không dùng để biết mã nguồn.
+      # Gradle ghi sẵn commit đã build vào trong APK → lấy từ đó, luôn khớp với đúng file sẽ phát hành.
+      - name: Tìm commit của bản build
+        run: |
+          SHA=$(unzip -p dist/Vie-KeyBoard-release.apk META-INF/version-control-info.textproto | grep -oE '[0-9a-f]{40}' | head -1 || true)
+          if [ -z "$SHA" ]; then echo "::error::APK không ghi commit đã build."; exit 1; fi
+          if ! git cat-file -e "$SHA^{commit}"; then echo "::error::Commit $SHA không có trong repo."; exit 1; fi
+          if [ -z "$(git branch -r --contains "$SHA")" ]; then echo "::error::Commit $SHA không nằm trên nhánh nào."; exit 1; fi
+          if ! git cat-file -e "$SHA:app/build.gradle.kts"; then echo "::error::Commit $SHA không chứa mã nguồn bàn phím."; exit 1; fi
+          OLD=$(git rev-parse -q --verify "refs/tags/v$VER^{commit}" || true)
+          if [ -n "$OLD" ] && [ "$OLD" != "$SHA" ]; then echo "::error::Tag v$VER đã có nhưng trỏ vào $OLD, không phải $SHA."; exit 1; fi
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "Bản $VER được build từ $(git log -1 --format='%h %s' "$SHA")"
+
       - name: Soạn "Có gì mới"
         env:
           NOTES_IN: ${{ github.event.inputs.notes }}
@@ -48,14 +67,31 @@ jobs:
           else
             git fetch --tags --force > /dev/null 2>&1 || true
             PREV=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1)
-            if [ -n "$PREV" ]; then RANGE="$PREV..test-build"; else RANGE="-15 test-build"; fi
-            git log --no-merges --format='• %s' $RANGE | head -15 > notes.txt
+            # các tag đến v1.0.43 trỏ nhầm 8e5e5aa, không chung gốc với mã nguồn → không liệt kê được, dùng câu chung bên dưới
+            : > notes.txt
+            if [ -z "$PREV" ]; then git log --no-merges --format='• %s' -15 "$SHA" > notes.txt
+            elif git merge-base "$PREV" "$SHA" > /dev/null; then git log --no-merges --format='• %s' -15 "$PREV..$SHA" > notes.txt; fi
             [ -s notes.txt ] || echo "• Cải thiện & sửa lỗi." > notes.txt
           fi
           cat notes.txt
 
-      - name: Đăng bản chính thức
+      - name: Chỉ kiểm tra (không phát hành)
+        if: ${{ inputs.check_only }}
         run: |
+          # thử quyền tạo tag vào đúng commit bằng một tag tạm rồi xoá ngay; không tạo bản phát hành
+          TMP="kiem-tra-tag-${{ github.run_id }}"
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$TMP" -f sha="$SHA" > /dev/null
+          GOT=$(gh api "repos/$REPO/git/ref/tags/$TMP" --jq .object.sha)
+          gh api -X DELETE "repos/$REPO/git/refs/tags/$TMP"
+          if [ "$GOT" != "$SHA" ]; then echo "::error::Tag thử trỏ vào $GOT thay vì $SHA."; exit 1; fi
+          echo "::notice::ĐẠT: nếu phát hành, v$VER sẽ trỏ vào $SHA. Chưa phát hành gì."
+
+      - name: Đăng bản chính thức
+        if: ${{ !inputs.check_only && github.ref == 'refs/heads/main' }}
+        run: |
+          if ! git rev-parse -q --verify "refs/tags/v$VER" > /dev/null; then
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/v$VER" -f sha="$SHA" > /dev/null
+          fi
           gh release create "v$VER" dist/Vie-KeyBoard-release.apk -R "$REPO" \
-            --title "Vie-KeyBoard $VER" --notes-file notes.txt --latest --target "$(git rev-parse test-build)"
-          echo "Đã phát hành Vie-KeyBoard $VER. App sẽ báo cập nhật trong vòng 6 tiếng."
+            --title "Vie-KeyBoard $VER" --notes-file notes.txt --latest --verify-tag
+          echo "Đã phát hành Vie-KeyBoard $VER từ $SHA. App sẽ báo cập nhật trong vòng 6 tiếng."
