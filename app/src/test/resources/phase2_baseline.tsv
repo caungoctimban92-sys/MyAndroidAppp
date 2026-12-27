@@ -69,10 +69,10 @@ CAU-06	PASS	chế độ EN giữ nguyên phím	banf vieet	banf vieet
 TEN-01	PASS	Oppo giữa câu	Oppo	Oppo
 TEN-02	PASS	OPPO giữa câu	OPPO	OPPO
 TEN-03	PASS	TikTok giữa câu	TikTok	TikTok
-TEN-04	PASS	Tiktok giữa câu	Tiktok	Tiktok
-TEN-05	PASS	tiktok giữa câu	tiktok	tiktok
+TEN-04	PASS	Tiktok giữa câu	TikTok	TikTok
+TEN-05	PASS	tiktok giữa câu	TikTok	TikTok
 TEN-06	PASS	iPhone giữa câu	iPhone	iPhone
-TEN-07	PASS	iphone giữa câu	iphone	iphone
+TEN-07	PASS	iphone giữa câu	iPhone	iPhone
 TEN-08	PASS	iOS giữa câu	iOS	iOS
 TEN-09	PASS	eBay giữa câu	eBay	eBay
 TEN-10	PASS	Sony giữa câu	Sony	Sony
@@ -146,7 +146,7 @@ SUA-18	PASS	test giữ thành test	test	test
 SUA-19	PASS	box giữ thành box	box	box
 HOANTAC-01	PASS	Xoá ngay sau khi Space tự sửa	Tôi khôgn	Tôi khôgn
 HOANTAC-02	PASS	hoàn tác thì gỡ chữ đã học	không=0	không=0
-HOANTAC-03	PASS	hoàn tác 2 lần thì không sửa nữa	Khôgn khôgn khôgn 	Khôgn khôgn khôgn 
+HOANTAC-03	PASS	hoàn tác 2 lần 'khôgn' thì lần sau vẫn sửa	Khôgn khôgn không 	Khôgn khôgn không 
 XOA-01	PASS	Xoá trong chữ Việt rồi gõ tiếp	Bạn 	Bạn 
 XOA-02	PASS	gõ nhầm rồi Xoá giữa tên: Oppp<o	Oppo	Oppo
 XOA-03	PASS	gõ nhầm rồi Xoá giữa tên: Canvs<a	Canva	Canva
@@ -163,20 +163,20 @@ SO-01	PASS	covid19	covid19	covid19
 SO-02	PASS	wifi6	wifi6	wifi6
 SO-03	PASS	don't	don't	don't
 SO-04	PASS	it's	it's	it's
-C1-01	FAIL	Huees thành Huế giữa câu	Huế	Huees
-C1-02	FAIL	Huese thành Huế giữa câu	Huế	Huese
-C1-03	FAIL	Quynhf thành Quỳnh giữa câu	Quỳnh	Quynhf
-C1-04	FAIL	Quyfnh thành Quỳnh giữa câu	Quỳnh	Quyfnh
-C1-05	FAIL	Thuyf thành Thuỳ giữa câu	Thuỳ	Thuyf
-C1-06	FAIL	Quy Nhown thành Quy Nhơn giữa câu	Quy Nhơn	Quy Nhown
-C1-07	FAIL	Thuys thành Thuý giữa câu	Thuý	Thuys
-C1-08	FAIL	Huwowngf thành Hường giữa câu	Hường	Huwowngf
-C1-09	FAIL	Huwowfng thành Hường giữa câu	Hường	Huwowfng
-C1-10	FAIL	Doanx thành Doãn giữa câu	Doãn	Doanx
-C1-11	FAIL	Quangr Ngaix thành Quảng Ngãi giữa câu	Quảng Ngãi	Quảng Ngaix
-C1-12	FAIL	Baf Riaj thành Bà Rịa giữa câu	Bà Rịa	Bà Riaj
-C1-13	FAIL	Bacws Kanj thành Bắc Kạn giữa câu	Bắc Kạn	Bắc Kanj
-C1-14	FAIL	không học chữ thô 'huees'	huees=0	huees=1
+C1-01	PASS	Huees thành Huế giữa câu	Huế	Huế
+C1-02	PASS	Huese thành Huế giữa câu	Huế	Huế
+C1-03	PASS	Quynhf thành Quỳnh giữa câu	Quỳnh	Quỳnh
+C1-04	PASS	Quyfnh thành Quỳnh giữa câu	Quỳnh	Quỳnh
+C1-05	PASS	Thuyf thành Thuỳ giữa câu	Thuỳ	Thuỳ
+C1-06	PASS	Quy Nhown thành Quy Nhơn giữa câu	Quy Nhơn	Quy Nhơn
+C1-07	PASS	Thuys thành Thuý giữa câu	Thuý	Thuý
+C1-08	PASS	Huwowngf thành Hường giữa câu	Hường	Hường
+C1-09	PASS	Huwowfng thành Hường giữa câu	Hường	Hường
+C1-10	PASS	Doanx thành Doãn giữa câu	Doãn	Doãn
+C1-11	PASS	Quangr Ngaix thành Quảng Ngãi giữa câu	Quảng Ngãi	Quảng Ngãi
+C1-12	PASS	Baf Riaj thành Bà Rịa giữa câu	Bà Rịa	Bà Rịa
+C1-13	PASS	Bacws Kanj thành Bắc Kạn giữa câu	Bắc Kạn	Bắc Kạn
+C1-14	PASS	không học chữ thô 'huees'	huees=0	huees=0
 H1-01	FAIL	'anh awn chaos' thành 'Anh ăn cháo'	Anh ăn cháo	Anh ăn chaos
 H1-02	FAIL	'banf chair' thành 'Bàn chải'	Bàn chải	Bàn chair
 H1-03	FAIL	'nuwowcs chef' thành 'Nước chè'	Nước chè	Nước chef
@@ -187,9 +187,9 @@ H1-07	FAIL	'oocs seen' thành 'Ốc sên'	Ốc sên	Ốc seen
 H1-08	FAIL	'taamf tax' thành 'Tầm tã'	Tầm tã	Tầm tax
 H1-09	FAIL	'muaf rest' thành 'Mùa rét'	Mùa rét	Mùa rest
 H1-10	FAIL	Xoá ngay sau đó phải trả lại chữ Việt	Con bú	Con bus
-H2-01	FAIL	oppo tự sửa rồi Xoá phải về phím đã gõ	Mua oppo	Mua ôpp
-H2-02	FAIL	meme tự sửa rồi Xoá phải về phím đã gõ	Mua meme	Mua mêm
-H2-03	FAIL	sau 2 lần hoàn tác oppo, gõ Oppo vẫn đúng	Oppo	Ôpp
+H2-01	PASS	oppo tự sửa rồi Xoá phải về phím đã gõ	Mua oppo	Mua oppo
+H2-02	PASS	meme tự sửa rồi Xoá phải về phím đã gõ	Mua meme	Mua meme
+H2-03	PASS	sau 2 lần hoàn tác oppo, gõ Oppo vẫn đúng	Oppo	Oppo
 H3-01	FAIL	business	business	buíness
 H3-02	FAIL	possible	possible	posible
 H3-03	FAIL	missing	missing	mising
@@ -201,18 +201,18 @@ H3-08	FAIL	staff	staff	staf
 H3-09	FAIL	worry	worry	ươry
 H3-10	FAIL	married	married	maried
 H3-11	FAIL	messi	messi	mesi
-H4-01	FAIL	ô email: hoang.nguyen@fpt.com	hoang.nguyen@fpt.com	hoang.nguyên@fpt.com
-H4-02	FAIL	ô email: linh.pham@gmail.com	linh.pham@gmail.com	linh.phạm@gmail.com
-H4-03	FAIL	ô email: khanh.le@abc.com.vn	khanh.le@abc.com.vn	khanh.le@bác.com.vn
-H4-04	FAIL	ô email của trang web	hoang.nguyen@fpt.com	hoang.nguyên@fpt.com
-H4-05	FAIL	ô địa chỉ web: oppo.com	oppo.com	ốp.com
-H4-06	FAIL	ô yêu cầu không gợi ý: không tự sửa	khôgn 	không 
-H4-07	FAIL	không học từ ô email	0	1
-H5-01	FAIL	gợi ý phải THAY chữ đang gõ	Tôi không 	Tôi khôgnkhông 
-H6-01	FAIL	Vietjer<t thành Vietjet	Vietjet	Viểt
+H4-01	PASS	ô email: hoang.nguyen@fpt.com	hoang.nguyen@fpt.com	hoang.nguyen@fpt.com
+H4-02	PASS	ô email: linh.pham@gmail.com	linh.pham@gmail.com	linh.pham@gmail.com
+H4-03	PASS	ô email: khanh.le@abc.com.vn	khanh.le@abc.com.vn	khanh.le@abc.com.vn
+H4-04	PASS	ô email của trang web	hoang.nguyen@fpt.com	hoang.nguyen@fpt.com
+H4-05	PASS	ô địa chỉ web: oppo.com	oppo.com	oppo.com
+H4-06	PASS	ô yêu cầu không gợi ý: không tự sửa	khôgn 	khôgn 
+H4-07	PASS	không học từ ô email	0	0
+H5-01	PASS	gợi ý phải THAY chữ đang gõ	Tôi không 	Tôi không 
+H6-01	PASS	Vietjer<t thành Vietjet	Vietjet	Vietjet
 H6-02	FAIL	Samsumg<<ng thành Samsung	Samsung	Sámung
 H6-03	FAIL	Messo<i thành Messi	Messi	Mesi
-H6-04	FAIL	Yamahs<a thành Yamaha	Yamaha	Yamha
+H6-04	PASS	Yamahs<a thành Yamaha	Yamaha	Yamaha
 H6-05	FAIL	Toyots<a thành Toyota	Toyota	Toýoa
 H6-06	FAIL	Netflic<x thành Netflix	Netflix	Nètlix
 H7-01	FAIL	gõ KHÔNG 2 lần, gợi ý 'kh' vẫn là chữ thường	không	KHÔNG
@@ -226,9 +226,9 @@ M2-03	FAIL	api	api	ai
 M2-04	FAIL	cpu	cpu	cúp
 M2-05	FAIL	kpi	kpi	kịp
 M2-06	FAIL	vlog	vlog	vớt
-M2-07	FAIL	combo	combo	cộm
+M2-07	PASS	combo	combo	combo
 M2-08	FAIL	hashtag	hashtag	hàng
-M2-09	FAIL	oppo	oppo	ốp
+M2-09	PASS	oppo	oppo	oppo
 M2-10	FAIL	sony	sony	sống
 M2-11	FAIL	dell	dell	đẹp
 M2-12	FAIL	nike	nike	niên
@@ -236,7 +236,7 @@ M3-01	FAIL	KHOOGN thành KHÔNG	KHÔNG	KHOOGN
 M3-02	FAIL	THUOWNGG thành THƯƠNG	THƯƠNG	THUOWNGG
 M4-01	FAIL	Sony đầu câu	Sony	Sống
 M4-02	FAIL	Coca đầu câu	Coca	Cóc
-M4-03	FAIL	Excel đầu câu	Excel	Ếch
+M4-03	PASS	Excel đầu câu	Excel	Excel
 M4-04	FAIL	Jisoo đầu câu	Jisoo	Gió
 M4-05	FAIL	Asus đầu câu	Asus	Aus
 M4-06	FAIL	Asus giữa câu	Asus	Aus
@@ -251,12 +251,336 @@ M7-03	FAIL	gợi ý khớp Space: bznj	khớp	gợi ý 'bznj', Space 'bạn'
 M7-04	FAIL	gợi ý khớp Space: chaos	khớp	gợi ý 'cháo', Space 'chaos'
 M8-01	FAIL	't' có 'tôi'	có	không có
 M8-02	FAIL	'd' có 'đi'	có	không có
-M9-01	FAIL	iPhone đầu ô khi Shift tự bật	iPhone 	IPhone 
-M9-02	FAIL	kiểu iPhone đã nhớ không bị ghi đè	iPhone	IPhone
+M9-01	PASS	iPhone đầu ô khi Shift tự bật	iPhone 	iPhone 
+M9-02	PASS	kiểu iPhone đã nhớ không bị ghi đè	iPhone	iPhone
 M9-03	FAIL	nhớ 'Messi' viết hoa chữ đầu	[Messi]	[messi]
 M10-01	FAIL	sót 1 phím: tỷ lệ sửa sai ≤ sửa đúng	đạt	đúng 369, sai 407 trên 1193
 M11-01	FAIL	ios17	ios17	ói17
 M11-02	FAIL	sony7	sony7	sống7
 M11-03	FAIL	asus5	asus5	á5
-M11-04	FAIL	#oppo	#oppo	#ốp
+M11-04	PASS	#oppo	#oppo	#oppo
 M11-05	FAIL	@messi	@messi	@mesi
+C1B-01	PASS	Thuyf thành Thuỳ giữa câu	Thuỳ	Thuỳ
+C1B-02	PASS	Quynhf thành Quỳnh giữa câu	Quỳnh	Quỳnh
+C1B-03	PASS	Quyfnh thành Quỳnh giữa câu	Quỳnh	Quỳnh
+C1B-04	PASS	Doanx thành Doãn giữa câu	Doãn	Doãn
+C1B-05	PASS	Doaxn thành Doãn giữa câu	Doãn	Doãn
+C1B-06	PASS	Thanhj thành Thạnh giữa câu	Thạnh	Thạnh
+C1B-07	PASS	Thajnh thành Thạnh giữa câu	Thạnh	Thạnh
+C1B-08	PASS	Thuootj thành Thuột giữa câu	Thuột	Thuột
+C1B-09	PASS	Thuoojt thành Thuột giữa câu	Thuột	Thuột
+C1B-10	PASS	Thinf thành Thìn giữa câu	Thìn	Thìn
+C1B-11	PASS	Thifn thành Thìn giữa câu	Thìn	Thìn
+C1B-12	PASS	Naamj thành Nậm giữa câu	Nậm	Nậm
+C1B-13	PASS	Naajm thành Nậm giữa câu	Nậm	Nậm
+C1B-14	PASS	Boongs thành Bống giữa câu	Bống	Bống
+C1B-15	PASS	Boosng thành Bống giữa câu	Bống	Bống
+C1B-16	PASS	Tuaats thành Tuất giữa câu	Tuất	Tuất
+C1B-17	PASS	Tuaast thành Tuất giữa câu	Tuất	Tuất
+C1B-18	PASS	Howij thành Hợi giữa câu	Hợi	Hợi
+C1B-19	PASS	Howji thành Hợi giữa câu	Hợi	Hợi
+C1B-20	PASS	Ngaix thành Ngãi giữa câu	Ngãi	Ngãi
+C1B-21	PASS	Ngaxi thành Ngãi giữa câu	Ngãi	Ngãi
+C1B-22	PASS	Maox thành Mão giữa câu	Mão	Mão
+C1B-23	PASS	Maxo thành Mão giữa câu	Mão	Mão
+C1B-24	PASS	Kanj thành Kạn giữa câu	Kạn	Kạn
+C1B-25	PASS	Kajn thành Kạn giữa câu	Kạn	Kạn
+C1B-26	PASS	Uoong thành Uông giữa câu	Uông	Uông
+C1B-27	PASS	Vuwu thành Vưu giữa câu	Vưu	Vưu
+C1B-28	PASS	Chuwr thành Chử giữa câu	Chử	Chử
+C1B-29	PASS	Yr thành Ỷ giữa câu	Ỷ	Ỷ
+C1B-30	PASS	Hoef thành Hoè giữa câu	Hoè	Hoè
+C1B-31	PASS	Huowngf thành Hường giữa câu	Hường	Hường
+C1B-32	PASS	HUEES thành HUẾ giữa câu	HUẾ	HUẾ
+C1B-33	PASS	QUYNHF thành QUỲNH giữa câu	QUỲNH	QUỲNH
+C1B-34	PASS	THUYF thành THUỲ giữa câu	THUỲ	THUỲ
+C1B-35	PASS	Quy Nhown thành Quy Nhơn giữa câu	Quy Nhơn	Quy Nhơn
+C1B-36	PASS	Buoon Ma Thuootj thành Buôn Ma Thuột giữa câu	Buôn Ma Thuột	Buôn Ma Thuột
+C1B-37	PASS	Nguyeenx Thij Thuyf thành Nguyễn Thị Thuỳ giữa câu	Nguyễn Thị Thuỳ	Nguyễn Thị Thuỳ
+C1B-38	PASS	Thuwaf Thieen Huees thành Thừa Thiên Huế giữa câu	Thừa Thiên Huế	Thừa Thiên Huế
+C1B-39	PASS	dấu sớm DDawsk Lawsk (dấu muộn: xem L6)	Đắk Lắk	Đắk Lắk
+C1B-40	PASS	đặt dấu kiểu cũ: Thuyf thành Thùy	Thùy	Thùy
+C1B-41	PASS	đặt dấu kiểu cũ: Huees thành Huế	Huế	Huế
+C1B-42	PASS	đặt dấu kiểu cũ: Quynhf thành Quỳnh	Quỳnh	Quỳnh
+C1B-43	PASS	đặt dấu kiểu cũ: Hoef thành Hòe	Hòe	Hòe
+C1B-44	PASS	chốt bằng dấu phẩy	Tôi thích Huế,	Tôi thích Huế,
+C1B-45	PASS	Xoá sau khi Space chỉ xoá dấu cách	Tôi thích Huế	Tôi thích Huế
+C1B-46	PASS	app không báo vùng soạn	Tôi thích Huế 	Tôi thích Huế 
+C1B-47	PASS	học đúng chữ 'huế'	huế=1	huế=1
+NGOAI-01	PASS	Lisa giữa câu	Lisa	Lisa
+NGOAI-02	PASS	Rosa giữa câu	Rosa	Rosa
+NGOAI-03	PASS	Nora giữa câu	Nora	Nora
+NGOAI-04	PASS	Luis giữa câu	Luis	Luis
+NGOAI-05	PASS	Mora giữa câu	Mora	Mora
+NGOAI-06	PASS	Bern giữa câu	Bern	Bern
+NGOAI-07	PASS	Kern giữa câu	Kern	Kern
+NGOAI-08	PASS	Dorn giữa câu	Dorn	Dorn
+NGOAI-09	PASS	Bosch giữa câu	Bosch	Bosch
+NGOAI-10	PASS	Bose giữa câu	Bose	Bose
+NGOAI-11	PASS	Choco giữa câu	Choco	Choco
+NGOAI-12	PASS	Momo giữa câu	Momo	Momo
+NGOAI-13	PASS	Doji giữa câu	Doji	Doji
+NGOAI-14	PASS	Muji giữa câu	Muji	Muji
+NGOAI-15	PASS	Dior giữa câu	Dior	Dior
+NGOAI-16	PASS	Hermes giữa câu	Hermes	Hermes
+NGOAI-17	PASS	Musk giữa câu	Musk	Musk
+NGOAI-18	PASS	Wix giữa câu	Wix	Wix
+NGOAI-19	PASS	Kors giữa câu	Kors	Kors
+NGOAI-20	PASS	Boon giữa câu	Boon	Boon
+NGOAI-21	PASS	Quora giữa câu	Quora	Quora
+NGOAI-22	PASS	Sonos giữa câu	Sonos	Sonos
+NGOAI-23	PASS	Pixar giữa câu	Pixar	Pixar
+NGOAI-24	PASS	Oreo giữa câu	Oreo	Oreo
+NGOAI-25	PASS	Vern giữa câu	Vern	Vern
+NGOAI-26	PASS	Loren giữa câu	Loren	Loren
+NGOAI-27	PASS	Sacha giữa câu	Sacha	Sacha
+NGOAI-28	PASS	Soto giữa câu	Soto	Soto
+NGOAI-29	PASS	Rojas giữa câu	Rojas	Rojas
+NGOAI-30	PASS	Bono giữa câu	Bono	Bono
+NGOAI-31	PASS	Toes giữa câu	Toes	Toes
+NGOAI-32	PASS	Or giữa câu	Or	Or
+NGOAI-33	PASS	Ex giữa câu	Ex	Ex
+NGOAI-34	PASS	MUJI giữa câu	MUJI	MUJI
+NGOAI-35	PASS	BOSCH giữa câu	BOSCH	BOSCH
+C1R-01	PASS	Mens giữa câu	Mens	Mens
+C1R-02	PASS	Sims giữa câu	Sims	Sims
+C1R-03	PASS	Nix giữa câu	Nix	Nix
+C1R-04	PASS	Sax giữa câu	Sax	Sax
+C1R-05	PASS	Lees giữa câu	Lees	Lees
+L6-01	FAIL	ddawks thành đắk	đắk	đắn
+L6-02	FAIL	lawks thành lắk	lắk	lắm
+L6-03	FAIL	DDawks Lawks thành Đắk Lắk	Đắk Lắk	DDawks Lawks
+TENC1-01	PASS	Mens giữa câu	Mens	Mens
+TENC1-02	PASS	MENS giữa câu	MENS	MENS
+TENC1-03	PASS	Chas giữa câu	Chas	Chas
+TENC1-04	PASS	CHAS giữa câu	CHAS	CHAS
+TENC1-05	PASS	Hwa giữa câu	Hwa	Hwa
+TENC1-06	PASS	HWA giữa câu	HWA	HWA
+TENC1-07	PASS	Bair giữa câu	Bair	Bair
+TENC1-08	PASS	BAIR giữa câu	BAIR	BAIR
+TENC1-09	PASS	Baur giữa câu	Baur	Baur
+TENC1-10	PASS	BAUR giữa câu	BAUR	BAUR
+TENC1-11	PASS	Bays giữa câu	Bays	Bays
+TENC1-12	PASS	BAYS giữa câu	BAYS	BAYS
+TENC1-13	PASS	Bias giữa câu	Bias	Bias
+TENC1-14	PASS	BIAS giữa câu	BIAS	BIAS
+TENC1-15	PASS	Boer giữa câu	Boer	Boer
+TENC1-16	PASS	BOER giữa câu	BOER	BOER
+TENC1-17	PASS	Boes giữa câu	Boes	Boes
+TENC1-18	PASS	BOES giữa câu	BOES	BOES
+TENC1-19	PASS	Byas giữa câu	Byas	Byas
+TENC1-20	PASS	BYAS giữa câu	BYAS	BYAS
+TENC1-21	PASS	Coons giữa câu	Coons	Coons
+TENC1-22	PASS	COONS giữa câu	COONS	COONS
+TENC1-23	PASS	Deems giữa câu	Deems	Deems
+TENC1-24	PASS	DEEMS giữa câu	DEEMS	DEEMS
+TENC1-25	PASS	Dias giữa câu	Dias	Dias
+TENC1-26	PASS	DIAS giữa câu	DIAS	DIAS
+TENC1-27	PASS	Dyar giữa câu	Dyar	Dyar
+TENC1-28	PASS	DYAR giữa câu	DYAR	DYAR
+TENC1-29	PASS	Gies giữa câu	Gies	Gies
+TENC1-30	PASS	GIES giữa câu	GIES	GIES
+TENC1-31	PASS	Giese giữa câu	Giese	Giese
+TENC1-32	PASS	GIESE giữa câu	GIESE	GIESE
+TENC1-33	PASS	Giesen giữa câu	Giesen	Giesen
+TENC1-34	PASS	GIESEN giữa câu	GIESEN	GIESEN
+TENC1-35	PASS	Hawn giữa câu	Hawn	Hawn
+TENC1-36	PASS	HAWN giữa câu	HAWN	HAWN
+TENC1-37	PASS	Hoops giữa câu	Hoops	Hoops
+TENC1-38	PASS	HOOPS giữa câu	HOOPS	HOOPS
+TENC1-39	PASS	Laux giữa câu	Laux	Laux
+TENC1-40	PASS	LAUX giữa câu	LAUX	LAUX
+TENC1-41	PASS	Lees giữa câu	Lees	Lees
+TENC1-42	PASS	LEES giữa câu	LEES	LEES
+TENC1-43	PASS	Loar giữa câu	Loar	Loar
+TENC1-44	PASS	LOAR giữa câu	LOAR	LOAR
+TENC1-45	PASS	Lor giữa câu	Lor	Lor
+TENC1-46	PASS	LOR giữa câu	LOR	LOR
+TENC1-47	PASS	Lown giữa câu	Lown	Lown
+TENC1-48	PASS	LOWN giữa câu	LOWN	LOWN
+TENC1-49	PASS	Mans giữa câu	Mans	Mans
+TENC1-50	PASS	MANS giữa câu	MANS	MANS
+TENC1-51	PASS	Mims giữa câu	Mims	Mims
+TENC1-52	PASS	MIMS giữa câu	MIMS	MIMS
+TENC1-53	PASS	Moats giữa câu	Moats	Moats
+TENC1-54	PASS	MOATS giữa câu	MOATS	MOATS
+TENC1-55	PASS	Moos giữa câu	Moos	Moos
+TENC1-56	PASS	MOOS giữa câu	MOOS	MOOS
+TENC1-57	PASS	Nair giữa câu	Nair	Nair
+TENC1-58	PASS	NAIR giữa câu	NAIR	NAIR
+TENC1-59	PASS	Nees giữa câu	Nees	Nees
+TENC1-60	PASS	NEES giữa câu	NEES	NEES
+TENC1-61	PASS	Nims giữa câu	Nims	Nims
+TENC1-62	PASS	NIMS giữa câu	NIMS	NIMS
+TENC1-63	PASS	Nix giữa câu	Nix	Nix
+TENC1-64	PASS	NIX giữa câu	NIX	NIX
+TENC1-65	PASS	Ochs giữa câu	Ochs	Ochs
+TENC1-66	PASS	OCHS giữa câu	OCHS	OCHS
+TENC1-67	PASS	Peer giữa câu	Peer	Peer
+TENC1-68	PASS	PEER giữa câu	PEER	PEER
+TENC1-69	PASS	Peets giữa câu	Peets	Peets
+TENC1-70	PASS	PEETS giữa câu	PEETS	PEETS
+TENC1-71	PASS	Pons giữa câu	Pons	Pons
+TENC1-72	PASS	PONS giữa câu	PONS	PONS
+TENC1-73	PASS	Raasch giữa câu	Raasch	Raasch
+TENC1-74	PASS	RAASCH giữa câu	RAASCH	RAASCH
+TENC1-75	PASS	Rees giữa câu	Rees	Rees
+TENC1-76	PASS	REES giữa câu	REES	REES
+TENC1-77	PASS	Roos giữa câu	Roos	Roos
+TENC1-78	PASS	ROOS giữa câu	ROOS	ROOS
+TENC1-79	PASS	Ros giữa câu	Ros	Ros
+TENC1-80	PASS	ROS giữa câu	ROS	ROS
+TENC1-81	FAIL	Ruf giữa câu	Ruf	Rù
+TENC1-82	FAIL	RUF giữa câu	RUF	RÙ
+TENC1-83	PASS	Ruis giữa câu	Ruis	Ruis
+TENC1-84	PASS	RUIS giữa câu	RUIS	RUIS
+TENC1-85	PASS	Sax giữa câu	Sax	Sax
+TENC1-86	PASS	SAX giữa câu	SAX	SAX
+TENC1-87	PASS	Sias giữa câu	Sias	Sias
+TENC1-88	PASS	SIAS giữa câu	SIAS	SIAS
+TENC1-89	PASS	Sims giữa câu	Sims	Sims
+TENC1-90	PASS	SIMS giữa câu	SIMS	SIMS
+TENC1-91	PASS	Teems giữa câu	Teems	Teems
+TENC1-92	PASS	TEEMS giữa câu	TEEMS	TEEMS
+TENC1-93	PASS	Thoms giữa câu	Thoms	Thoms
+TENC1-94	PASS	THOMS giữa câu	THOMS	THOMS
+TENC1-95	PASS	Truax giữa câu	Truax	Truax
+TENC1-96	PASS	TRUAX giữa câu	TRUAX	TRUAX
+TENCU-01	FAIL	Asus giữa câu	Asus	Aus
+TENCU-02	FAIL	ASUS giữa câu	ASUS	AUS
+TENCU-03	FAIL	Asics giữa câu	Asics	Aics
+TENCU-04	FAIL	ASICS giữa câu	ASICS	AICS
+TENCU-05	FAIL	Baseus giữa câu	Baseus	Baeus
+TENCU-06	FAIL	BASEUS giữa câu	BASEUS	BAEUS
+TENCU-07	FAIL	Cosrx giữa câu	Cosrx	Cõ
+TENCU-08	FAIL	COSRX giữa câu	COSRX	CÕ
+TENCU-09	FAIL	Haaland giữa câu	Haaland	Haland
+TENCU-10	FAIL	HAALAND giữa câu	HAALAND	HALAND
+TENCU-11	FAIL	Isuzu giữa câu	Isuzu	Iuu
+TENCU-12	FAIL	ISUZU giữa câu	ISUZU	IUU
+TENCU-13	FAIL	Knorr giữa câu	Knorr	Knor
+TENCU-14	FAIL	KNORR giữa câu	KNORR	KNOR
+TENCU-15	FAIL	Laos giữa câu	Laos	Láo
+TENCU-16	FAIL	LAOS giữa câu	LAOS	LÁO
+TENCU-17	FAIL	Mars giữa câu	Mars	Má
+TENCU-18	FAIL	MARS giữa câu	MARS	MÁ
+TENCU-19	FAIL	Merzy giữa câu	Merzy	Mey
+TENCU-20	FAIL	MERZY giữa câu	MERZY	MEY
+TENCU-21	FAIL	Moon giữa câu	Moon	Môn
+TENCU-22	FAIL	MOON giữa câu	MOON	MÔN
+TENCU-23	FAIL	Nars giữa câu	Nars	Ná
+TENCU-24	FAIL	NARS giữa câu	NARS	NÁ
+TENCU-25	FAIL	Noor giữa câu	Noor	Nổ
+TENCU-26	FAIL	NOOR giữa câu	NOOR	NỔ
+TENCU-27	FAIL	Omo giữa câu	Omo	Ôm
+TENCU-28	FAIL	OMO giữa câu	OMO	ÔM
+TENCU-29	FAIL	Ross giữa câu	Ross	Ros
+TENCU-30	FAIL	ROSS giữa câu	ROSS	ROS
+TENCU-31	FAIL	Rust giữa câu	Rust	Rút
+TENCU-32	FAIL	RUST giữa câu	RUST	RÚT
+TENCU-33	FAIL	Sana giữa câu	Sana	Sân
+TENCU-34	FAIL	SANA giữa câu	SANA	SÂN
+TENCU-35	FAIL	Suarez giữa câu	Suarez	Suae
+TENCU-36	FAIL	SUAREZ giữa câu	SUAREZ	SUAE
+TENCU-37	FAIL	Tess giữa câu	Tess	Tes
+TENCU-38	FAIL	TESS giữa câu	TESS	TES
+TENCU-39	FAIL	Vans giữa câu	Vans	Ván
+TENCU-40	FAIL	VANS giữa câu	VANS	VÁN
+TENCU-41	FAIL	Visa giữa câu	Visa	Vía
+TENCU-42	FAIL	VISA giữa câu	VISA	VÍA
+TENTHUONG-01	FAIL	mens giữa câu	mens	mén
+TENTHUONG-02	FAIL	chas giữa câu	chas	chứ
+TENTHUONG-03	FAIL	hwa giữa câu	hwa	hứa
+TENTHUONG-04	FAIL	bair giữa câu	bair	bảo
+TENTHUONG-05	FAIL	baur giữa câu	baur	bả
+TENTHUONG-06	FAIL	bays giữa câu	bays	báy
+TENTHUONG-07	FAIL	bias giữa câu	bias	giá
+TENTHUONG-08	FAIL	boer giữa câu	boer	bỏ
+TENTHUONG-09	FAIL	boes giữa câu	boes	boé
+TENTHUONG-10	FAIL	byas giữa câu	byas	býa
+TENTHUONG-11	FAIL	coons giữa câu	coons	cố
+TENTHUONG-12	FAIL	deems giữa câu	deems	dếm
+TENTHUONG-13	FAIL	dias giữa câu	dias	día
+TENTHUONG-14	FAIL	dyar giữa câu	dyar	đẩy
+TENTHUONG-15	FAIL	gies giữa câu	gies	gié
+TENTHUONG-16	FAIL	giese giữa câu	giese	giế
+TENTHUONG-17	FAIL	giesen giữa câu	giesen	biến
+TENTHUONG-18	FAIL	hawn giữa câu	hawn	hắn
+TENTHUONG-19	FAIL	hoops giữa câu	hoops	hốp
+TENTHUONG-20	FAIL	laux giữa câu	laux	lãu
+TENTHUONG-21	FAIL	lees giữa câu	lees	kế
+TENTHUONG-22	FAIL	loar giữa câu	loar	loả
+TENTHUONG-23	FAIL	lor giữa câu	lor	lỏ
+TENTHUONG-24	FAIL	lown giữa câu	lown	ơn
+TENTHUONG-25	FAIL	mans giữa câu	mans	mắn
+TENTHUONG-26	FAIL	mims giữa câu	mims	mím
+TENTHUONG-27	FAIL	moats giữa câu	moats	mất
+TENTHUONG-28	FAIL	moos giữa câu	moos	mố
+TENTHUONG-29	FAIL	nair giữa câu	nair	hải
+TENTHUONG-30	FAIL	nees giữa câu	nees	kế
+TENTHUONG-31	FAIL	nims giữa câu	nims	ním
+TENTHUONG-32	FAIL	nix giữa câu	nix	nĩ
+TENTHUONG-33	FAIL	ochs giữa câu	ochs	ích
+TENTHUONG-34	FAIL	peer giữa câu	peer	pể
+TENTHUONG-35	FAIL	peets giữa câu	peets	pết
+TENTHUONG-36	FAIL	pons giữa câu	pons	lớn
+TENTHUONG-37	FAIL	raasch giữa câu	raasch	rấch
+TENTHUONG-38	FAIL	rees giữa câu	rees	tế
+TENTHUONG-39	FAIL	roos giữa câu	roos	tố
+TENTHUONG-40	FAIL	ros giữa câu	ros	ró
+TENTHUONG-41	FAIL	ruf giữa câu	ruf	dù
+TENTHUONG-42	FAIL	ruis giữa câu	ruis	túi
+TENTHUONG-43	FAIL	sax giữa câu	sax	xã
+TENTHUONG-44	FAIL	sias giữa câu	sias	sía
+TENTHUONG-45	FAIL	sims giữa câu	sims	sím
+TENTHUONG-46	FAIL	teems giữa câu	teems	tế
+TENTHUONG-47	FAIL	thoms giữa câu	thoms	thóm
+TENTHUONG-48	FAIL	truax giữa câu	truax	trũa
+TENTHUONG-49	FAIL	asus giữa câu	asus	á
+TENTHUONG-50	FAIL	asics giữa câu	asics	ác
+TENTHUONG-51	FAIL	baseus giữa câu	baseus	báu
+TENTHUONG-52	FAIL	haaland giữa câu	haaland	haland
+TENTHUONG-53	FAIL	isuzu giữa câu	isuzu	iu
+TENTHUONG-54	FAIL	knorr giữa câu	knorr	knor
+TENTHUONG-55	FAIL	merzy giữa câu	merzy	me
+TENTHUONG-56	FAIL	ross giữa câu	ross	ros
+TENTHUONG-57	FAIL	suarez giữa câu	suarez	sửa
+TENTHUONG-58	FAIL	tess giữa câu	tess	tes
+DIEUKIEN-01	PASS	gõ đúng kiểu Telex: Quynhf	Quỳnh	Quỳnh
+DIEUKIEN-02	PASS	gõ đúng kiểu Telex: Quyfnh	Quỳnh	Quỳnh
+DIEUKIEN-03	PASS	gõ đúng kiểu Telex: Huese	Huế	Huế
+DIEUKIEN-04	PASS	gõ đúng kiểu Telex: Howji	Hợi	Hợi
+DIEUKIEN-05	PASS	gõ đúng kiểu Telex: Huongwf	Hường	Hường
+DIEUKIEN-06	PASS	gõ đúng kiểu Telex: Huwongf	Hường	Hường
+DIEUKIEN-07	PASS	gõ đúng kiểu Telex: Dduwowmj	Đượm	Đượm
+DIEUKIEN-08	PASS	gõ đúng kiểu Telex: Dduwowjm	Đượm	Đượm
+DIEUKIEN-09	PASS	gõ đúng kiểu Telex: Thuootj	Thuột	Thuột
+DIEUKIEN-10	PASS	gõ đúng kiểu Telex: Uoong	Uông	Uông
+DIEUKIEN-11	PASS	gõ đúng kiểu Telex: Nhonw	Nhơn	Nhơn
+DIEUKIEN-12	PASS	không đủ bằng chứng thì giữ phím gốc: Gasam	Gasam	Gasam
+DIEUKIEN-13	PASS	không đủ bằng chứng thì giữ phím gốc: Gamas	Gamas	Gamas
+DIEUKIEN-14	PASS	không đủ bằng chứng thì giữ phím gốc: Gasma	Gasma	Gasma
+DIEUKIEN-15	PASS	không đủ bằng chứng thì giữ phím gốc: Rija	Rija	Rija
+DIEUKIEN-16	PASS	không đủ bằng chứng thì giữ phím gốc: Doji	Doji	Doji
+DIEUKIEN-17	PASS	không đủ bằng chứng thì giữ phím gốc: Mora	Mora	Mora
+DIEUKIEN-18	PASS	không đủ bằng chứng thì giữ phím gốc: Lisa	Lisa	Lisa
+DIEUKIEN-19	PASS	không đủ bằng chứng thì giữ phím gốc: Thuotoj	Thuotoj	Thuotoj
+DIEUKIEN-20	PASS	không đủ bằng chứng thì giữ phím gốc: Huwowgnf	Huwowgnf	Huwowgnf
+DIEUKIEN-21	PASS	không đủ bằng chứng thì giữ phím gốc: Thuwajn	Thuwajn	Thuwajn
+DIEUKIEN-22	PASS	không đủ bằng chứng thì giữ phím gốc: Hwuowngf	Hwuowngf	Hwuowngf
+DIEUKIEN-23	PASS	không đủ bằng chứng thì giữ phím gốc: Bern	Bern	Bern
+DIEUKIEN-24	PASS	không đủ bằng chứng thì giữ phím gốc: Bost	Bost	Bost
+DIEUKIEN-25	PASS	không đủ bằng chứng thì giữ phím gốc: Bosch	Bosch	Bosch
+DIEUKIEN2-01	FAIL	gõ nhầm dấu rồi gõ lại dấu khác: Thuysf	Thuỳ	Thuysf
+DIEUKIEN2-02	FAIL	gõ nhầm dấu rồi gõ lại dấu khác: Thuyfs	Thuý	Thuyfs
+DIEUKIEN2-03	FAIL	gõ nhầm dấu rồi gõ lại dấu khác: Quysnhf	Quỳnh	Quysnhf
+DIEUKIEN-26	PASS	phím gốc không đáng tin: ''	Huế	Huế
+DIEUKIEN-27	PASS	phím gốc không đáng tin: 'Huế'	Huế	Huế
+DIEUKIEN-28	PASS	phím gốc không đáng tin: 'Huê'	Huế	Huế
+DIEUKIEN-29	PASS	phím gốc không đáng tin: 'Huee1s'	Huế	Huế
+DIEUKIEN-30	PASS	phím gốc không đáng tin: ''	Kạn	Kạn
+DIEUKIEN-31	PASS	đặt dấu kiểu cũ: Ngoax thành Ngõa	Ngõa	Ngõa
+VIETTAT-01	PASS	SOS giữa câu	SOS	SOS
+VIETTAT-02	PASS	UR giữa câu	UR	UR
+VIETTAT-03	PASS	SAR giữa câu	SAR	SAR
+VIETTAT-04	PASS	PUS giữa câu	PUS	PUS

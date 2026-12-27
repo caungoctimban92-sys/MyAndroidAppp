@@ -456,7 +456,13 @@ object SpellChecker {
         val swap = if (allowRaw) fixSwapped(raw, minCount = 100) else null
         // ngón tay to / gõ nhanh: chạm thừa phím sát bên, hoặc sót 1 phím
         val fat = if (allowRaw && allowFat) fixFatFinger(raw, prev) else null
-        val rf0 = listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
+        // Chỉ gõ một phím dấu thanh: đảo 2 phím mà giữ đúng dấu đó ("tieesgn" → "tiếng") hợp lý hơn trượt phím làm đổi dấu
+        // (g → f ra "tiền"), dù từ sau phổ biến hơn. Gõ từ hai phím dấu trở lên thì chính phím dấu có thể bị trượt → không áp dụng.
+        val typedTone = toneOf(lower)
+        val keepsTone = swap != null && slip != null && typedTone != null && raw.lowercase().count { it in "sfrxj" } == 1 &&
+            toneOf(swap) == typedTone && toneOf(slip) != typedTone
+        val rf0 = if (keepsTone) swap
+            else listOfNotNull(slip, swap).maxByOrNull { Lexicon.count(it) + (if (WordPairs.has(prev, it)) 1_000_000 else 0) }
         // trượt/đảo phím là lời giải thích tự nhiên hơn → chỉ nhường cho thừa/sót phím khi kém xa
         val rf = when {
             fat == null -> rf0
