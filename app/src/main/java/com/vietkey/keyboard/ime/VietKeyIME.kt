@@ -440,15 +440,11 @@ class VietKeyIME : InputMethodService(),
         val isSingleLetter = mode == KeyboardMode.ALPHA && text.length == 1 && text[0].isLetter()
         if (isSingleLetter) {
             val ch = if (shiftState != ShiftState.OFF) text[0].uppercaseChar() else text[0]
-            if (telex && !isPasswordField()) {
-                if (composing.isEmpty()) {
-                    literalWord = isAddressField() && inAddressTail(conn)
-                    reattachWordBeforeCursor(conn, ch)
-                }
+            if (telex && !isPasswordField() && !isAddressField()) {
+                if (composing.isEmpty()) reattachWordBeforeCursor(conn, ch)
                 rawKeys.append(ch)
                 // lệnh kiểm thử (vkstat / vkreset): hiện nguyên phím, Telex không ghép dấu ("vkrết")
-                val newWord = if (literalWord) composing.toString() + ch
-                    else if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
+                val newWord = if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
                     else VietnameseTelexEngine.process(composing.toString(), ch)
                 val old = composing.toString()
                 toneStep = if (ch.lowercaseChar() in "sfrxj" && newWord != old && newWord.length == old.length) old to newWord
@@ -462,7 +458,7 @@ class VietKeyIME : InputMethodService(),
             }
             if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
         } else {
-            commitComposing(correct = true, inAddress = text.length == 1 && isAddressChar(text[0]))
+            commitComposing(correct = true)
             lastAutocorrect = null
             if (text.any { it in ".?!;:\n" }) { prevWord = null; ctxPrev = null; prevAuto = null }
             // Dấu câu thông minh: "chữ ." → "chữ." (bỏ dấu cách thừa trước dấu câu)
@@ -582,7 +578,7 @@ class VietKeyIME : InputMethodService(),
      */
     private fun expandShortcut(): Boolean {
         val map = settings.shortcuts
-        if (map.isEmpty() || isPasswordField()) return false
+        if (map.isEmpty() || isPasswordField() || isAddressField()) return false
         val conn = ic ?: return false
         val before = conn.getTextBeforeCursor(48, 0)?.toString() ?: return false
         // phần đã chốt của "từ" (trước đoạn đang soạn), vd. "my" trong "my3"
@@ -793,9 +789,8 @@ class VietKeyIME : InputMethodService(),
     /**
      * Chốt từ đang soạn. [correct] = true khi chốt bằng Space / dấu câu / Enter:
      * áp dụng tự sửa lỗi chính tả & khôi phục từ tiếng Anh.
-     * [inAddress] = chốt bằng ký hiệu của địa chỉ (@ . / số…): ở ô email / web, phần đó là phím đã gõ, không phải chữ Việt.
      */
-    private fun commitComposing(correct: Boolean = false, inAddress: Boolean = false) {
+    private fun commitComposing(correct: Boolean = false) {
         if (composing.isEmpty()) return
         if (searchActive) {
             val word = composing.toString()
@@ -812,13 +807,13 @@ class VietKeyIME : InputMethodService(),
             val word = composing.toString()
             val raw = rawKeys.toString()
             val loose = SpellChecker.isLooseHat(word, raw)
-            val plain = isNoCorrectField() // ô email / web / không gợi ý: không tự sửa, chỉ trả lại phím đã gõ
+            val plain = isNoCorrectField() // ô không gợi ý: không tự sửa, chỉ trả lại phím đã gõ
             val caseFix = if (plain) null else SpellChecker.lowerFirstForm(raw, if (settings.learnHabits) UserDict.formOf(raw) else null)
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa. "ôpp" ghi từ lần hoàn tác cũ thì không giữ.
             val rawKnown = loose && settings.learnHabits && UserDict.isKnown(raw)
             val keep = !loose && settings.learnHabits && UserDict.isKnown(word)
             if (!keep && !plain) InputStats.precompute(SpellChecker.isPrecomputed(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev))
-            val spell = if (plain) raw.takeIf { loose || inAddress && isAddressField() && raw.isNotEmpty() && raw.all { it in 'a'..'z' || it in 'A'..'Z' } }
+            val spell = if (plain) raw.takeIf { loose }
                 else caseFix ?: if (rawKnown) raw else if (keep) null else SpellChecker.correct(
                 word, raw, settings.autoCorrect, settings.restoreEnglish, ctxPrev
             )
@@ -902,7 +897,10 @@ class VietKeyIME : InputMethodService(),
             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
     }
 
-    /** Ô địa chỉ email / địa chỉ web. */
+    /**
+     * Ô địa chỉ email / địa chỉ web: chỉ gõ đúng phím bấm – không Telex, không gợi ý, không gõ tắt, không tự sửa, không học.
+     * Ô chữ thường của trang web (WEB_EDIT_TEXT: bình luận, chat) KHÔNG thuộc loại này.
+     */
     private fun isAddressField(): Boolean {
         val type = currentInputEditorInfo?.inputType ?: return false
         if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
@@ -911,12 +909,6 @@ class VietKeyIME : InputMethodService(),
             variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
             variation == InputType.TYPE_TEXT_VARIATION_URI
     }
-
-    /** Từ đang gõ là phần sau của một địa chỉ ("x.org" sau "@", "test" sau "/") → không ghép dấu. */
-    private var literalWord = false
-    private fun inAddressTail(conn: InputConnection): Boolean =
-        conn.getTextBeforeCursor(64, 0)?.takeLastWhile { !it.isWhitespace() }?.any { isAddressChar(it) } == true
-    private fun isAddressChar(c: Char) = c.isDigit() || c in ADDRESS_SYMBOLS
 
     /** Ô không được tự sửa, không được học: email, địa chỉ web, hoặc ứng dụng yêu cầu không gợi ý. */
     private fun isNoCorrectField(): Boolean {
@@ -958,10 +950,13 @@ class VietKeyIME : InputMethodService(),
     }
     @Volatile private var suggestSeq = 0
 
+    /** Không hiện gợi ý: đang tìm kiếm, người dùng tắt, hoặc ô email / web. */
+    private fun suggestionsOff() = searchActive || !settings.suggestions || isAddressField()
+
     private fun updateSuggestions() {
         val seq = ++suggestSeq
         val r = root ?: return
-        if (searchActive || !settings.suggestions) {
+        if (suggestionsOff()) {
             r.setSuggestions(emptyList())
             return
         }
@@ -1522,8 +1517,6 @@ class VietKeyIME : InputMethodService(),
         }
         private const val DOUBLE_TAP_MS = 350L
         private const val SMART_PUNCT = ".,?!:;"
-        /** Ký hiệu nằm trong địa chỉ email / web. */
-        private const val ADDRESS_SYMBOLS = "@._-/:+=&#%~"
         private const val DOUBLE_SPACE_MS = 400L
         private const val CAP_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES

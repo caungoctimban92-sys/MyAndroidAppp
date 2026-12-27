@@ -46,8 +46,6 @@ class UndoAndNamesTest(private val case: DeleteCase) {
                 val noSug = InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 for (m in listOf("test.box@gmail.com", "minh.tuan99@yahoo.com", "oppo_vn@abc.com.vn", "mars-visa@x.org")) c("email $m", m) { f(email).exact(m).text }
                 for (m in listOf("oppo.com/test", "news.vn/box-user", "https://visa.com")) c("web $m", m) { f(uri).exact(m).text }
-                c("web: tìm bằng tiếng Việt vẫn gõ được", "trà sữa ngon ") { f(uri).exact("traf suwax ngon ").text }
-                c("web: địa chỉ rồi cách ra gõ tiếng Việt", "abc.com trà ") { f(uri).exact("abc.com traf ").text }
                 c("email: xoá rồi gõ tiếp phần đuôi", "a@visa.com") { f(email).exact("a@visaa<.com").text }
                 c("web + không gợi ý", "oppo.com") { f(uri or noSug).exact("oppo.com").text }
                 c("không gợi ý: Telex vẫn chạy, không sửa", "tôi khôgn ") { f(noSug).exact("tooi khoogn ").text }
