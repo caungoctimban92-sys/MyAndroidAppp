@@ -9,6 +9,8 @@ import java.io.Writer
  *  - từ riêng của người dùng (tên, biệt danh, teencode…) và số lần gõ;
  *  - từ người dùng đã HOÀN TÁC khi bị tự sửa 2 lần (2 lúc khác nhau) → không tự sửa nữa;
  *    hoàn tác 1 lần chỉ giữ nguyên lần đó (cố tình giữ lỗi / lỡ tay không làm bàn phím học sai);
+ *  - lỗi gõ rõ ràng ("khôgn", xem [SpellChecker.isClearTypo]) không bao giờ được nhớ; đã lỡ nhớ từ bản cũ thì
+ *    vẫn nằm trong file nhưng không còn tác dụng (không giữ nguyên, không gợi ý);
  *  - cặp từ hay đi liền nhau → gợi ý từ tiếp theo ("cảm" → "ơn").
  *
  * Thuần Kotlin (đọc/ghi qua Reader/Writer) để test bằng kotlinc. Mọi truy cập đồng bộ trên [lock].
@@ -51,12 +53,12 @@ object UserDict {
 
     /** Ghi nhận một từ vừa chốt (và từ đứng trước nó, nếu có) – tăng tần suất & cặp từ. */
     fun learn(word: String, prev: String?, weight: Int = 1) {
-        if (!isWord(word)) return
+        if (!isWord(word) || SpellChecker.isClearTypo(word)) return
         val w = key(word)
         synchronized(lock) {
             words[w] = (words[w] ?: 0) + weight
             if (hasInnerCaps(word)) forms[w] = word
-            if (prev != null && isWord(prev)) {
+            if (prev != null && isWord(prev) && !SpellChecker.isClearTypo(prev)) {
                 val p = key(prev)
                 val m = bigrams.getOrPut(p) { HashMap(4) }
                 m[w] = (m[w] ?: 0) + weight
@@ -100,7 +102,7 @@ object UserDict {
 
     /** Người dùng bấm Xóa ngay sau khi bị tự sửa → đủ [REJECT_AT] lần thì nhớ từ gốc, không sửa nữa. */
     fun reject(original: String) {
-        if (!isWord(original)) return
+        if (!isWord(original) || SpellChecker.isClearTypo(original)) return
         val k = key(original)
         synchronized(lock) {
             val n = (pending[k] ?: 0) + 1
@@ -116,8 +118,11 @@ object UserDict {
     /** Từ của người dùng → giữ nguyên, không tự sửa. */
     fun isKnown(word: String): Boolean {
         val w = key(word)
-        return synchronized(lock) { w in rejected || (words[w] ?: 0) >= KEEP_AT }
+        return synchronized(lock) { w in rejected || (words[w] ?: 0) >= KEEP_AT } && !SpellChecker.isClearTypo(word)
     }
+
+    /** Người dùng đã hoàn tác bản sửa của từ này đủ [REJECT_AT] lần. */
+    fun isRejected(word: String): Boolean = synchronized(lock) { key(word) in rejected }
 
     fun count(word: String): Int = synchronized(lock) { words[key(word)] ?: 0 }
 
@@ -127,7 +132,7 @@ object UserDict {
         val p = key(prefix)
         val pn = Dictionary.removeDiacritics(p)
         val list = synchronized(lock) {
-            words.entries.filter { (w, c) -> c >= KNOWN_AT && w != p && Dictionary.removeDiacritics(w).startsWith(pn) }
+            words.entries.filter { (w, c) -> c >= KNOWN_AT && w != p && Dictionary.removeDiacritics(w).startsWith(pn) && !SpellChecker.isClearTypo(w) }
                 .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.key.startsWith(p) }.thenByDescending { it.value })
                 .take(limit).map { display(it.key, prefix) }
         }
@@ -138,7 +143,7 @@ object UserDict {
     fun next(prev: String?, limit: Int): List<String> {
         if (prev.isNullOrEmpty()) return emptyList()
         return synchronized(lock) {
-            bigrams[key(prev)]?.entries?.filter { it.value >= 2 }?.sortedByDescending { it.value }
+            bigrams[key(prev)]?.entries?.filter { it.value >= 2 && !SpellChecker.isClearTypo(it.key) }?.sortedByDescending { it.value }
                 ?.take(limit)?.map { display(it.key, null) }.orEmpty()
         }
     }

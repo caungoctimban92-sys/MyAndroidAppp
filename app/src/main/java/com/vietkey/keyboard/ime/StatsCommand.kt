@@ -13,7 +13,8 @@ object StatsCommand {
     const val STAT = "vkstat"
     const val RESET = "vkreset"
     const val TOUCH = "vktouch"
-    private val COMMANDS = arrayOf(STAT, RESET, TOUCH)
+    const val DIAG = "vkdiag"
+    private val COMMANDS = arrayOf(STAT, RESET, TOUCH, DIAG)
 
     /**
      * Chuỗi phím đang gõ là phần đầu của một lệnh ("vk", "vkre"…) → hiện nguyên phím, không cho Telex ghép dấu.

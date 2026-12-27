@@ -313,6 +313,24 @@ class KeyboardView @JvmOverloads constructor(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         layoutKeys()
+        updateDiagScreen()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateDiagScreen()
+    }
+
+    /**
+     * (chẩn đoán vkdiag) Nhãn màn hình: độ phân giải gốc của tấm màn đang bật (Display.Mode, không phụ thuộc
+     * kích thước cửa sổ hay bàn phím) + dọc/ngang. Màn ngoài và màn trong của máy gập có độ phân giải gốc khác nhau.
+     */
+    private fun updateDiagScreen() {
+        val m = runCatching { display?.mode }.getOrNull() ?: return
+        val a = min(m.physicalWidth, m.physicalHeight)
+        val b = max(m.physicalWidth, m.physicalHeight)
+        val orient = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "ngang" else "dọc"
+        TouchDiag.setScreen("${a}x$b $orient")
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -1380,8 +1398,11 @@ class KeyboardView @JvmOverloads constructor(
         if (key.type != KeyType.CHAR || !key.isLetter || keyboard?.mode != KeyboardMode.ALPHA) return key
         val alt = neighbourNear(key, x, y) ?: return key
         InputStats.borderTap()
+        TouchDiag.add(TouchDiag.M.BORDER_DOWN)
         val chosen = listener?.chooseKey(key, alt) ?: key
         downHow = if (chosen === key) "ranh giới, giữ ${key.label}" else "ranh giới→${chosen.label} (từ điển)"
+        diagBorder = true
+        diagAlt = chosen !== key
         return chosen
     }
 
@@ -1425,6 +1446,12 @@ class KeyboardView @JvmOverloads constructor(
     private var maxDx = 0f
     private var maxDy = 0f
     private var lpState = ""
+    // ---- chẩn đoán (vkdiag): lần chạm này rơi vào dải mép / từ điển đã đổi sang phím bên cạnh
+    private var diagBorder = false
+    private var diagAlt = false
+    // ---- chẩn đoán (vkdiag): lần chạm kết thúc vì đâu, vào lúc nào (thời điểm của CHÍNH sự kiện kết thúc)
+    private var diagEnd = TouchDiag.End.UP
+    private var diagEndTime = 0L
 
     private fun keyUnitW(): Float {
         val kb = keyboard ?: return 0f
@@ -1517,6 +1544,7 @@ class KeyboardView @JvmOverloads constructor(
         InputStats.beginEvent(SystemClock.uptimeMillis()) // đo: thời gian chờ hàng đợi / xử lý (vkstat)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                TouchDiag.add(TouchDiag.M.TOUCH_DOWN)
                 val idx0 = event.actionIndex
                 val nx = event.getX(idx0); val ny = event.getY(idx0)
                 val unit = keyUnitW()
@@ -1527,14 +1555,18 @@ class KeyboardView @JvmOverloads constructor(
                     TouchRules.isChatter(event.eventTime - lastUpTime, kotlin.math.hypot(nx - lastUpX, ny - lastUpY), unit)) {
                     TouchLog.chatter(findKeyExact(nx, ny)?.label ?: "?", event.eventTime - lastUpTime,
                         kotlin.math.hypot(nx - lastUpX, ny - lastUpY) / density)
+                    TouchDiag.add(TouchDiag.M.FILTER_CHATTER)
                     return true
                 }
                 if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && activeKey != null &&
                     TouchRules.isSplitPointer(event.eventTime - downEventTime, kotlin.math.hypot(nx - curX, ny - curY), unit)) {
                     TouchLog.split(activeKey?.label ?: "?", event.eventTime - downEventTime, kotlin.math.hypot(nx - curX, ny - curY) / density)
+                    TouchDiag.add(TouchDiag.M.FILTER_SPLIT)
                     return true
                 }
                 touchEventTime = event.eventTime
+                diagEnd = if (event.actionMasked == MotionEvent.ACTION_DOWN) TouchDiag.End.MISSED_UP else TouchDiag.End.OTHER_FINGER
+                diagEndTime = event.eventTime
                 // Gõ nhanh 2 ngón: ngón trước được "nhả" (commit) ngay khi ngón sau chạm
                 if (activeKey != null) releaseActive(commit = true)
                 rollCounted = false
@@ -1548,12 +1580,14 @@ class KeyboardView @JvmOverloads constructor(
                 lpAnchorX = x; lpAnchorY = downRawY; lpCanceled = false
                 curX = x; curY = downRawY
                 downHow = "chính xác"; maxDx = 0f; maxDy = 0f; lpState = ""
+                diagBorder = false; diagAlt = false
                 findKey(x, downRawY)?.let {
                     downX = x
                     swipeAnchorX = x
                     downKey = it
                     pressKey(it, fresh = true)
                 }
+                if (downKey == null) TouchDiag.add(TouchDiag.M.NO_KEY)
             }
             MotionEvent.ACTION_MOVE -> {
                 val idx = event.findPointerIndex(activePointerId)
@@ -1568,10 +1602,14 @@ class KeyboardView @JvmOverloads constructor(
                     touchEventTime = event.eventTime
                     lastUpTime = event.eventTime
                     lastUpX = event.getX(event.actionIndex); lastUpY = event.getY(event.actionIndex)
+                    diagEnd = TouchDiag.End.UP; diagEndTime = event.eventTime
                     releaseActive(commit = true)
                 }
             }
-            MotionEvent.ACTION_CANCEL -> releaseActive(commit = false)
+            MotionEvent.ACTION_CANCEL -> {
+                diagEnd = TouchDiag.End.CANCEL; diagEndTime = event.eventTime
+                releaseActive(commit = false)
+            }
         }
         return true
     }
@@ -1700,6 +1738,7 @@ class KeyboardView @JvmOverloads constructor(
 
         if (key.isRepeatable) {
             if (fresh) {
+                TouchDiag.backspaceDown(SystemClock.uptimeMillis())
                 listener?.onKey(key)
                 InputStats.keyDone(key.type, touchEventTime, SystemClock.uptimeMillis())
                 repeatCount = 0
@@ -1721,16 +1760,21 @@ class KeyboardView @JvmOverloads constructor(
             keyboard?.mode == KeyboardMode.ALPHA && key.hint != null -> {
                 longPressFired = true
                 listener?.onLongPressText(key.hint)
-                InputStats.longPressHint(key.hint, SystemClock.uptimeMillis())
+                InputStats.longPressHint(key.hint, SystemClock.uptimeMillis(), recordChar = !TouchDiag.sensitive)
+                TouchDiag.add(TouchDiag.M.HINT_LP)
                 lpState = "kích hoạt → ${key.hint}"
                 if (popupEnabled) previewListener?.showPreview(key.hint, key.bounds)
             }
             key.type == KeyType.EMOJI -> {
                 longPressFired = true
+                TouchDiag.add(TouchDiag.M.EMOJI_LP)
+                lpState = "giữ Emoji"
                 listener?.onEmojiLongPress()
             }
             key.type == KeyType.SPACE -> {
                 longPressFired = true
+                TouchDiag.add(TouchDiag.M.SPACE_LP)
+                lpState = "giữ Space → bảng chọn bàn phím"
                 listener?.onSpaceLongPress()
             }
         }
@@ -1738,6 +1782,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun openAccentPanel(key: Key, items: List<String>) {
         InputStats.accentOpened()
+        TouchDiag.add(TouchDiag.M.ACCENT_OPEN)
         lpState = "mở bảng dấu"
         longPressFired = true
         gesture = Gesture.ACCENT_PANEL
@@ -1763,6 +1808,7 @@ class KeyboardView @JvmOverloads constructor(
         activeKey = null
         activePointerId = -1
         if (key != null) {
+            diagRelease(key, commit, diagEnd, diagEndTime)
             // nhật ký chạm (vktouch): phím lúc chạm xuống → phím cuối, ký tự ra, độ dịch, thời gian giữ, nhấn giữ
             val out = when {
                 !commit -> "(huỷ)"
@@ -1795,9 +1841,59 @@ class KeyboardView @JvmOverloads constructor(
         uiHandler.removeCallbacks(hidePreviewRunnable)
         uiHandler.postDelayed(hidePreviewRunnable, PREVIEW_LINGER_MS)
         invalidate()
+        // (vkdiag) ghi bền định kỳ – chạy sau sự kiện chạm, không nằm trong thời gian xử lý phím
+        if (TouchDiag.takeSaveDue()) uiHandler.post { TouchDiag.saver?.invoke() }
+    }
+
+    /**
+     * (chẩn đoán vkdiag) Ghi ĐÚNG MỘT kết quả cuối cho lần chạm vừa kết thúc. Chỉ đọc trạng thái, không đổi gì.
+     * Thứ tự kiểm tra khớp với [releaseActive]: Xoá → bảng dấu → đã nhấn giữ → vuốt Space → huỷ → chạm thường.
+     * [end]/[endTime]: kiểu và thời điểm của chính sự kiện kết thúc (UP, ngón khác chạm, thiếu UP, CANCEL, ẩn bàn phím).
+     */
+    private fun diagRelease(key: Key, commit: Boolean, end: TouchDiag.End, endTime: Long) {
+        val start = downKey
+        val switched = start != null && key !== start
+        if (switched) TouchDiag.add(TouchDiag.M.KEY_SWITCHED)
+        if (end == TouchDiag.End.MISSED_UP) TouchDiag.add(TouchDiag.M.MISSED_UP)
+        if (key.isRepeatable) {
+            if (key === start) {
+                // Xoá được chạm xuống trực tiếp: kết quả cuối (BS_DOWN) đã tính lúc chạm xuống; ở đây chỉ ghi thời gian giữ / lặp
+                TouchDiag.backspaceUp(endTime - downEventTime, repeatCount, end)
+            } else {
+                // trượt từ phím khác sang Xoá: pressKey(fresh=false) không xoá, releaseActive không gọi onKey → không có tác dụng
+                TouchDiag.add(TouchDiag.M.SLID_TO_BS)
+            }
+            return
+        }
+        val hidden = end == TouchDiag.End.HIDDEN
+        when {
+            gesture == Gesture.ACCENT_PANEL -> when {
+                !commit || hidden -> TouchDiag.add(TouchDiag.M.ACCENT_CANCEL)
+                accentItems.getOrNull(accentIndex) != null ->
+                    TouchDiag.accentPicked(moved = accentIndex > 0, now = endTime)
+                else -> TouchDiag.add(TouchDiag.M.UNCLASSIFIED) // releaseActive không chèn gì, không rõ vì sao
+            }
+            longPressFired -> Unit // ký tự phụ / Space / Emoji: kết quả cuối đã tính lúc nhấn giữ kích hoạt
+            gesture == Gesture.SPACE_SWIPE -> TouchDiag.add(TouchDiag.M.SPACE_SWIPE)
+            hidden -> TouchDiag.add(TouchDiag.M.INTERRUPTED)
+            !commit -> TouchDiag.add(TouchDiag.M.CANCELED)
+            key.type == KeyType.SPACE -> TouchDiag.add(TouchDiag.M.TAP_SPACE)
+            key.type == KeyType.ENTER -> TouchDiag.add(TouchDiag.M.TAP_ENTER)
+            key.isLetter -> {
+                TouchDiag.add(TouchDiag.M.TAP_LETTER)
+                if (switched && start!!.isLetter) TouchDiag.keyPair(start.label, key.label) // tự bỏ qua ở ô mật khẩu
+                if (!switched && diagBorder) {
+                    TouchDiag.add(TouchDiag.M.BORDER_LETTER_TAP)
+                    if (diagAlt) TouchDiag.add(TouchDiag.M.BORDER_ALT_CHOSEN)
+                }
+            }
+            key.type == KeyType.CHAR -> TouchDiag.add(TouchDiag.M.TAP_OTHER_CHAR)
+            else -> TouchDiag.add(TouchDiag.M.TAP_OTHER)
+        }
     }
 
     fun cancelAllTouches() {
+        activeKey?.let { diagRelease(it, commit = false, end = TouchDiag.End.HIDDEN, endTime = SystemClock.uptimeMillis()) }
         downKey = null
         uiHandler.removeCallbacks(longPressRunnable)
         uiHandler.removeCallbacks(repeatRunnable)
