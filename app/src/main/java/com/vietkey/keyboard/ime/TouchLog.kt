@@ -20,8 +20,12 @@ object TouchLog {
     private var chatterIgnored = 0L
     private var splitIgnored = 0L
 
-    /** Ghi một lần chạm. [how]: "chính xác" hoặc "ranh giới→x" (chọn phím bên cạnh theo từ điển). */
+    /**
+     * Ghi một lần chạm. [how]: "chính xác" hoặc "ranh giới→x" (chọn phím bên cạnh theo từ điển).
+     * Ô mật khẩu ([TouchDiag.sensitive]): KHÔNG ghi gì (nhật ký chứa nhãn phím và ký tự ra).
+     */
     fun add(downKey: String, how: String, finalKey: String, out: String, maxDxDp: Float, maxDyDp: Float, heldMs: Long, lp: String) {
+        if (TouchDiag.sensitive) return
         val r = ring[next]
         r.downKey = downKey; r.how = how; r.finalKey = finalKey; r.out = out
         r.maxDx = maxDxDp; r.maxDy = maxDyDp; r.heldMs = heldMs; r.lp = lp
@@ -29,6 +33,7 @@ object TouchLog {
         if (count < SIZE) count++
     }
 
+    // Bộ đếm bỏ qua luôn tăng (chỉ là số); dòng chi tiết có nhãn phím → add() tự bỏ qua ở ô mật khẩu.
     fun chatter(keyLabel: String, gapMs: Long, distDp: Float) {
         chatterIgnored++
         add(keyLabel, "bỏ qua: nhấc–chạm lại sau ${gapMs}ms", "", "", distDp, 0f, 0, "")

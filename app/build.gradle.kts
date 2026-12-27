@@ -64,6 +64,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Chỉ cho unit test (src/test): hàm Android không có trên máy tính trả về giá trị rỗng. Không ảnh hưởng APK.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 kotlin {
@@ -77,4 +80,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
+    testImplementation("junit:junit:4.13.2")
 }

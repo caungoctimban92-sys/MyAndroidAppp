@@ -1,0 +1,262 @@
+id	trang_thai	ca	dung_phai_la	hien_tai_ra
+TELEX-01	PASS	dấu muộn tieengs	tiếng	tiếng
+TELEX-02	PASS	dấu sớm tieesng	tiếng	tiếng
+TELEX-03	PASS	dấu muộn vieetj	việt	việt
+TELEX-04	PASS	dấu sớm vieejt	việt	việt
+TELEX-05	PASS	dấu muộn dduwowcj	được	được
+TELEX-06	PASS	dấu sớm dduwowjc	được	được
+TELEX-07	PASS	dấu muộn nguwowif	người	người
+TELEX-08	PASS	dấu sớm nguwowfi	người	người
+TELEX-09	PASS	dấu muộn truwowngf	trường	trường
+TELEX-10	PASS	dấu sớm truwowfng	trường	trường
+TELEX-11	PASS	dấu muộn quoocs	quốc	quốc
+TELEX-12	PASS	dấu sớm quoosc	quốc	quốc
+TELEX-13	PASS	dấu muộn ngoaif	ngoài	ngoài
+TELEX-14	PASS	dấu sớm ngoafi	ngoài	ngoài
+TELEX-15	PASS	dấu muộn chuyeenj	chuyện	chuyện
+TELEX-16	PASS	dấu sớm chuyeejn	chuyện	chuyện
+TELEX-17	PASS	dấu muộn nguyeenx	nguyễn	nguyễn
+TELEX-18	PASS	dấu sớm nguyeexn	nguyễn	nguyễn
+TELEX-19	PASS	dấu muộn khoongr	khổng	khổng
+TELEX-20	PASS	dấu sớm khoorng	khổng	khổng
+TELEX-21	PASS	dấu muộn giuwongf	giường	giường
+TELEX-22	PASS	dấu sớm giuwofng	giường	giường
+TELEX-23	PASS	dấu muộn toans	toán	toán
+TELEX-24	PASS	dấu sớm toasn	toán	toán
+TELEX-25	PASS	dấu muộn quynhf	quỳnh	quỳnh
+TELEX-26	PASS	dấu sớm quyfnh	quỳnh	quỳnh
+TELEX-27	PASS	dấu muộn huees	huế	huế
+TELEX-28	PASS	dấu sớm huese	huế	huế
+TELEX-29	PASS	dấu muộn ddawngj	đặng	đặng
+TELEX-30	PASS	dấu sớm ddawjng	đặng	đặng
+TELEX-31	PASS	dấu muộn ruwouj	rượu	rượu
+TELEX-32	PASS	dấu sớm ruwowju	rượu	rượu
+TELEX-33	PASS	dấu muộn khuyur	khuỷu	khuỷu
+TELEX-34	PASS	dấu sớm khuyru	khuỷu	khuỷu
+TELEX-35	PASS	dấu muộn ngoeof	ngoèo	ngoèo
+TELEX-36	PASS	dấu sớm ngoefo	ngoèo	ngoèo
+TELEX-37	PASS	dấu muộn banhr	bảnh	bảnh
+TELEX-38	PASS	dấu sớm barnh	bảnh	bảnh
+TELEX-39	PASS	dấu muộn muoons	muốn	muốn
+TELEX-40	PASS	dấu sớm muoosn	muốn	muốn
+TELEX-41	PASS	phím gif	gì	gì
+TELEX-42	PASS	phím giowf	giờ	giờ
+TELEX-43	PASS	phím thuowr	thuở	thuở
+TELEX-44	PASS	phím hoaf	hoà	hoà
+TELEX-45	PASS	phím quys	quý	quý
+TELEX-46	PASS	phím nguoiwf	người	người
+TELEX-47	PASS	phím dduowcj	được	được
+TELEX-48	PASS	phím dduocwj	được	được
+TELEX-49	PASS	phím ddaay	đây	đây
+TELEX-50	PASS	phím tiengse	tiếng	tiếng
+TELEX-51	PASS	phím ass	as	as
+TELEX-52	PASS	phím aaa	aa	aa
+TELEX-53	PASS	phím ddd	dd	dd
+TELEX-54	PASS	phím asz	a	a
+TELEX-55	PASS	phím xooong	xoong	xoong
+TELEX-56	PASS	phím cuwar	cửa	cửa
+TELEX-57	PASS	phím huwu	hưu	hưu
+TELEX-58	PASS	phím nghieeng	nghiêng	nghiêng
+TELEX-59	PASS	phím DDaf	Đà	Đà
+TELEX-60	PASS	phím VIEETJ	VIỆT	VIỆT
+TELEX-61	PASS	phím QUOOCS	QUỐC	QUỐC
+CAU-01	PASS	câu thường có dấu phẩy	Xin chào các bạn, hôm nay trời đẹp quá 	Xin chào các bạn, hôm nay trời đẹp quá 
+CAU-02	PASS	nhấn đúp Space thành dấu chấm	Xin chào. 	Xin chào. 
+CAU-03	PASS	bỏ dấu cách thừa trước dấu phẩy	Chào,	Chào,
+CAU-04	PASS	tự viết hoa sau dấu chấm	Đi. Về 	Đi. Về 
+CAU-05	PASS	app không báo vùng soạn, gõ thường	Tôi được người thương 	Tôi được người thương 
+CAU-06	PASS	chế độ EN giữ nguyên phím	banf vieet	banf vieet
+TEN-01	PASS	Oppo giữa câu	Oppo	Oppo
+TEN-02	PASS	OPPO giữa câu	OPPO	OPPO
+TEN-03	PASS	TikTok giữa câu	TikTok	TikTok
+TEN-04	PASS	Tiktok giữa câu	Tiktok	Tiktok
+TEN-05	PASS	tiktok giữa câu	tiktok	tiktok
+TEN-06	PASS	iPhone giữa câu	iPhone	iPhone
+TEN-07	PASS	iphone giữa câu	iphone	iphone
+TEN-08	PASS	iOS giữa câu	iOS	iOS
+TEN-09	PASS	eBay giữa câu	eBay	eBay
+TEN-10	PASS	Sony giữa câu	Sony	Sony
+TEN-11	PASS	Samsung giữa câu	Samsung	Samsung
+TEN-12	PASS	Messi giữa câu	Messi	Messi
+TEN-13	PASS	Vietjet giữa câu	Vietjet	Vietjet
+TEN-14	PASS	Vietcombank giữa câu	Vietcombank	Vietcombank
+TEN-15	PASS	YouTube giữa câu	YouTube	YouTube
+TEN-16	PASS	Facebook giữa câu	Facebook	Facebook
+TEN-17	PASS	GitHub giữa câu	GitHub	GitHub
+TEN-18	PASS	Shopee giữa câu	Shopee	Shopee
+TEN-19	PASS	Lazada giữa câu	Lazada	Lazada
+TEN-20	PASS	Canva giữa câu	Canva	Canva
+TEN-21	PASS	Netflix giữa câu	Netflix	Netflix
+TEN-22	PASS	Yamaha giữa câu	Yamaha	Yamaha
+TEN-23	PASS	Xiaomi giữa câu	Xiaomi	Xiaomi
+TEN-24	PASS	Jessica giữa câu	Jessica	Jessica
+TEN-25	PASS	PayPal giữa câu	PayPal	PayPal
+TEN-26	PASS	ChatGPT giữa câu	ChatGPT	ChatGPT
+TEN-27	PASS	Excel giữa câu	Excel	Excel
+TEN-28	PASS	Coca giữa câu	Coca	Coca
+TEN-29	PASS	Nike giữa câu	Nike	Nike
+TEN-30	PASS	Zalo giữa câu	Zalo	Zalo
+TEN-31	PASS	Oppo đầu câu	Oppo	Oppo
+TEN-32	PASS	TikTok đầu câu	TikTok	TikTok
+TEN-33	PASS	iPhone đầu câu	iPhone	iPhone
+TEN-34	PASS	Samsung đầu câu	Samsung	Samsung
+TEN-35	PASS	Messi đầu câu	Messi	Messi
+TEN-36	PASS	Canva đầu câu	Canva	Canva
+TEN-37	PASS	Netflix đầu câu	Netflix	Netflix
+TEN-38	PASS	Facebook đầu câu	Facebook	Facebook
+TEN-39	PASS	Vietjet đầu câu	Vietjet	Vietjet
+TEN-40	PASS	Oppoo: o thứ hai là phím bỏ mũ	Oppo	Oppo
+TEN-41	PASS	Nguyễn giữa câu	Nguyễn	Nguyễn
+TEN-42	PASS	Trần giữa câu	Trần	Trần
+TEN-43	PASS	Phạm giữa câu	Phạm	Phạm
+TEN-44	PASS	Huỳnh giữa câu	Huỳnh	Huỳnh
+TEN-45	PASS	Hương giữa câu	Hương	Hương
+TEN-46	PASS	Ngọc giữa câu	Ngọc	Ngọc
+TEN-47	PASS	Tuấn giữa câu	Tuấn	Tuấn
+TEN-48	PASS	Huệ giữa câu	Huệ	Huệ
+TEN-49	PASS	Đà Nẵng giữa câu	Đà Nẵng	Đà Nẵng
+TEN-50	PASS	Hà Nội giữa câu	Hà Nội	Hà Nội
+TEN-51	PASS	Quảng Nam giữa câu	Quảng Nam	Quảng Nam
+TEN-52	PASS	Huế đầu câu	Huế	Huế
+TEN-53	PASS	huế chữ thường giữa câu	huế	huế
+TEN-54	PASS	Quỳnh đầu câu	Quỳnh	Quỳnh
+TEN-55	PASS	quỳnh chữ thường giữa câu	quỳnh	quỳnh
+TEN-56	PASS	Thuỳ đầu câu	Thuỳ	Thuỳ
+TEN-57	PASS	thuỳ chữ thường giữa câu	thuỳ	thuỳ
+TEN-58	PASS	Nhơn đầu câu	Nhơn	Nhơn
+TEN-59	PASS	nhơn chữ thường giữa câu	nhơn	nhơn
+SUA-01	PASS	khoogn thành không	không	không
+SUA-02	PASS	nhuwnhx thành những	những	những
+SUA-03	PASS	nguwoif thành người	người	người
+SUA-04	PASS	ohair thành phải	phải	phải
+SUA-05	PASS	cugnx thành cũng	cũng	cũng
+SUA-06	PASS	nghanhf thành ngành	ngành	ngành
+SUA-07	PASS	ngữ cảnh: Kình địch	Kình địch	Kình địch
+SUA-08	PASS	ngữ cảnh: Củng cố	Củng cố	Củng cố
+SUA-09	PASS	ngữ cảnh: Chim sẻ	Chim sẻ	Chim sẻ
+SUA-10	PASS	ngữ cảnh: Bạn mình	Bạn mình	Bạn mình
+SUA-11	PASS	maxx giữ thành max	max	max
+SUA-12	PASS	hehe giữ thành hehe	hehe	hehe
+SUA-13	PASS	ko giữ thành ko	ko	ko
+SUA-14	PASS	ddc giữ thành đc	đc	đc
+SUA-15	PASS	ntn giữ thành ntn	ntn	ntn
+SUA-16	PASS	user giữ thành user	user	user
+SUA-17	PASS	file giữ thành file	file	file
+SUA-18	PASS	test giữ thành test	test	test
+SUA-19	PASS	box giữ thành box	box	box
+HOANTAC-01	PASS	Xoá ngay sau khi Space tự sửa	Tôi khôgn	Tôi khôgn
+HOANTAC-02	PASS	hoàn tác thì gỡ chữ đã học	không=0	không=0
+HOANTAC-03	PASS	hoàn tác 2 lần thì không sửa nữa	Khôgn khôgn khôgn 	Khôgn khôgn khôgn 
+XOA-01	PASS	Xoá trong chữ Việt rồi gõ tiếp	Bạn 	Bạn 
+XOA-02	PASS	gõ nhầm rồi Xoá giữa tên: Oppp<o	Oppo	Oppo
+XOA-03	PASS	gõ nhầm rồi Xoá giữa tên: Canvs<a	Canva	Canva
+XOA-04	PASS	gõ nhầm rồi Xoá giữa tên: Sonu<y	Sony	Sony
+XOA-05	PASS	gõ nhầm rồi Xoá giữa tên: Facebool<k	Facebook	Facebook
+GOIY-01	PASS	bấm gợi ý ở app thường	Tôi không 	Tôi không 
+GOIY-02	PASS	gõ 2 chữ 'kh' có 'không'	có	có
+HOC-01	PASS	cảm → ơn sau 2 lần	[ơn]	[ơn]
+HOC-02	PASS	nhớ kiểu viết TikTok	TikTok	TikTok
+HOC-03	PASS	ô mật khẩu: không sửa, không học	khoogn|0	khoogn|0
+HOC-04	PASS	ô cấm học cá nhân (ẩn danh): không học	0	0
+GOTAT-01	PASS	dc thành được	Tôi được 	Tôi được 
+SO-01	PASS	covid19	covid19	covid19
+SO-02	PASS	wifi6	wifi6	wifi6
+SO-03	PASS	don't	don't	don't
+SO-04	PASS	it's	it's	it's
+C1-01	FAIL	Huees thành Huế giữa câu	Huế	Huees
+C1-02	FAIL	Huese thành Huế giữa câu	Huế	Huese
+C1-03	FAIL	Quynhf thành Quỳnh giữa câu	Quỳnh	Quynhf
+C1-04	FAIL	Quyfnh thành Quỳnh giữa câu	Quỳnh	Quyfnh
+C1-05	FAIL	Thuyf thành Thuỳ giữa câu	Thuỳ	Thuyf
+C1-06	FAIL	Quy Nhown thành Quy Nhơn giữa câu	Quy Nhơn	Quy Nhown
+C1-07	FAIL	Thuys thành Thuý giữa câu	Thuý	Thuys
+C1-08	FAIL	Huwowngf thành Hường giữa câu	Hường	Huwowngf
+C1-09	FAIL	Huwowfng thành Hường giữa câu	Hường	Huwowfng
+C1-10	FAIL	Doanx thành Doãn giữa câu	Doãn	Doanx
+C1-11	FAIL	Quangr Ngaix thành Quảng Ngãi giữa câu	Quảng Ngãi	Quảng Ngaix
+C1-12	FAIL	Baf Riaj thành Bà Rịa giữa câu	Bà Rịa	Bà Riaj
+C1-13	FAIL	Bacws Kanj thành Bắc Kạn giữa câu	Bắc Kạn	Bắc Kanj
+C1-14	FAIL	không học chữ thô 'huees'	huees=0	huees=1
+H1-01	FAIL	'anh awn chaos' thành 'Anh ăn cháo'	Anh ăn cháo	Anh ăn chaos
+H1-02	FAIL	'banf chair' thành 'Bàn chải'	Bàn chải	Bàn chair
+H1-03	FAIL	'nuwowcs chef' thành 'Nước chè'	Nước chè	Nước chef
+H1-04	FAIL	'banhs test' thành 'Bánh tét'	Bánh tét	Bánh test
+H1-05	FAIL	'con bus' thành 'Con bú'	Con bú	Con bus
+H1-06	FAIL	'duwj this' thành 'Dự thí'	Dự thí	Dự this
+H1-07	FAIL	'oocs seen' thành 'Ốc sên'	Ốc sên	Ốc seen
+H1-08	FAIL	'taamf tax' thành 'Tầm tã'	Tầm tã	Tầm tax
+H1-09	FAIL	'muaf rest' thành 'Mùa rét'	Mùa rét	Mùa rest
+H1-10	FAIL	Xoá ngay sau đó phải trả lại chữ Việt	Con bú	Con bus
+H2-01	FAIL	oppo tự sửa rồi Xoá phải về phím đã gõ	Mua oppo	Mua ôpp
+H2-02	FAIL	meme tự sửa rồi Xoá phải về phím đã gõ	Mua meme	Mua mêm
+H2-03	FAIL	sau 2 lần hoàn tác oppo, gõ Oppo vẫn đúng	Oppo	Ôpp
+H3-01	FAIL	business	business	buíness
+H3-02	FAIL	possible	possible	posible
+H3-03	FAIL	missing	missing	mising
+H3-04	FAIL	kiss	kiss	kis
+H3-05	FAIL	passport	passport	pasport
+H3-06	FAIL	different	different	diferent
+H3-07	FAIL	officer	officer	oficer
+H3-08	FAIL	staff	staff	staf
+H3-09	FAIL	worry	worry	ươry
+H3-10	FAIL	married	married	maried
+H3-11	FAIL	messi	messi	mesi
+H4-01	FAIL	ô email: hoang.nguyen@fpt.com	hoang.nguyen@fpt.com	hoang.nguyên@fpt.com
+H4-02	FAIL	ô email: linh.pham@gmail.com	linh.pham@gmail.com	linh.phạm@gmail.com
+H4-03	FAIL	ô email: khanh.le@abc.com.vn	khanh.le@abc.com.vn	khanh.le@bác.com.vn
+H4-04	FAIL	ô email của trang web	hoang.nguyen@fpt.com	hoang.nguyên@fpt.com
+H4-05	FAIL	ô địa chỉ web: oppo.com	oppo.com	ốp.com
+H4-06	FAIL	ô yêu cầu không gợi ý: không tự sửa	khôgn 	không 
+H4-07	FAIL	không học từ ô email	0	1
+H5-01	FAIL	gợi ý phải THAY chữ đang gõ	Tôi không 	Tôi khôgnkhông 
+H6-01	FAIL	Vietjer<t thành Vietjet	Vietjet	Viểt
+H6-02	FAIL	Samsumg<<ng thành Samsung	Samsung	Sámung
+H6-03	FAIL	Messo<i thành Messi	Messi	Mesi
+H6-04	FAIL	Yamahs<a thành Yamaha	Yamaha	Yamha
+H6-05	FAIL	Toyots<a thành Toyota	Toyota	Toýoa
+H6-06	FAIL	Netflic<x thành Netflix	Netflix	Nètlix
+H7-01	FAIL	gõ KHÔNG 2 lần, gợi ý 'kh' vẫn là chữ thường	không	KHÔNG
+H7-02	FAIL	ƠN hoa 2 lần, ơn thường 20 lần	ơn	ƠN
+H7-03	FAIL	gợi ý từ tiếp theo không bị HOA	[ơn]	[ƠN]
+M1-01	FAIL	đã Xoá để từ chối cf thì Space không bung lại	Uống cf 	Uống cafe 
+M1-02	FAIL	Washington DC	Washington DC	Washington Được
+M2-01	FAIL	abc	abc	bác
+M2-02	FAIL	vat	vat	và
+M2-03	FAIL	api	api	ai
+M2-04	FAIL	cpu	cpu	cúp
+M2-05	FAIL	kpi	kpi	kịp
+M2-06	FAIL	vlog	vlog	vớt
+M2-07	FAIL	combo	combo	cộm
+M2-08	FAIL	hashtag	hashtag	hàng
+M2-09	FAIL	oppo	oppo	ốp
+M2-10	FAIL	sony	sony	sống
+M2-11	FAIL	dell	dell	đẹp
+M2-12	FAIL	nike	nike	niên
+M3-01	FAIL	KHOOGN thành KHÔNG	KHÔNG	KHOOGN
+M3-02	FAIL	THUOWNGG thành THƯƠNG	THƯƠNG	THUOWNGG
+M4-01	FAIL	Sony đầu câu	Sony	Sống
+M4-02	FAIL	Coca đầu câu	Coca	Cóc
+M4-03	FAIL	Excel đầu câu	Excel	Ếch
+M4-04	FAIL	Jisoo đầu câu	Jisoo	Gió
+M4-05	FAIL	Asus đầu câu	Asus	Aus
+M4-06	FAIL	Asus giữa câu	Asus	Aus
+M4-07	FAIL	bấm gợi ý 'Tôi' rồi gõ Sony	Tôi Sony 	Tôi Sống 
+M5-01	FAIL	tự sửa do dấu phẩy, Xoá phải lấy lại được chữ gốc	có chữ gốc	mất chữ gốc
+M6-01	FAIL	ẩn bàn phím giữa chữ thì không học chữ dở	nghiê=0	nghiê=1
+M6-02	FAIL	xoá 'yêu' đã chốt, gõ 'thích': không học yêu→thích	[]	[thích]
+M6-03	FAIL	dời con trỏ đi chỗ khác: không học cặp không liền nhau	[]	[bạn]
+M7-01	FAIL	gợi ý khớp Space: cod	khớp	gợi ý 'cod', Space 'có'
+M7-02	FAIL	gợi ý khớp Space: mjnhf	khớp	gợi ý 'mjnhf', Space 'mình'
+M7-03	FAIL	gợi ý khớp Space: bznj	khớp	gợi ý 'bznj', Space 'bạn'
+M7-04	FAIL	gợi ý khớp Space: chaos	khớp	gợi ý 'cháo', Space 'chaos'
+M8-01	FAIL	't' có 'tôi'	có	không có
+M8-02	FAIL	'd' có 'đi'	có	không có
+M9-01	FAIL	iPhone đầu ô khi Shift tự bật	iPhone 	IPhone 
+M9-02	FAIL	kiểu iPhone đã nhớ không bị ghi đè	iPhone	IPhone
+M9-03	FAIL	nhớ 'Messi' viết hoa chữ đầu	[Messi]	[messi]
+M10-01	FAIL	sót 1 phím: tỷ lệ sửa sai ≤ sửa đúng	đạt	đúng 369, sai 407 trên 1193
+M11-01	FAIL	ios17	ios17	ói17
+M11-02	FAIL	sony7	sony7	sống7
+M11-03	FAIL	asus5	asus5	á5
+M11-04	FAIL	#oppo	#oppo	#ốp
+M11-05	FAIL	@messi	@messi	@mesi
