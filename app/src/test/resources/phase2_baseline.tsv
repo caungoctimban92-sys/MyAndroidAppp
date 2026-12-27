@@ -177,16 +177,16 @@ C1-11	PASS	Quangr Ngaix thành Quảng Ngãi giữa câu	Quảng Ngãi	Quảng N
 C1-12	PASS	Baf Riaj thành Bà Rịa giữa câu	Bà Rịa	Bà Rịa
 C1-13	PASS	Bacws Kanj thành Bắc Kạn giữa câu	Bắc Kạn	Bắc Kạn
 C1-14	PASS	không học chữ thô 'huees'	huees=0	huees=0
-H1-01	FAIL	'anh awn chaos' thành 'Anh ăn cháo'	Anh ăn cháo	Anh ăn chaos
-H1-02	FAIL	'banf chair' thành 'Bàn chải'	Bàn chải	Bàn chair
-H1-03	FAIL	'nuwowcs chef' thành 'Nước chè'	Nước chè	Nước chef
-H1-04	FAIL	'banhs test' thành 'Bánh tét'	Bánh tét	Bánh test
-H1-05	FAIL	'con bus' thành 'Con bú'	Con bú	Con bus
-H1-06	FAIL	'duwj this' thành 'Dự thí'	Dự thí	Dự this
-H1-07	FAIL	'oocs seen' thành 'Ốc sên'	Ốc sên	Ốc seen
-H1-08	FAIL	'taamf tax' thành 'Tầm tã'	Tầm tã	Tầm tax
-H1-09	FAIL	'muaf rest' thành 'Mùa rét'	Mùa rét	Mùa rest
-H1-10	FAIL	Xoá ngay sau đó phải trả lại chữ Việt	Con bú	Con bus
+H1-01	PASS	'anh awn chaos' thành 'Anh ăn cháo'	Anh ăn cháo	Anh ăn cháo
+H1-02	PASS	'banf chair' thành 'Bàn chải'	Bàn chải	Bàn chải
+H1-03	PASS	'nuwowcs chef' thành 'Nước chè'	Nước chè	Nước chè
+H1-04	PASS	'banhs test' thành 'Bánh tét'	Bánh tét	Bánh tét
+H1-05	PASS	'con bus' thành 'Con bú'	Con bú	Con bú
+H1-06	PASS	'duwj this' thành 'Dự thí'	Dự thí	Dự thí
+H1-07	PASS	'oocs seen' thành 'Ốc sên'	Ốc sên	Ốc sên
+H1-08	PASS	'taamf tax' thành 'Tầm tã'	Tầm tã	Tầm tã
+H1-09	PASS	'muaf rest' thành 'Mùa rét'	Mùa rét	Mùa rét
+H1-10	PASS	Xoá ngay sau đó phải trả lại chữ Việt	Con bú	Con bú
 H2-01	PASS	oppo tự sửa rồi Xoá phải về phím đã gõ	Mua oppo	Mua oppo
 H2-02	PASS	meme tự sửa rồi Xoá phải về phím đã gõ	Mua meme	Mua meme
 H2-03	PASS	sau 2 lần hoàn tác oppo, gõ Oppo vẫn đúng	Oppo	Oppo

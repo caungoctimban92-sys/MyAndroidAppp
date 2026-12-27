@@ -36,3 +36,13 @@ M4-03	FAIL: Ếch	PASS: Excel	3fdccfe	Hết lỗi nhờ trả lại phím đã g
 M9-01	FAIL: IPhone	PASS: iPhone	3fdccfe	Đã sửa lỗi M9 (đợt 1): giữ kiểu viết iPhone
 M9-02	FAIL: IPhone	PASS: iPhone	3fdccfe	Đã sửa lỗi M9 (đợt 1): giữ kiểu viết iPhone
 M11-04	FAIL: #ốp	PASS: #oppo	3fdccfe	Hết lỗi nhờ trả lại phím đã gõ khi Telex ghép mũ từ xa (đợt 1)
+H1-01	FAIL: Anh ăn chaos	PASS: Anh ăn cháo	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-02	FAIL: Bàn chair	PASS: Bàn chải	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-03	FAIL: Nước chef	PASS: Nước chè	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-04	FAIL: Bánh test	PASS: Bánh tét	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-05	FAIL: Con bus	PASS: Con bú	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-06	FAIL: Dự this	PASS: Dự thí	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-07	FAIL: Ốc seen	PASS: Ốc sên	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-08	FAIL: Tầm tax	PASS: Tầm tã	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-09	FAIL: Mùa rest	PASS: Mùa rét	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H1-10	FAIL: Con bus	PASS: Con bú	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh

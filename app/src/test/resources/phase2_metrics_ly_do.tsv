@@ -1,0 +1,11 @@
+chi_so	truoc	sau	commit	ly_do
+cap_tu.dau_muon.chu_sau_bi_doi	92	4	fix-issue-3 (H1)	Tốt lên: chữ Việt đi thành cụm không còn bị đổi thành từ Anh. Phần còn lại là cụm cố ý nhường từ Anh (bắt bus, cho box, làm air, be best)
+cap_tu.dau_som.chu_sau_bi_doi	90	4	fix-issue-3 (H1)	Tốt lên: chữ Việt đi thành cụm không còn bị đổi thành từ Anh. Phần còn lại là cụm cố ý nhường từ Anh (bắt bus, cho box, làm air, be best)
+viet_hoa_giua_cau.ngoai_tu_dien.dau_muon.sai	8754	3158	fb8d92f	Tốt lên: giữ tên Việt viết hoa giữa câu (lỗi C1)
+viet_hoa_giua_cau.ngoai_tu_dien.dau_som.sai	8754	2222	fb8d92f	Tốt lên: giữ tên Việt viết hoa giữa câu (lỗi C1)
+go_nham.neighbour.sua_dung	1703	1700	3fdccfe	Kém đi rất nhẹ: đợt 1 trả lại phím đã gõ khi Telex ghép mũ từ xa (oppo, meme)
+go_nham.neighbour.sua_sai	203	206	3fdccfe	Kém đi rất nhẹ: đợt 1 trả lại phím đã gõ khi Telex ghép mũ từ xa (oppo, meme)
+go_nham.swapped.sua_dung	924	923	3fdccfe	Kém đi rất nhẹ: đợt 1 trả lại phím đã gõ khi Telex ghép mũ từ xa (oppo, meme)
+go_nham.swapped.sua_sai	109	110	3fdccfe	Kém đi rất nhẹ: đợt 1 trả lại phím đã gõ khi Telex ghép mũ từ xa (oppo, meme)
+go_nham.extra.sua_dung	1723	1724	e4292f0	Tốt lên: issue #3, đảo phím giữ đúng dấu thanh đã gõ
+go_nham.extra.sua_sai	221	220	e4292f0	Tốt lên: issue #3, đảo phím giữ đúng dấu thanh đã gõ

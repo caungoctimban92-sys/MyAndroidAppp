@@ -139,13 +139,13 @@ object Phase2Cases {
         )) bug("C1", "$k thành $n giữa câu", n) { mid(k) }
         bug("C1", "không học chữ thô 'huees'", "huees=0") { sentence("owr Huees "); "huees=${UserDict.count("huees")}" }
 
-        // H1. Chữ Việt có thật bị đổi thành từ Anh, không hoàn tác được
+        // H1. Chữ Việt có thật bị đổi thành từ Anh. ĐÃ SỬA (nhánh fix-issue-3) → chuyển sang WORKING, kỳ vọng giữ nguyên.
         for ((k, w) in listOf(
             "anh awn chaos" to "Anh ăn cháo", "banf chair" to "Bàn chải", "nuwowcs chef" to "Nước chè", "banhs test" to "Bánh tét",
             "con bus" to "Con bú", "duwj this" to "Dự thí", "oocs seen" to "Ốc sên", "taamf tax" to "Tầm tã",
             "muaf rest" to "Mùa rét",
-        )) bug("H1", "'$k' thành '$w'", w) { sentence("$k ").trimEnd() }
-        bug("H1", "Xoá ngay sau đó phải trả lại chữ Việt", "Con bú") { sentence("con bus <") }
+        )) ok("H1", "'$k' thành '$w'", w) { sentence("$k ").trimEnd() }
+        ok("H1", "Xoá ngay sau đó phải trả lại chữ Việt", "Con bú") { sentence("con bus <") }
 
         // H2. Hoàn tác trả về chữ Telex ghép dở; 2 lần thì hỏng cả tên viết hoa
         bug("H2", "oppo tự sửa rồi Xoá phải về phím đã gõ", "Mua oppo") { sentence("mua oppo <") }
