@@ -79,9 +79,30 @@ object Lexicon {
         return !stop || w.any { it in "áắấéếíóốớúứýạặậẹệịọộợụựỵ" }
     }
 
+    /** Các từ bắt đầu đúng bằng [word] (kể cả dấu), dài hơn 1–2 chữ, phổ biến trước. */
+    fun completions(word: String): List<String> {
+        val w = word.lowercase()
+        val key = Dictionary.removeDiacritics(w)
+        var i = 0
+        var hi = sorted.size
+        while (i < hi) { val mid = (i + hi) ushr 1; if (sorted[mid].norm < key) i = mid + 1 else hi = mid }
+        val out = ArrayList<Entry>()
+        while (i < sorted.size && sorted[i].norm.startsWith(key)) {
+            val e = sorted[i++]
+            if (e.word.length in w.length + 1..w.length + 2 && e.word.startsWith(w)) out += e
+        }
+        return out.sortedByDescending { it.count }.map { it.word }
+    }
+
+    /** Mới gõ một chữ cái: từ hay nhắn tin nhất, vì tần suất trong dữ liệu thiên về văn viết. Chữ không có ở đây thì xếp theo tần suất. */
+    private val FIRST_LETTER = mapOf(
+        "t" to "tôi thì tối trời", "d" to "đi được đang đã", "đ" to "đi được đang đã",
+    )
+
     fun suggest(prefix: String, limit: Int): List<String> {
         val key = Dictionary.removeDiacritics(prefix)
         val lowerPrefix = prefix.lowercase()
+        FIRST_LETTER[lowerPrefix]?.let { return it.split(' ').take(limit) }
         var lo = 0
         var hi = sorted.size
         while (lo < hi) {

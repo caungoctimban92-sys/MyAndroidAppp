@@ -723,7 +723,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(placeholder, lp(top = 12f, h = testHeight))
 
         var card = section(body, "Bàn phím")
-        navRow(card, R.drawable.ic_edit, "Kiểu gõ", null, if (st.telex) "Telex" else "Tắt") { pushPage(buildTypingPage()) }
+        navRow(card, R.drawable.ic_edit, "Kiểu gõ", null, if (!st.telex) "Tắt" else if (st.vni) "VNI" else "Telex") { pushPage(buildTypingPage()) }
         val sc = st.shortcuts.entries.take(2).joinToString(", ") { "${it.key} → ${it.value}" }
         navRow(card, R.drawable.ic_swap, "Thay thế văn bản",
             if (sc.isEmpty()) "Chưa có gõ tắt nào" else if (st.shortcuts.size > 2) "$sc…" else sc
@@ -1624,14 +1624,22 @@ class MainActivity : AppCompatActivity() {
         val p = newPage("Kiểu gõ", null, true, false) { buildTypingPage() }
         val st = s
         val card = section(p.body, "Tiếng Việt")
-        switchRow(card, null, "Gõ tiếng Việt (Telex)", "Tắt để gõ tiếng Anh. Cũng đổi được bằng nút VI/EN", st.telex) {
+        switchRow(card, null, "Gõ tiếng Việt", "Tắt để gõ tiếng Anh. Cũng đổi được bằng nút VI/EN", st.telex) {
             prefs.setTelex(it)
+        }
+        segmented(card, listOf("Telex", "VNI"), if (st.vni) 1 else 0) {
+            prefs.putBool(KeyboardPrefs.KEY_VNI, it == 1)
+            refreshCurrent()
         }
         switchRow(card, null, "Đặt dấu kiểu mới", "oà, uý, khoẻ thay vì òa, úy, khỏe", st.modernTone) {
             prefs.putBool(KeyboardPrefs.KEY_MODERN_TONE, it)
         }
-        section(p.body, "Quy tắc Telex").addView(label(
-            "s sắc · f huyền · r hỏi · x ngã · j nặng · z xóa dấu\n" +
+        section(p.body, if (st.vni) "Quy tắc VNI" else "Quy tắc Telex").addView(label(
+            if (st.vni) "1 sắc · 2 huyền · 3 hỏi · 4 ngã · 5 nặng · 0 xóa dấu\n" +
+                "6 mũ (â ê ô) · 7 móc (ơ ư) · 8 trăng (ă) · 9 đ\n" +
+                "Gõ lặp số để trả lại chữ số (a11 → a1). Hàng số luôn hiện\n" +
+                "Nhấn giữ a, e, o, u, i, y, d để chọn nhanh dấu"
+            else "s sắc · f huyền · r hỏi · x ngã · j nặng · z xóa dấu\n" +
                 "aa â · aw ă · ee ê · oo ô · ow ơ · uw ư · w ư · dd đ\n" +
                 "Gõ lặp phím dấu để trả lại chữ gốc (ass → as)\n" +
                 "Nhấn giữ a, e, o, u, i, y, d để chọn nhanh dấu",

@@ -113,6 +113,55 @@ object VietnameseTelexEngine {
         return render(chars)
     }
 
+    /**
+     * Một phím VNI trên từ [word]: 1–5 dấu thanh (sắc huyền hỏi ngã nặng), 0 xoá dấu thanh, 6 mũ (â ê ô), 7 móc (ơ ư), 8 trăng (ă), 9 đ.
+     * Số không áp dụng được ("covid" + 1) thì chỉ nối vào sau. Gõ lặp số thì bỏ dấu và trả lại chữ số ("a11" → "a1").
+     */
+    internal fun processVni(word: String, key: Char): String {
+        val chars = parse(word)
+        val handled = key in '0'..'9' && canTakeMarks(chars) && when (key) {
+            in '1'..'5' -> applyTone(chars, key - '0', key)
+            '0' -> removeTone(chars)
+            '6' -> applyVniHat(chars, key)
+            '7' -> applyVniHorn(chars, key)
+            '8' -> structure(chars)?.let { s -> (s[0] until s[1]).lastOrNull { chars[it].base == 'a' } }
+                ?.let { toggleHorn(chars, chars[it], key) } ?: false
+            else -> applyStroke(chars, key)
+        }
+        if (!handled) chars.add(toCh(key))
+        if (key in '0'..'9' && !handled) return render(chars)
+        fixUoHorn(chars)
+        if (key in '1'..'5') fixTrailingHornUo(chars)
+        normalizeTone(chars)
+        return render(chars)
+    }
+
+    /** Phụ âm đầu đúng tiếng Việt ("vlog1", "win11" thì không) → số mới được hiểu là dấu. */
+    private fun canTakeMarks(chars: List<Ch>): Boolean {
+        val first = chars.indexOfFirst { it.vowel }
+        if (first < 0) return chars.size == 1 && chars[0].base == 'd'
+        val lead = chars.subList(0, first).joinToString("") { it.base.toString() }
+        val s = structure(chars) ?: return false
+        return (lead == "q" || lead in INITIALS) && finalOf(chars, s[1]).let { it in VALID_FINALS || it == "k" }
+    }
+
+    private fun applyVniHat(chars: MutableList<Ch>, key: Char): Boolean {
+        val s = structure(chars) ?: return false
+        val idx = (s[0] until s[1]).lastOrNull { chars[it].base in "aeo" } ?: return false
+        // "oa", "oe", "ao", "eo": chữ sau không mang mũ được
+        if (idx > s[0] && chars[idx - 1].base in "aeo") return false
+        return applyHat(chars, chars[idx].base, key)
+    }
+
+    private fun applyVniHorn(chars: MutableList<Ch>, key: Char): Boolean {
+        val s = structure(chars) ?: return false
+        if ((s[0] until s[1]).none { chars[it].base == 'o' || chars[it].base == 'u' }) return false
+        val last = (s[0] until s[1]).last { chars[it].base in "aou" }
+        // applyHorn đặt trăng cho "a" đứng cuối ("oa"); số 7 chỉ là móc
+        val horn = if (chars[last].base == 'a' && !(last > s[0] && chars[last - 1].base == 'u' && s[1] == chars.size)) return false else applyHorn(chars, key)
+        return horn
+    }
+
     // ------------------------------------------------------------- parsing
 
     private fun toCh(c: Char): Ch {
@@ -169,7 +218,10 @@ object VietnameseTelexEngine {
 
     private fun applyTone(chars: MutableList<Ch>, tone: Int, key: Char): Boolean {
         val s = structure(chars) ?: return false
-        if (finalOf(chars, s[1]) !in VALID_FINALS) return false
+        val final = finalOf(chars, s[1])
+        // địa danh Đắk Lắk, Krông Pắk: k cuối chỉ đi với ă
+        val breveK = final == "k" && s[1] - s[0] == 1 && chars[s[0]].mark == MARK_BREVE
+        if (final !in VALID_FINALS && !breveK) return false
         // "ươ" không có phụ âm cuối mà bị gõ dấu (thươr) → "uơ" (thuở): "ươ" luôn cần âm cuối
         if (s[1] == chars.size && s[1] - s[0] == 2 &&
             chars[s[0]].base == 'u' && chars[s[0]].mark == MARK_HORN &&
@@ -382,6 +434,23 @@ object VietnameseTelexEngine {
     }
 
     private val STOP_FINALS = setOf("c", "ch", "p", "t")
+
+    /** Chữ chắc chắn còn thiếu âm cuối: ă, â, iê, uô, ươ… không bao giờ đứng cuối ("lầ", "tiế"). */
+    fun lacksFinal(word: String): Boolean {
+        val chars = parse(word)
+        val s = structure(chars) ?: return false
+        if (s[1] != chars.size || !canTakeMarks(chars)) return false
+        val cluster = chars.subList(s[0], s[1]).joinToString("") { baseNoTone(it).toString() }
+        return cluster in NEED_FINAL && cluster != "oo"
+    }
+
+    /** Cụm nguyên âm của [word] có trong tiếng Việt không ("Toýot", "Yamáha" thì không). Chưa có nguyên âm → coi như có. */
+    fun hasVietnameseVowels(word: String): Boolean {
+        val chars = parse(word)
+        if (chars.none { it.vowel }) return true
+        val s = structure(chars) ?: return false
+        return chars.subList(s[0], s[1]).joinToString("") { baseNoTone(it).toString() } in VOWEL_CLUSTERS
+    }
 
     /** Đặt lại dấu thanh về đúng vị trí sau khi từ thay đổi. */
     private fun normalizeTone(chars: MutableList<Ch>) {

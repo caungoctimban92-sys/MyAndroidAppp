@@ -82,7 +82,13 @@ class FakeEditor(
                 if (s.isEmpty()) clearRegion() else { regionStart = start; regionEnd = start + s.length }
                 true
             }
-            "commitText" -> { put(args[0].toString()); clearRegion(); true }
+            // như BaseInputConnection: newCursorPosition > 0 tính từ cuối, <= 0 tính từ đầu đoạn vừa chèn
+            "commitText" -> {
+                val s = args[0].toString(); put(s); clearRegion()
+                val pos = args[1] as Int
+                cursor = (if (pos > 0) cursor + pos - 1 else cursor - s.length + pos).coerceIn(0, sb.length)
+                true
+            }
             "finishComposingText" -> { clearRegion(); true }
             // như BaseInputConnection.getSurroundingText: chữ quanh con trỏ + vị trí bắt đầu của đoạn chữ đó trong ô
             "getSurroundingText" -> {
@@ -105,6 +111,8 @@ class FakeEditor(
                 // như Android: không đụng vào chữ đang nằm trong vùng soạn
                 val end = if (regionStart >= 0 && cursor == regionEnd) regionStart else cursor
                 val n = minOf(args[0] as Int, end)
+                val after = minOf(args[1] as Int, sb.length - cursor)
+                if (after > 0) sb.delete(cursor, cursor + after)
                 sb.delete(end - n, end)
                 cursor -= n
                 if (regionStart >= 0) { regionStart -= n; regionEnd -= n }
@@ -150,7 +158,7 @@ private fun memoryPrefs(): SharedPreferences {
  * Người gõ giả lập trên VietKeyIME THẬT: mọi phím đi qua onKey / onSuggestionClicked / onUpdateSelection như trên máy.
  * Mỗi phiên bắt đầu với từ điển cá nhân trống và cài đặt mặc định của app.
  */
-class Typist(val editor: FakeEditor = FakeEditor(), telexOn: Boolean = true, keepUserDict: Boolean = false) {
+class Typist(val editor: FakeEditor = FakeEditor(), telexOn: Boolean = true, keepUserDict: Boolean = false, vni: Boolean = false) {
     private val ime = VietKeyIME()
 
     init {
@@ -164,6 +172,7 @@ class Typist(val editor: FakeEditor = FakeEditor(), telexOn: Boolean = true, kee
         service.testEditorInfo = editor.info
         set("settings", KeyboardPrefs(ime).load())
         set("telex", telexOn)
+        set("vni", vni)
         ime.onStartInputView(editor.info, false)
     }
 

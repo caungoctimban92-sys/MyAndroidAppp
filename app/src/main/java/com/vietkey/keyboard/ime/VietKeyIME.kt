@@ -69,7 +69,19 @@ class VietKeyIME : InputMethodService(),
      * Gõ tiếp thì Telex tính trên chữ thứ hai, nên "betes" vẫn ra "bết". Chỉ có hiệu lực khi [composing] còn đúng chữ đang hiện.
      */
     private var literal: Pair<String, String>? = null
+    /**
+     * Các bước đã gõ của từ hiện tại: (chữ đang hiện, phím gốc tới lúc đó). Xoá một chữ mà về đúng một bước cũ thì lấy lại được phím gốc:
+     * "Messo", Xoá → "Mes" với phím gốc "Mess", gõ "i" ra "Messi".
+     */
+    private val steps = ArrayList<Pair<String, String>>()
+    /** Phần còn lại của từ nằm SAU con trỏ khi sửa ở giữa từ ("toa|n" → "n"); rỗng khi gõ bình thường. */
+    private var tail = ""
     private var telex = true
+    private var vni = false
+
+    /** Một phím trên [word] theo kiểu gõ đang chọn. */
+    private fun compose(word: String, key: Char): String =
+        if (vni) VietnameseVniEngine.process(word, key) else VietnameseTelexEngine.process(word, key)
 
     /**
      * Lần tự sửa gần nhất – bấm Xóa ngay sau đó để hoàn tác.
@@ -115,6 +127,7 @@ class VietKeyIME : InputMethodService(),
         prefs = KeyboardPrefs(this)
         settings = prefs.load()
         telex = settings.telex
+        vni = settings.vni
         feedback = KeyFeedback(this)
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         InputStats.load(statsPrefs) // số liệu đo nhập liệu (kiểm thử trên máy thật)
@@ -183,6 +196,8 @@ class VietKeyIME : InputMethodService(),
         settingsDirty = false
         settings = prefs.load()
         telex = settings.telex
+        vni = settings.vni
+        SpellChecker.vni = vni
         VietnameseTelexEngine.modernToneStyle = settings.modernTone
         feedback.hapticEnabled = settings.haptic
         feedback.soundEnabled = settings.sound
@@ -210,6 +225,7 @@ class VietKeyIME : InputMethodService(),
         // ô mật khẩu: vkdiag/vktouch chỉ đếm số, không ghi phím; mỗi ô mới đặt lại → sang ô thường ghi lại bình thường
         TouchDiag.sensitive = isDiagSensitive(info)
         if (settingsDirty) reloadSettings()
+        SpellChecker.vni = vni
         resetComposing()
         selStart = info.initialSelStart.coerceAtLeast(0)
         selEnd = info.initialSelEnd.coerceAtLeast(0)
@@ -385,7 +401,7 @@ class VietKeyIME : InputMethodService(),
         if (!Lexicon.isPrefix(word)) return primary // từ đang gõ đã lạ sẵn → không đoán
         fun next(k: Key): String {
             val c = k.label.firstOrNull() ?: return word
-            return if (telex) VietnameseTelexEngine.process(word, c) else word + c
+            return if (telex) compose(word, c) else word + c
         }
         return if (!Lexicon.isPrefix(next(primary)) && Lexicon.isPrefix(next(alt))) alt else primary
     }
@@ -457,15 +473,24 @@ class VietKeyIME : InputMethodService(),
         if (searchActive) { searchChar(text); return }
         val conn = ic ?: return
         val isSingleLetter = mode == KeyboardMode.ALPHA && text.length == 1 && text[0].isLetter()
+        if (vni && telex && mode == KeyboardMode.ALPHA && text.length == 1 && text[0] in '0'..'9' && !isPasswordField() && !isAddressField() &&
+            vniDigit(conn, text[0])) {
+            updateSuggestions()
+            return
+        }
         if (isSingleLetter) {
             val ch = if (shiftState != ShiftState.OFF) text[0].uppercaseChar() else text[0]
             if (telex && !isPasswordField() && !isAddressField()) {
-                if (composing.isEmpty()) reattachWordBeforeCursor(conn, ch)
+                if (composing.isEmpty()) {
+                    tail = lettersAfterCursor(conn)
+                    if (tail.isNotEmpty() && !vni && editInsideWord(conn, lettersBeforeCursor(conn), ch)) { afterLetter(); return }
+                    reattachWordBeforeCursor(conn, ch)
+                } else if (tail.isNotEmpty() && !vni && editInsideWord(conn, composing.toString(), ch)) { afterLetter(); return }
                 rawKeys.append(ch)
                 declinedShortcut = null
                 // lệnh kiểm thử (vkstat / vkreset): hiện nguyên phím, Telex không ghép dấu ("vkrết")
                 val newWord = if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
-                    else VietnameseTelexEngine.process(telexWord(), ch)
+                    else compose(telexWord(), ch)
                 val old = telexWord()
                 toneStep = if (ch.lowercaseChar() in "sfrxj" && newWord != old && newWord.length == old.length) old to newWord
                     else toneStep?.takeIf { newWord.startsWith(it.second) }
@@ -477,6 +502,7 @@ class VietKeyIME : InputMethodService(),
                     composing.setCharAt(0, composing[0].lowercaseChar())
                     rawKeys.setCharAt(0, rawKeys[0].lowercaseChar())
                 }
+                if (vni) { rawKeys.setLength(0); rawKeys.append(composing) } // VNI: chữ cái không làm biến dạng từ
                 // "Oppo" gõ đủ chữ là hiện ngay "Oppo" (không phải "Ôpp"), không chờ Space
                 literal = null
                 if (staysAsTyped(composing.toString(), rawKeys.toString())) {
@@ -484,6 +510,7 @@ class VietKeyIME : InputMethodService(),
                     composing.setLength(0)
                     composing.append(rawKeys)
                 }
+                steps += composing.toString() to rawKeys.toString()
                 showComposing(conn, composing)
             } else {
                 conn.commitText(ch.toString(), 1)
@@ -517,13 +544,104 @@ class VietKeyIME : InputMethodService(),
         updateSuggestions()
     }
 
+    private fun afterLetter() {
+        if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
+        updateSuggestions()
+    }
+
+    private fun lettersBeforeCursor(conn: android.view.inputmethod.InputConnection): String =
+        conn.getTextBeforeCursor(16, 0)?.toString().orEmpty().takeLastWhile { it.isLetter() }
+
+    private fun lettersAfterCursor(conn: android.view.inputmethod.InputConnection): String {
+        if (selStart != selEnd && selStart >= 0) return ""
+        return conn.getTextAfterCursor(8, 0)?.toString().orEmpty().takeWhile { it.isLetter() }
+    }
+
+    /**
+     * Phím dấu gõ ở GIỮA từ: đặt dấu theo cả từ, không chỉ phần trước con trỏ ("ho|ang" + f → "hoàng", không phải "hòang").
+     * [head]: phần trước con trỏ, phần sau là [tail]. Trả về false nếu đây là phím chữ thường, để gõ chèn như bình thường.
+     */
+    private fun editInsideWord(conn: android.view.inputmethod.InputConnection, head: String, key: Char): Boolean {
+        val k = key.lowercaseChar()
+        val digit = key.isDigit()
+        if (!digit && k !in "sfrxjzwaeod") return false
+        if (head.isEmpty() || head.length + tail.length > 10) return false
+        val hasVowel = head.any { VietnameseTelexEngine.isVowel(it) }
+        if (k == 'd') { if (head.lowercase() != "d") return false } else if (k != '9' && !hasVowel) return false
+        val full = head + tail
+        val res = compose(full, key)
+        val marked = res.length == full.length && res != full
+        val cancelled = res.length == full.length + 1 && res.dropLast(1) != full && k !in "aeod"
+        // chữ cái chỉ để chèn ("ca|d" + r → "card"); số thì để nơi gọi gõ thẳng ra
+        if (!marked && !cancelled && (digit || k == 'd')) return false
+        if (conn.getTextBeforeCursor(head.length, 0)?.toString() != head) return false
+        val word = if (marked) res else if (cancelled) res.dropLast(1) else full
+        conn.beginBatchEdit()
+        conn.finishComposingText()
+        conn.deleteSurroundingText(head.length, tail.length)
+        conn.commitText(word.take(head.length) + (if (marked) "" else key.toString()), 1)
+        conn.commitText(word.drop(head.length), 0) // 0: con trỏ đứng TRƯỚC phần vừa chèn
+        conn.endBatchEdit()
+        lastAutocorrect = null
+        resetComposing()
+        return true
+    }
+
+    /** Chữ số khi gõ VNI. false = số này không phải dấu ("covid" + 1, "nhà " + 5) → gõ ra chữ số như thường. */
+    private fun vniDigit(conn: android.view.inputmethod.InputConnection, digit: Char): Boolean {
+        if (composing.isEmpty()) {
+            if (selStart != selEnd && selStart >= 0) return false
+            val head = lettersBeforeCursor(conn)
+            if (head.isEmpty() || head.length > 7) return false
+            tail = lettersAfterCursor(conn)
+            if (tail.isNotEmpty()) return editInsideWord(conn, head, digit).also { if (!it) tail = "" }
+            if (compose(head, digit) == head + digit) return false
+            conn.deleteSurroundingText(head.length, 0)
+            composing.append(head)
+        } else if (tail.isNotEmpty()) return editInsideWord(conn, composing.toString(), digit)
+        val old = composing.toString()
+        val res = compose(old, digit)
+        if (res == old + digit) return false
+        lastAutocorrect = null
+        declinedShortcut = null
+        composing.setLength(0)
+        composing.append(res.trimEnd(digit))
+        rawKeys.setLength(0)
+        rawKeys.append(composing)
+        showComposing(conn, composing)
+        if (res.endsWith(digit)) { // gõ lặp số: bỏ dấu, trả lại chữ số
+            commitComposing()
+            conn.commitText(digit.toString(), 1)
+            return true
+        }
+        toneStep = if (digit in '1'..'5' && res.length == old.length) old to res else toneStep?.takeIf { res.startsWith(it.second) }
+        steps += composing.toString() to rawKeys.toString()
+        return true
+    }
+
+    /**
+     * Người dùng có thể đã xoá chữ trước hoặc dời con trỏ sang chỗ khác → chữ đứng trước phải là chữ THẬT trong ô ([before] = chữ trước con trỏ),
+     * không phải chữ gõ gần nhất. Không thì học nhầm cặp từ không đứng liền nhau.
+     */
+    private fun syncPrevWord(before: String) {
+        val remembered = ctxPrev ?: return
+        val text = before.dropLastWhile { it.isLetter() }.trimEnd(' ').trimEnd(',')
+        val word = text.takeLastWhile { !it.isWhitespace() }
+        if (word.isNotEmpty() && (word.endsWith(remembered) || remembered.endsWith(word))) return
+        prevAuto = null
+        if (word.isEmpty() || !word.last().isLetterOrDigit()) { ctxPrev = null; prevWord = null; return }
+        ctxPrev = word
+        prevWord = word.takeIf { w -> w.all { it.isLetter() } && w.length < before.length }
+    }
+
     /**
      * Một số app (Messenger…) tự "chốt" chữ đang gõ giữa chừng → gõ tiếp dấu ra "Cùngx" thay vì "Cũng".
      * Nếu ngay trước con trỏ là một chữ (chưa có dấu cách) → kéo chữ đó về lại để gõ/sửa tiếp, như iPhone.
      */
     private fun reattachWordBeforeCursor(conn: android.view.inputmethod.InputConnection, ch: Char) {
         if (selStart != selEnd && selStart >= 0) return
-        val before = conn.getTextBeforeCursor(16, 0)?.toString() ?: return
+        val before = conn.getTextBeforeCursor(24, 0)?.toString() ?: return
+        syncPrevWord(before)
         val word = before.takeLastWhile { it.isLetter() }
         if (word.isEmpty() || word.length > 7) return
         // phần đầu lệnh kiểm thử bị app chốt sẵn ("vkr" + e) → luôn kéo về để nhận đủ lệnh
@@ -534,6 +652,7 @@ class VietKeyIME : InputMethodService(),
         conn.deleteSurroundingText(word.length, 0)
         composing.append(word)
         rawKeys.append(word)
+        steps += word to word
     }
 
     private fun handleSpace() {
@@ -729,8 +848,9 @@ class VietKeyIME : InputMethodService(),
         }
         if (composing.isNotEmpty()) {
             val step = toneStep?.takeIf { composing.toString() == it.second }
-            if (step != null && step.first.last() != step.second.last()) {
-                // chữ cuối đang mang đúng dấu vừa gõ → bỏ DẤU trước ("khồ" → "khô"), Xoá lần nữa mới bỏ chữ
+            if (step != null && (step.first.last() != step.second.last() || !VietnameseTelexEngine.hasVietnameseVowels(step.second))) {
+                // chữ cuối đang mang đúng dấu vừa gõ → bỏ DẤU trước ("khồ" → "khô"), Xoá lần nữa mới bỏ chữ;
+                // tên nước ngoài bị ghép dấu ("Toyot" + s → "Toýot") → bỏ đúng phím vừa gõ
                 composing.setLength(0)
                 composing.append(step.first)
                 toneStep = null
@@ -739,9 +859,12 @@ class VietKeyIME : InputMethodService(),
                 // step khác null ở đây = phím dấu gõ SAU chữ vừa cắt (k-h-o-o-n-f: "khồn" → "khồ") → cắt cặp đã nhớ theo cho khớp
                 if (step != null) toneStep = if (composing.isEmpty()) null else step.first.dropLast(1) to step.second.dropLast(1)
             }
-            // không suy ngược được phím gốc → coi từ hiện tại là phím gốc
+            // về đúng một bước đã gõ → lấy lại phím gốc của bước đó; không thì coi từ hiện tại là phím gốc
+            val at = steps.indexOfLast { it.first == composing.toString() }
+            val back = if (at >= 0) steps[at].second else composing.toString()
+            while (steps.size > at + 1) steps.removeAt(steps.size - 1)
             rawKeys.setLength(0)
-            rawKeys.append(composing)
+            rawKeys.append(back)
             if (composing.isEmpty()) {
                 showComposing(conn, "")
                 conn.finishComposingText()
@@ -872,6 +995,8 @@ class VietKeyIME : InputMethodService(),
         rawKeys.setLength(0)
         toneStep = null
         literal = null
+        steps.clear()
+        tail = ""
         ambiguous.clear()
     }
 
@@ -892,7 +1017,8 @@ class VietKeyIME : InputMethodService(),
         val conn = ic
         var finalWord = composing.toString()
         var applied: AutoFix? = null // lần tự sửa của chính lần chốt này
-        if (correct && conn != null && !isPasswordField()) {
+        val partial = tail.isNotEmpty() // mới là phần đầu của một từ: không sửa, không học
+        if (correct && !partial && conn != null && !isPasswordField()) {
             val word = composing.toString()
             val raw = rawKeys.toString()
             val loose = SpellChecker.isLooseHat(word, raw)
@@ -934,7 +1060,8 @@ class VietKeyIME : InputMethodService(),
         if (correct && conn != null && settings.autoCorrect) revertPrevIfPaired(conn, finalWord)
         prevAuto = autoNow
         ctxPrev = finalWord
-        if (canLearn()) {
+        // chốt vì ẩn bàn phím, đổi bảng phím…: có thể mới gõ dở ("nghiê") → chỉ học nếu là một từ đã biết
+        if (canLearn() && !partial && (correct || isWholeWord(finalWord))) {
             fixNow?.prevWordBefore = prevWord
             fixNow?.prevForm = UserDict.formOf(finalWord)
             UserDict.learn(finalWord, prevWord)
@@ -942,6 +1069,9 @@ class VietKeyIME : InputMethodService(),
             prevWord = finalWord
         }
     }
+
+    private fun isWholeWord(w: String) = !Lexicon.loaded || Lexicon.isReal(w) || Lexicon.englishRank(w) >= 0 ||
+        SpellChecker.isKnownName(w, w, null) || UserDict.count(w) > 0
 
     /**
      * Chữ trước bị tự sửa, nhưng chữ vừa gõ cho thấy chữ gốc mới đúng: "kình" → (tự sửa) "mình",
@@ -985,7 +1115,7 @@ class VietKeyIME : InputMethodService(),
     /** "kình" (chạm sát m/k) → "mình": từ mới phổ biến hơn ≥ 30 lần thì mới đổi. */
     private fun touchCorrection(word: String): String? {
         // chỉ xét từ có thật (từ sai / viết tắt / teencode đã có bộ sửa lỗi thường lo)
-        if (ambiguous.isEmpty() || !Lexicon.loaded || !Lexicon.isReal(word)) return null
+        if (vni || ambiguous.isEmpty() || !Lexicon.loaded || !Lexicon.isReal(word)) return null
         val raw = rawKeys.toString()
         val base = Lexicon.count(word)
         var best: String? = null
@@ -1112,7 +1242,8 @@ class VietKeyIME : InputMethodService(),
             if (precompute && !(learn && UserDict.isKnown(word))) SpellChecker.correct(word, raw, autoCorrect, restoreEnglish, prevCtx)
             if (stale()) return@job null
             val mine = learn && UserDict.isKnown(word)
-            val fix = brand ?: if (autoCorrect && !mine && !asTyped) SpellChecker.suggestion(word, raw)?.takeIf { it != word } else null
+            // đúng chữ sẽ ra khi bấm Space
+            val fix = brand ?: if (precompute && !mine) SpellChecker.correct(word, raw, autoCorrect, restoreEnglish, prevCtx)?.takeIf { it != word } else null
             // 3 ô như iPhone: "chữ đang gõ" · gợi ý chính (bản sửa nếu có, in đậm) · gợi ý phụ
             // từ người dùng hay gõ được ưu tiên trước từ điển chung
             val learned = if (learn) UserDict.suggest(word, 2) else emptyList()
@@ -1143,7 +1274,7 @@ class VietKeyIME : InputMethodService(),
         prefs.setTelex(telex)
         root?.setTelexState(telex)
         root?.keyboardView?.flashLanguage(if (telex) "VI" else "EN")
-        notice(getString(if (telex) R.string.telex_on else R.string.telex_off))
+        notice(getString(if (vni) (if (telex) R.string.vni_on else R.string.vni_off) else if (telex) R.string.telex_on else R.string.telex_off))
         updateSuggestions()
     }
 
@@ -1204,10 +1335,12 @@ class VietKeyIME : InputMethodService(),
     /** Gõ một ký tự vào thanh tìm kiếm (vẫn dùng Telex). */
     private fun searchChar(text: String) {
         val isSingleLetter = mode == KeyboardMode.ALPHA && text.length == 1 && text[0].isLetter()
-        if (isSingleLetter) {
+        val mark = vni && telex && mode == KeyboardMode.ALPHA && composing.isNotEmpty() && text.length == 1 && text[0] in '0'..'9' &&
+            compose(composing.toString(), text[0]).length == composing.length
+        if (isSingleLetter || mark) {
             val ch = if (shiftState != ShiftState.OFF) text[0].uppercaseChar() else text[0]
             if (telex) {
-                val newWord = VietnameseTelexEngine.process(composing.toString(), ch)
+                val newWord = compose(composing.toString(), ch)
                 composing.setLength(0); composing.append(newWord)
                 rawKeys.append(ch)
             } else {
