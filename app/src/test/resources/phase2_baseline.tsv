@@ -190,17 +190,17 @@ H1-10	PASS	Xoá ngay sau đó phải trả lại chữ Việt	Con bú	Con bú
 H2-01	PASS	oppo tự sửa rồi Xoá phải về phím đã gõ	Mua oppo	Mua oppo
 H2-02	PASS	meme tự sửa rồi Xoá phải về phím đã gõ	Mua meme	Mua meme
 H2-03	PASS	sau 2 lần hoàn tác oppo, gõ Oppo vẫn đúng	Oppo	Oppo
-H3-01	FAIL	business	business	buíness
-H3-02	FAIL	possible	possible	posible
-H3-03	FAIL	missing	missing	mising
-H3-04	FAIL	kiss	kiss	kis
-H3-05	FAIL	passport	passport	pasport
-H3-06	FAIL	different	different	diferent
-H3-07	FAIL	officer	officer	oficer
-H3-08	FAIL	staff	staff	staf
-H3-09	FAIL	worry	worry	ươry
-H3-10	FAIL	married	married	maried
-H3-11	FAIL	messi	messi	mesi
+H3-01	PASS	business	business	business
+H3-02	PASS	possible	possible	possible
+H3-03	PASS	missing	missing	missing
+H3-04	PASS	kiss	kiss	kiss
+H3-05	PASS	passport	passport	passport
+H3-06	PASS	different	different	different
+H3-07	PASS	officer	officer	officer
+H3-08	PASS	staff	staff	staff
+H3-09	PASS	worry	worry	worry
+H3-10	PASS	married	married	married
+H3-11	PASS	messi	messi	messi
 H4-01	PASS	ô email: hoang.nguyen@fpt.com	hoang.nguyen@fpt.com	hoang.nguyen@fpt.com
 H4-02	PASS	ô email: linh.pham@gmail.com	linh.pham@gmail.com	linh.pham@gmail.com
 H4-03	PASS	ô email: khanh.le@abc.com.vn	khanh.le@abc.com.vn	khanh.le@abc.com.vn
@@ -259,7 +259,7 @@ M11-01	FAIL	ios17	ios17	ói17
 M11-02	FAIL	sony7	sony7	sống7
 M11-03	FAIL	asus5	asus5	á5
 M11-04	PASS	#oppo	#oppo	#oppo
-M11-05	FAIL	@messi	@messi	@mesi
+M11-05	PASS	@messi	@messi	@messi
 C1B-01	PASS	Thuyf thành Thuỳ giữa câu	Thuỳ	Thuỳ
 C1B-02	PASS	Quynhf thành Quỳnh giữa câu	Quỳnh	Quỳnh
 C1B-03	PASS	Quyfnh thành Quỳnh giữa câu	Quỳnh	Quỳnh
@@ -474,16 +474,16 @@ TENCU-25	FAIL	Noor giữa câu	Noor	Nổ
 TENCU-26	FAIL	NOOR giữa câu	NOOR	NỔ
 TENCU-27	FAIL	Omo giữa câu	Omo	Ôm
 TENCU-28	FAIL	OMO giữa câu	OMO	ÔM
-TENCU-29	FAIL	Ross giữa câu	Ross	Ros
-TENCU-30	FAIL	ROSS giữa câu	ROSS	ROS
+TENCU-29	PASS	Ross giữa câu	Ross	Ross
+TENCU-30	PASS	ROSS giữa câu	ROSS	ROSS
 TENCU-31	FAIL	Rust giữa câu	Rust	Rút
 TENCU-32	FAIL	RUST giữa câu	RUST	RÚT
 TENCU-33	FAIL	Sana giữa câu	Sana	Sân
 TENCU-34	FAIL	SANA giữa câu	SANA	SÂN
 TENCU-35	FAIL	Suarez giữa câu	Suarez	Suae
 TENCU-36	FAIL	SUAREZ giữa câu	SUAREZ	SUAE
-TENCU-37	FAIL	Tess giữa câu	Tess	Tes
-TENCU-38	FAIL	TESS giữa câu	TESS	TES
+TENCU-37	PASS	Tess giữa câu	Tess	Tess
+TENCU-38	PASS	TESS giữa câu	TESS	TESS
 TENCU-39	FAIL	Vans giữa câu	Vans	Ván
 TENCU-40	FAIL	VANS giữa câu	VANS	VÁN
 TENCU-41	FAIL	Visa giữa câu	Visa	Vía
@@ -543,9 +543,9 @@ TENTHUONG-52	FAIL	haaland giữa câu	haaland	haland
 TENTHUONG-53	FAIL	isuzu giữa câu	isuzu	iu
 TENTHUONG-54	FAIL	knorr giữa câu	knorr	knor
 TENTHUONG-55	FAIL	merzy giữa câu	merzy	me
-TENTHUONG-56	FAIL	ross giữa câu	ross	ros
+TENTHUONG-56	PASS	ross giữa câu	ross	ross
 TENTHUONG-57	FAIL	suarez giữa câu	suarez	sửa
-TENTHUONG-58	FAIL	tess giữa câu	tess	tes
+TENTHUONG-58	PASS	tess giữa câu	tess	tess
 DIEUKIEN-01	PASS	gõ đúng kiểu Telex: Quynhf	Quỳnh	Quỳnh
 DIEUKIEN-02	PASS	gõ đúng kiểu Telex: Quyfnh	Quỳnh	Quỳnh
 DIEUKIEN-03	PASS	gõ đúng kiểu Telex: Huese	Huế	Huế

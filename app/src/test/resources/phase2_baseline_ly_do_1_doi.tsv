@@ -46,3 +46,21 @@ H1-07	FAIL: Ốc seen	PASS: Ốc sên	fix-issue-3 (H1)	Đã sửa lỗi H1: ch�
 H1-08	FAIL: Tầm tax	PASS: Tầm tã	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
 H1-09	FAIL: Mùa rest	PASS: Mùa rét	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
 H1-10	FAIL: Con bus	PASS: Con bú	fix-issue-3 (H1)	Đã sửa lỗi H1: chữ Việt đi thành cụm quen thuộc thì không đổi thành từ Anh
+H3-01	FAIL: buíness	PASS: business	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-02	FAIL: posible	PASS: possible	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-03	FAIL: mising	PASS: missing	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-04	FAIL: kis	PASS: kiss	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-05	FAIL: pasport	PASS: passport	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-06	FAIL: diferent	PASS: different	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-07	FAIL: oficer	PASS: officer	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-08	FAIL: staf	PASS: staff	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-09	FAIL: ươry	PASS: worry	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-10	FAIL: maried	PASS: married	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+H3-11	FAIL: mesi	PASS: messi	fix-h3-double-letters	Đã sửa lỗi H3: từ Anh có chữ đôi không bị mất một chữ
+M11-05	FAIL: @mesi	PASS: @messi	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+TENCU-29	FAIL: Ros	PASS: Ross	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+TENCU-30	FAIL: ROS	PASS: ROSS	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+TENCU-37	FAIL: Tes	PASS: Tess	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+TENCU-38	FAIL: TES	PASS: TESS	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+TENTHUONG-56	FAIL: ros	PASS: ross	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
+TENTHUONG-58	FAIL: tes	PASS: tess	fix-h3-double-letters	Hết lỗi nhờ sửa H3 (tên có chữ đôi)
