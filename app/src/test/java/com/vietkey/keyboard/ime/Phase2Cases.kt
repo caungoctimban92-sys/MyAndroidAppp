@@ -155,8 +155,8 @@ object Phase2Cases {
             t.exact("Oppo ").text.substring(n).trim()
         }
 
-        // H3. Từ Anh có ss / ff / rr
-        for (w in listOf("business", "possible", "missing", "kiss", "passport", "different", "officer", "staff", "worry", "married", "messi")) bug("H3", w, w) { mid(w) }
+        // H3. Từ Anh có ss / ff / rr. ĐÃ SỬA (nhánh fix-h3-double-letters) → chuyển sang WORKING, kỳ vọng giữ nguyên.
+        for (w in listOf("business", "possible", "missing", "kiss", "passport", "different", "officer", "staff", "worry", "married", "messi")) ok("H3", w, w) { mid(w) }
 
         // H4. Tự sửa và học trong ô email / web / không gợi ý
         fun inField(variation: Int, s: String) = Typist(FakeEditor(inputType = TEXT or variation)).exact(s).text

@@ -292,6 +292,23 @@ object SpellChecker {
         }
     }
 
+    /** Tên có chữ đôi hay gõ chữ thường, không có trong en_words.txt. */
+    private val DOUBLED_NAMES = setOf("messi")
+
+    /**
+     * [raw] là từ Anh có phím dấu lặp (ss, ff, rr, xx, jj) mà Telex hiện thành [word] không phải một từ:
+     * "miss" → "mis", "business" → "buíness". Nếu chữ đang hiện cũng là từ thật và phổ biến hơn thì là cố ý bỏ dấu → false
+     * ("off" → "of", "ass" → "as").
+     */
+    fun isDoubledEnglish(word: String, raw: String): Boolean {
+        val r = raw.lowercase()
+        if (r == word.lowercase() || r.zipWithNext().none { (a, b) -> a == b && a in "sfrxj" }) return false
+        if (r in DOUBLED_NAMES) return true
+        if (!looksEnglish(r) || Lexicon.isReal(word)) return false
+        val shown = Lexicon.englishRank(word)
+        return shown < 0 || Lexicon.englishRank(r) < shown
+    }
+
     /** Từ Anh chắc chắn đi với "is"; không gồm từ mượn hay dùng trong câu Việt ("shop í", "team í"). */
     private val BEFORE_IS = setOf(
         "this", "that", "it", "he", "she", "what", "who", "where", "when", "why", "how", "which", "here",
@@ -361,6 +378,8 @@ object SpellChecker {
         val vietnamesePhrase = isVietnamesePhrase(prev, lower, raw)
         if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH && !vietnamesePhrase) return raw
         if (restoreEnglish && isEnglishIs(raw, prev)) return raw
+        // từ Anh có chữ đôi (miss, message, traffic): Telex coi phím lặp là bỏ dấu và nuốt mất một chữ → trả lại phím đã gõ
+        if (restoreEnglish && isDoubledEnglish(word, raw)) return raw
         // gõ lặp phím dấu để bỏ dấu (maxx → max, như Laban Key) là cố ý → giữ nguyên, không tự sửa
         if (rawLower.zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
 
