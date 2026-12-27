@@ -138,6 +138,11 @@ class LateApp(private val lateMs: Long, private val reportsRegion: Boolean, exis
         }
     }
 
+    /** Bấm gợi ý / bấm ⇧ bằng đúng đường của bàn phím thật. */
+    fun tapSuggestion(word: String, gapMs: Long) { pass(gapMs); ime.onSuggestionClicked(word); changed(false) }
+    fun press(key: Key, gapMs: Long) { pass(gapMs); ime.onKey(key); changed(false) }
+    fun shift(gapMs: Long) { pass(gapMs); ime.onKey(Key(KeyCodes.SHIFT, "", KeyType.SHIFT)) }
+
     /** Người dùng chạm để dời con trỏ, rồi mới gõ tiếp (nửa giây, chậm hơn mọi độ trễ trong bộ test). */
     fun tapAt(pos: Int) {
         pass(500)

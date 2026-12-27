@@ -17,6 +17,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.util.Log
@@ -214,6 +215,7 @@ class VietKeyIME : InputMethodService(),
             else -> KeyboardMode.ALPHA
         }
         shiftState = ShiftState.OFF
+        manualShift = false
         root?.keyboardView?.enterAction = enterActionFor(info)
         renderKeyboard()
         updateAutoCaps()
@@ -282,7 +284,13 @@ class VietKeyIME : InputMethodService(),
                     currentInputConnection?.finishComposingText()
                     directMode = true
                     shown = expect
+                    // báo cáo của chính từ này (hoặc của Space ngay trước) chỉ lệch con trỏ thật tối đa bằng độ dài từ; lệch hơn → chưa biết
+                    directEnd = cursorNow().takeIf { it - newSelStart in 0..expect.length } ?: -1
+                } else if (directSel >= 0 && directSel - newSelStart > jumpSize(expect)) {
+                    // con trỏ LÙI xa hơn cả từ đang gõ: người dùng đã chạm sang chỗ khác có chữ giống hệt (báo cáo trễ chỉ tiến lên)
+                    directJumped = true
                 }
+                directSel = newSelStart
                 return
             }
         }
@@ -373,6 +381,7 @@ class VietKeyIME : InputMethodService(),
     }
 
     override fun onKey(key: Key) {
+        if (key.type != KeyType.SHIFT) manualShift = false
         when (key.type) {
             KeyType.CHAR -> {
                 val pa = pendingAlt
@@ -452,6 +461,11 @@ class VietKeyIME : InputMethodService(),
                 lastAutocorrect = null
                 composing.setLength(0)
                 composing.append(newWord)
+                // "IPhone" gõ xong là đổi ngay thành "iPhone" (gửi tin mà không bấm Space vẫn đúng)
+                if (!isNoCorrectField() && shiftState != ShiftState.CAPS && rawKeys.any { it.isLowerCase() } && lowerFirst(rawKeys.toString()) != null) {
+                    composing.setCharAt(0, composing[0].lowercaseChar())
+                    rawKeys.setCharAt(0, rawKeys[0].lowercaseChar())
+                }
                 showComposing(conn, composing)
             } else {
                 conn.commitText(ch.toString(), 1)
@@ -747,6 +761,9 @@ class VietKeyIME : InputMethodService(),
         updateSuggestions()
     }
 
+    /** Người dùng vừa tự bấm ⇧ (bật hoặc tắt): giữ tới khi gõ phím tiếp theo, báo cáo con trỏ tới trễ không được đổi lại. */
+    private var manualShift = false
+
     private fun handleShift() {
         val now = SystemClock.uptimeMillis()
         val next = when (shiftState) {
@@ -756,12 +773,49 @@ class VietKeyIME : InputMethodService(),
             ShiftState.CAPS -> ShiftState.OFF
         }
         lastShiftTapTime = now
+        manualShift = true
         setShift(next)
     }
 
     /** App không giữ được vùng soạn → xoá chữ đang hiện rồi ghi chữ mới (thay cho setComposingText). */
     private var directMode = false
     private var shown = ""
+    /** Vị trí cuối [shown] trong ô (hỏi lúc bắt đầu từ rồi tự cộng trừ); -1 = không biết. Chỉ dùng khi bấm gợi ý. */
+    private var directEnd = -1
+    /** Vị trí con trỏ ứng dụng báo gần nhất trong từ này (-1 = chưa có), và đã thấy con trỏ nhảy đi xa chưa. */
+    private var directSel = -1
+    private var directJumped = false
+
+    /** Con trỏ lệch từ mức này trở lên là đã dời; lệch ít hơn có thể chỉ do ứng dụng trả lời chậm vài phím. */
+    private fun jumpSize(word: String) = maxOf(word.length, 3)
+
+    /** Hỏi ứng dụng vị trí con trỏ lúc này. -1 = đang bôi đen / ứng dụng không cho biết. */
+    private fun cursorNow(): Int {
+        val conn = ic ?: return -1
+        if (Build.VERSION.SDK_INT >= 31) {
+            val t = conn.getSurroundingText(1, 0, 0)
+            if (t != null && t.offset >= 0) return if (t.selectionStart == t.selectionEnd) t.offset + t.selectionStart else -1
+        }
+        val t = conn.getExtractedText(ExtractedTextRequest(), 0) ?: return -1
+        return if (t.selectionStart >= 0 && t.selectionStart == t.selectionEnd) t.startOffset + t.selectionStart else -1
+    }
+
+    /**
+     * Sửa trực tiếp: chữ trước con trỏ có đúng là từ ĐANG GÕ không (không phải chữ giống hệt ở chỗ khác mà con trỏ vừa dời tới).
+     * Chỉ coi là đã dời khi có bằng chứng; ứng dụng im lặng hoặc trả lời chậm vài phím thì vẫn là từ đang gõ.
+     */
+    private fun atTypedWord(conn: android.view.inputmethod.InputConnection): Boolean {
+        if (shown.isEmpty() || selStart >= 0 && selEnd >= 0 && selStart != selEnd) return false
+        if (conn.getTextBeforeCursor(shown.length, 0)?.toString() != shown) return false
+        val now = cursorNow()
+        if (now >= 0 && directEnd >= 0) {
+            val d = kotlin.math.abs(now - directEnd)
+            return d == 0 || d < jumpSize(shown)
+        }
+        if (directJumped) return false
+        // báo cáo tới trễ thì con trỏ thật chỉ có thể ở PHÍA SAU vị trí đã báo; lùi hẳn về trước = đã dời mà chưa kịp báo
+        return now < 0 || directSel < 0 || now >= directSel - jumpSize(shown)
+    }
 
     private fun showComposing(conn: android.view.inputmethod.InputConnection, text: CharSequence) {
         if (!directMode) {
@@ -769,17 +823,22 @@ class VietKeyIME : InputMethodService(),
             shown = text.toString()
             return
         }
+        // chỉ lấy mốc lúc BẮT ĐẦU từ: giữa từ thì con trỏ có thể đã sang chữ giống hệt ở chỗ khác
+        if (shown.isEmpty()) directEnd = cursorNow()
         conn.beginBatchEdit()
         if (shown.isNotEmpty() && conn.getTextBeforeCursor(shown.length, 0)?.toString() == shown) {
             conn.deleteSurroundingText(shown.length, 0)
+            if (directEnd >= 0) directEnd -= shown.length
         }
         if (text.isNotEmpty()) conn.commitText(text, 1)
+        if (directEnd >= 0) directEnd += text.length
         conn.endBatchEdit()
         shown = text.toString()
     }
 
     private fun resetComposing() {
         shown = ""
+        directEnd = -1; directSel = -1; directJumped = false
         composing.setLength(0)
         rawKeys.setLength(0)
         toneStep = null
@@ -808,7 +867,7 @@ class VietKeyIME : InputMethodService(),
             val raw = rawKeys.toString()
             val loose = SpellChecker.isLooseHat(word, raw)
             val plain = isNoCorrectField() // ô không gợi ý: không tự sửa, chỉ trả lại phím đã gõ
-            val caseFix = if (plain) null else SpellChecker.lowerFirstForm(raw, if (settings.learnHabits) UserDict.formOf(raw) else null)
+            val caseFix = if (plain) null else lowerFirst(raw)
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa. "ôpp" ghi từ lần hoàn tác cũ thì không giữ.
             val rawKnown = loose && settings.learnHabits && UserDict.isKnown(raw)
             val keep = !loose && settings.learnHabits && UserDict.isKnown(word)
@@ -867,6 +926,10 @@ class VietKeyIME : InputMethodService(),
         conn.endBatchEdit()
         if (canLearn() && prevWord == fixed) prevWord = orig
     }
+
+    /** "IPhone" (Shift tự bật) → "iPhone", kể cả tên người dùng tự học; null = không phải loại tên này. */
+    private fun lowerFirst(raw: String): String? =
+        SpellChecker.lowerFirstForm(raw, if (settings.learnHabits) UserDict.formOf(raw) else null)
 
     /** "kình" (chạm sát m/k) → "mình": từ mới phổ biến hơn ≥ 30 lần thì mới đổi. */
     private fun touchCorrection(word: String): String? {
@@ -930,7 +993,7 @@ class VietKeyIME : InputMethodService(),
 
     /** Tự viết hoa đầu câu nếu ô nhập yêu cầu (TYPE_TEXT_FLAG_CAP_SENTENCES...). */
     private fun updateAutoCaps() {
-        if (mode != KeyboardMode.ALPHA || shiftState == ShiftState.CAPS || composing.isNotEmpty()) return
+        if (mode != KeyboardMode.ALPHA || shiftState == ShiftState.CAPS || composing.isNotEmpty() || manualShift) return
         // tắt tự viết hoa: không tự bật ⇧ (⇧ người dùng tự bấm vẫn giữ nguyên)
         if (!settings.autoCaps) return
         val info = currentInputEditorInfo ?: return
@@ -1028,12 +1091,44 @@ class VietKeyIME : InputMethodService(),
             return
         }
         val conn = ic ?: return
-        // commitText thay thế vùng composing hiện tại
-        conn.commitText("$text ", 1)
+        val word = composing.toString()
+        // bấm ô "chữ đang gõ" cũng phải giữ kiểu iPhone, không ghi nhớ thành "IPhone"
+        val out = if (text != word) text else lowerFirst(text) ?: text
+        replaceTyped(conn, word, "$out ")
         resetComposing()
+        manualShift = false
         lastAutocorrect = null
-        if (canLearn()) { UserDict.learn(text, prevWord, weight = 2); prevWord = text }
+        if (canLearn()) { UserDict.learn(out, prevWord, weight = 2); prevWord = out }
         updateSuggestions()
+    }
+
+    /**
+     * Thay từ đang gõ [word] bằng [text]. Bình thường commitText tự thay vùng soạn. Hai trường hợp ứng dụng KHÔNG thay mà chèn thêm
+     * ("khôgn" + "không" → "khôgnkhông"): đang sửa trực tiếp (không có vùng soạn), hoặc ứng dụng đã tự chốt chữ mà báo cáo chưa kịp tới.
+     */
+    private fun replaceTyped(conn: android.view.inputmethod.InputConnection, word: String, text: String) {
+        if (word.isEmpty()) { conn.commitText(text, 1); return }
+        if (directMode) {
+            conn.beginBatchEdit()
+            if (atTypedWord(conn)) conn.deleteSurroundingText(shown.length, 0)
+            conn.commitText(text, 1)
+            conn.endBatchEdit()
+            return
+        }
+        val want = word.length + 2 // đủ dài để không nhầm với cùng chữ đó đứng ngay phía trước
+        val before = conn.getTextBeforeCursor(want + word.length, 0)?.toString()
+        conn.commitText(text, 1)
+        if (before == null || !before.endsWith(word)) return
+        val head = before.dropLast(word.length)
+        val after = conn.getTextBeforeCursor(head.length + word.length + text.length + 2, 0)?.toString() ?: return
+        // đầu ô: phải khớp trọn vẹn; giữa câu: khớp phần cuối
+        fun ends(t: String) = if (head.length < want) after == t else after.endsWith(t)
+        if (ends(head + text)) return // đã thay đúng
+        val extra = listOf("", " ").firstOrNull { ends(head + word + it + text) } ?: return
+        conn.beginBatchEdit()
+        conn.deleteSurroundingText(word.length + extra.length + text.length, 0)
+        conn.commitText(text, 1)
+        conn.endBatchEdit()
     }
 
     // ---- thanh tìm kiếm

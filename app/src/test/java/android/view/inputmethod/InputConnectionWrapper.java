@@ -17,6 +17,7 @@ public class InputConnectionWrapper implements InputConnection {
     @Override public CharSequence getSelectedText(int flags) { return t.getSelectedText(flags); }
     @Override public int getCursorCapsMode(int reqModes) { return t.getCursorCapsMode(reqModes); }
     @Override public ExtractedText getExtractedText(ExtractedTextRequest r, int flags) { return t.getExtractedText(r, flags); }
+    @Override public SurroundingText getSurroundingText(int b, int a, int flags) { return t.getSurroundingText(b, a, flags); }
     @Override public boolean deleteSurroundingText(int b, int a) { return t.deleteSurroundingText(b, a); }
     @Override public boolean deleteSurroundingTextInCodePoints(int b, int a) { return t.deleteSurroundingTextInCodePoints(b, a); }
     @Override public boolean setComposingText(CharSequence s, int p) { return t.setComposingText(s, p); }

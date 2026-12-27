@@ -5,7 +5,9 @@ import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.SurroundingText
 import com.vietkey.keyboard.prefs.KeyboardPrefs
 import java.io.File
 import java.lang.reflect.Proxy
@@ -30,9 +32,29 @@ class FakeEditor(
     val reportsRegion: Boolean = true,
     inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
     imeOptions: Int = 0,
+    /** false: app không trả lời khi bàn phím hỏi vị trí con trỏ. */
+    val tellsPosition: Boolean = true,
+    /** khác null: app luôn trả lời một vị trí SAI cố định. */
+    val wrongPosition: Int? = null,
 ) {
     val info = EditorInfo().also { it.inputType = inputType; it.imeOptions = imeOptions }
     private val sb = StringBuilder()
+    /** App trả lời vị trí chậm mất bấy nhiêu ký tự so với con trỏ thật. */
+    var positionLag = 0
+    /** App tự chốt chữ đang soạn mà không nói gì với bàn phím. */
+    fun endComposingSilently() = clearRegion()
+    /** App có trả lời lần hỏi vị trí thứ n (từ 0) không. */
+    var answersPosition: (Int) -> Boolean = { true }
+    /** Số lần bàn phím hỏi vị trí con trỏ (cả hai lệnh). */
+    var positionAsked = 0
+    /** Trong đó: số lần hỏi bằng getSurroundingText (Android 12+) và getExtractedText. */
+    var surroundingAsked = 0
+    var extractedAsked = 0
+    /** false: getSurroundingText có trả lời nhưng không cho biết vị trí (offset = -1), như bản mặc định của InputConnection. */
+    var surroundingHasOffset = true
+    /** App vừa im lặng với getSurroundingText → getExtractedText gọi nối theo thuộc CÙNG một lần hỏi, cũng im lặng. */
+    private var silentNow = false
+    private fun answers(): Boolean = tellsPosition && answersPosition(positionAsked++)
     var cursor = 0
     var regionStart = -1
         private set
@@ -62,6 +84,21 @@ class FakeEditor(
             }
             "commitText" -> { put(args[0].toString()); clearRegion(); true }
             "finishComposingText" -> { clearRegion(); true }
+            // như BaseInputConnection.getSurroundingText: chữ quanh con trỏ + vị trí bắt đầu của đoạn chữ đó trong ô
+            "getSurroundingText" -> {
+                surroundingAsked++
+                if (!surroundingHasOffset) {
+                    val n = minOf(cursor, args[0] as Int)
+                    SurroundingText(sb.substring(cursor - n, minOf(sb.length, cursor + (args[1] as Int))), n, n, -1)
+                } else if (!answers()) { silentNow = true; null } else {
+                    val c = wrongPosition ?: maxOf(0, cursor - positionLag)
+                    val from = maxOf(0, c - (args[0] as Int))
+                    SurroundingText(sb.substring(minOf(from, sb.length), minOf(sb.length, c + (args[1] as Int))), c - from, c - from, from)
+                }
+            }
+            "getExtractedText" -> if (silentNow.also { silentNow = false; extractedAsked++ } || !answers()) null else ExtractedText().also {
+                it.text = sb.toString(); it.startOffset = 0; it.selectionStart = wrongPosition ?: maxOf(0, cursor - positionLag); it.selectionEnd = it.selectionStart
+            }
             "getTextBeforeCursor" -> sb.substring(maxOf(0, cursor - (args[0] as Int)), cursor)
             "getTextAfterCursor" -> sb.substring(cursor, minOf(sb.length, cursor + (args[0] as Int)))
             "deleteSurroundingText", "deleteSurroundingTextInCodePoints" -> {
