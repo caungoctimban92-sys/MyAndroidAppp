@@ -884,7 +884,8 @@ class VietKeyIME : InputMethodService(),
             val caseFix = if (plain) null else lowerFirst(raw)
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa. "ôpp" ghi từ lần hoàn tác cũ thì không giữ.
             val rawKnown = loose && settings.learnHabits && UserDict.isKnown(raw)
-            val keep = !loose && settings.learnHabits && UserDict.isKnown(word)
+            // "í" đã học từ "anh í" không được chặn "this is"
+            val keep = !loose && settings.learnHabits && UserDict.isKnown(word) && !SpellChecker.isEnglishIs(raw, ctxPrev)
             if (!keep && !plain && !asTyped) InputStats.precompute(SpellChecker.isPrecomputed(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev))
             val spell = if (asTyped) null else if (plain) raw.takeIf { loose }
                 else caseFix ?: brandForm(raw) ?: if (rawKnown) raw else if (keep) null else SpellChecker.correct(

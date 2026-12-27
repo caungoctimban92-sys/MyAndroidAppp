@@ -292,6 +292,18 @@ object SpellChecker {
         }
     }
 
+    /** Từ Anh chắc chắn đi với "is"; không gồm từ mượn hay dùng trong câu Việt ("shop í", "team í"). */
+    private val BEFORE_IS = setOf(
+        "this", "that", "it", "he", "she", "what", "who", "where", "when", "why", "how", "which", "here",
+        "everything", "something", "everyone", "someone", "nothing", "name", "life", "today", "tomorrow", "one",
+    )
+
+    /**
+     * "is" gõ Telex ra "í", mà "í" là chữ Việt hay dùng khi nhắn tin ("anh í", "cái í") → chỉ trả lại "is" khi chữ trước
+     * [prev] chắc chắn là tiếng Anh ("this is", "he is").
+     */
+    fun isEnglishIs(raw: String, prev: String?): Boolean = raw.lowercase() == "is" && prev?.lowercase() in BEFORE_IS
+
     /** Cụm hay gặp chưa có trong vi_pairs.txt; chỉ dùng để chọn giữa chữ Việt và từ Anh gõ trùng phím. */
     private val EXTRA_PHRASES = (
         "con bú,cho bú,bé bú,đang bú,đòi bú,ăn cháo,nấu cháo,húp cháo,bán cháo,tô cháo,bát cháo,nồi cháo,ăn chè,uống chè,nấu chè,pha chè,ly chè," +
@@ -348,6 +360,7 @@ object SpellChecker {
         // chữ Việt đi với chữ trước thành cụm quen thuộc ("bàn chải", "nước chè") → không đổi thành từ Anh ("chair", "chef")
         val vietnamesePhrase = isVietnamesePhrase(prev, lower, raw)
         if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH && !vietnamesePhrase) return raw
+        if (restoreEnglish && isEnglishIs(raw, prev)) return raw
         // gõ lặp phím dấu để bỏ dấu (maxx → max, như Laban Key) là cố ý → giữ nguyên, không tự sửa
         if (rawLower.zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
 
