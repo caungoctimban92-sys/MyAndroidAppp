@@ -47,9 +47,12 @@ object UserDict {
     /** Từ có chữ hoa sau ký tự đầu (TikTok, iPhone, iOS, eBay, CCCD) → cần giữ kiểu viết hoa khi gợi ý. */
     private fun hasInnerCaps(w: String) = w.length >= 2 && w.drop(1).any { it.isUpperCase() }
 
+    /** Chữ Việt thường gõ VIẾT HOA cả chữ (KHÔNG, ƠN) là đang nhấn mạnh, không phải kiểu viết riêng như CCCD. */
+    private fun isShouting(w: String) = w.all { it.isUpperCase() } && Lexicon.isReal(w)
+
     /** Cách hiển thị một từ đã học: kiểu viết hoa gốc nếu có, không thì theo chữ đầu của [prefix]. */
     private fun display(key: String, prefix: String?): String =
-        forms[key] ?: if (prefix != null && prefix.first().isUpperCase()) key.replaceFirstChar { it.uppercaseChar() } else key
+        forms[key]?.takeUnless { isShouting(it) } ?: if (prefix != null && prefix.first().isUpperCase()) key.replaceFirstChar { it.uppercaseChar() } else key
 
     /** Ghi nhận một từ vừa chốt (và từ đứng trước nó, nếu có) – tăng tần suất & cặp từ. */
     fun learn(word: String, prev: String?, weight: Int = 1) {
@@ -57,7 +60,7 @@ object UserDict {
         val w = key(word)
         synchronized(lock) {
             words[w] = (words[w] ?: 0) + weight
-            if (hasInnerCaps(word)) forms[w] = word
+            if (hasInnerCaps(word) && !isShouting(word)) forms[w] = word
             if (prev != null && isWord(prev) && !SpellChecker.isClearTypo(prev)) {
                 val p = key(prev)
                 val m = bigrams.getOrPut(p) { HashMap(4) }

@@ -81,7 +81,12 @@ class VietKeyIME : InputMethodService(),
         var learned = false
         var prevWordBefore: String? = null
         var prevForm: String? = null
+        /** Ký tự đã chốt chữ (dấu cách hoặc dấu câu), Xoá sẽ bỏ cùng lúc trả lại chữ gốc. */
+        var suffix = " "
+        var isShortcut = false
     }
+    /** Gõ tắt người dùng vừa Xoá để từ chối: Space ngay sau đó không bung lại nữa. */
+    private var declinedShortcut: String? = null
     private var lastAutocorrect: AutoFix? = null
     /** Chữ vừa chốt (cho sửa lỗi theo ngữ cảnh) — độc lập với "học thói quen". */
     private var ctxPrev: String? = null
@@ -457,6 +462,7 @@ class VietKeyIME : InputMethodService(),
             if (telex && !isPasswordField() && !isAddressField()) {
                 if (composing.isEmpty()) reattachWordBeforeCursor(conn, ch)
                 rawKeys.append(ch)
+                declinedShortcut = null
                 // lệnh kiểm thử (vkstat / vkreset): hiện nguyên phím, Telex không ghép dấu ("vkrết")
                 val newWord = if (StatsCommand.keepLiteral(rawKeys)) rawKeys.toString()
                     else VietnameseTelexEngine.process(telexWord(), ch)
@@ -484,7 +490,10 @@ class VietKeyIME : InputMethodService(),
             }
             if (shiftState == ShiftState.SHIFT) setShift(ShiftState.OFF)
         } else {
+            val hadWord = composing.isNotEmpty()
             commitComposing(correct = true)
+            // tự sửa do dấu câu: Xoá ngay sau đó trả lại chữ gốc, giống như sau dấu cách
+            val punctFix = lastAutocorrect?.takeIf { hadWord && text.length == 1 && text[0] in ".,?!;:" }
             lastAutocorrect = null
             if (text.any { it in ".?!;:\n" }) { prevWord = null; ctxPrev = null; prevAuto = null }
             // Dấu câu thông minh: "chữ ." → "chữ." (bỏ dấu cách thừa trước dấu câu)
@@ -503,6 +512,7 @@ class VietKeyIME : InputMethodService(),
             // Ô số / điện thoại (OTP, PIN): chữ số 0–9 gửi bằng phím thật; còn lại commitText như cũ
             NumericKeys.deliver(currentInputEditorInfo?.inputType ?: 0, text,
                 sendKey = { sendKeyChar(it) }, commit = { conn.commitText(it, 1) })
+            punctFix?.let { it.suffix = text; lastAutocorrect = it }
         }
         updateSuggestions()
     }
@@ -613,6 +623,12 @@ class VietKeyIME : InputMethodService(),
         val typed = committedPart + composing
         val raw = committedPart + rawKeys
         if (typed.isEmpty()) return false
+        val declined = declinedShortcut
+        declinedShortcut = null
+        if (composing.isEmpty() && typed == declined) return false
+        // "Washington DC": viết hoa cả chữ giữa câu thường là tên viết tắt, không phải gõ tắt "dc"
+        val before1 = ctxPrev
+        if (SpellChecker.isAllCaps(typed) && typed !in map && before1 != null && !SpellChecker.isAllCaps(before1)) return false
         val key = if (TextShortcuts.expand(map, raw) != null) raw else typed
         val expansion = TextShortcuts.expand(map, key) ?: return false
         conn.beginBatchEdit()
@@ -624,7 +640,7 @@ class VietKeyIME : InputMethodService(),
         if (committedPart.isNotEmpty()) conn.deleteSurroundingText(committedPart.length, 0)
         conn.commitText("$expansion ", 1)
         conn.endBatchEdit()
-        lastAutocorrect = AutoFix(typed, expansion)
+        lastAutocorrect = AutoFix(typed, expansion).apply { isShortcut = true }
         lastSpaceTime = 0L
         return true
     }
@@ -688,7 +704,7 @@ class VietKeyIME : InputMethodService(),
         lastAutocorrect?.let { fix ->
             lastAutocorrect = null
             val original = fix.undoTo
-            val expect = "${fix.corrected} "
+            val expect = fix.corrected + fix.suffix
             val before = conn.getTextBeforeCursor(expect.length, 0)?.toString()
             // chỉ khi hoàn tác THẬT SỰ thực hiện được (chữ đã sửa + dấu cách còn ngay trước con trỏ) mới ghi nhận
             if (before == expect) {
@@ -703,7 +719,8 @@ class VietKeyIME : InputMethodService(),
                     if (fix.learned) UserDict.unlearn(fix.corrected, fix.prevWordBefore, prevForm = fix.prevForm)
                 }
                 // ngữ cảnh như thể người dùng đã chốt chữ gốc (không còn chữ đã sửa, không tự trả lại chữ trước)
-                if (ctxPrev == fix.corrected) ctxPrev = original
+                if (ctxPrev == fix.corrected || fix.suffix != " ") ctxPrev = original
+                if (fix.isShortcut) declinedShortcut = original
                 if (fix.learned) prevWord = original
                 prevAuto = null
                 updateSuggestions()
@@ -884,9 +901,9 @@ class VietKeyIME : InputMethodService(),
             val caseFix = if (plain) null else lowerFirst(raw)
             // từ người dùng hay gõ / đã hoàn tác → giữ nguyên, không tự sửa. "ôpp" ghi từ lần hoàn tác cũ thì không giữ.
             val rawKnown = loose && settings.learnHabits && UserDict.isKnown(raw)
-            // "í" đã học từ "anh í" không được chặn "this is"; "mis" học nhầm từ bản cũ không được chặn "miss"
+            // "í" đã học từ "anh í" không được chặn "this is"; "mis", "Aus" học nhầm từ bản cũ không được chặn "miss", "Asus"
             val keep = !loose && settings.learnHabits && UserDict.isKnown(word) &&
-                !SpellChecker.isEnglishIs(raw, ctxPrev) && !SpellChecker.isDoubledEnglish(word, raw)
+                !SpellChecker.overridesLearned(word, raw, ctxPrev)
             if (!keep && !plain && !asTyped) InputStats.precompute(SpellChecker.isPrecomputed(word, rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev))
             val spell = if (asTyped) null else if (plain) raw.takeIf { loose }
                 else caseFix ?: brandForm(raw) ?: if (rawKnown) raw else if (keep) null else SpellChecker.correct(

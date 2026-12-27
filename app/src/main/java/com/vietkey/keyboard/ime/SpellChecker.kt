@@ -110,6 +110,15 @@ object SpellChecker {
         // (C1) Viết hoa GIỮA câu, không có trong từ điển nhưng gõ đúng kiểu Telex ra âm tiết Việt (Huees → Huế, Thuyf → Thuỳ,
         // Nhown → Nhơn): tên người / địa danh Việt → giữ chữ đang hiện. Phím gốc là từ tiếng Anh (res == raw) thì vẫn trả lại phím gốc.
         if (prev != null && rawReliable && (res == null || !res.equals(raw, ignoreCase = true)) && isVietnameseName(word, raw, lower)) return null
+        // VIẾT HOA cả chữ, gõ rõ kiểu Telex, chỉ đảo hoặc thừa phím so với một từ rất phổ biến (KHOOGN → KHÔNG) → vẫn sửa
+        if (prev != null && isAllCaps(word)) {
+            // thừa một phụ âm lặp: THUOWNGG → THƯƠNG
+            for (i in 1 until rawLower.length) if (rawLower[i] == rawLower[i - 1] && rawLower[i] !in "aeodsfrxj") {
+                val fix = rawLower.removeRange(i, i + 1).fold("") { w, c -> VietnameseTelexEngine.process(w, c) }
+                if (isCapsTypo(rawLower, lower, fix)) return fix.uppercase()
+            }
+            if (res != null && toneOf(lower).let { it == null || it == toneOf(res.lowercase()) } && isCapsTypo(rawLower, lower, res.lowercase())) return res
+        }
         // Viết hoa GIỮA câu mà không phải chữ Việt có thật → tên riêng / thương hiệu (Oppo, Gojek, Messi):
         // giữ đúng các phím đã gõ, không "sửa" thành chữ Việt
         if (prev != null) return restore ?: res?.takeIf { it.equals(raw, ignoreCase = true) }
@@ -136,6 +145,10 @@ object SpellChecker {
         }
         return res
     }
+
+    private fun isCapsTypo(raw: String, shown: String, fix: String): Boolean =
+        listOf("aa", "ee", "oo", "dd", "aw", "ow", "uw").any { it in raw } && !VietnameseTelexEngine.isValidSyllable(shown) &&
+            Lexicon.count(fix) >= CLEAR_TYPO_MIN && Dictionary.removeDiacritics(shown).toSet() == Dictionary.removeDiacritics(fix).toSet()
 
     /** Địa danh Việt viết khác quy tắc âm tiết thông thường (k đứng trước a, k cuối chữ). */
     private val ODD_VIETNAMESE_NAMES = setOf("kạn", "đắk", "lắk")
@@ -300,14 +313,69 @@ object SpellChecker {
      * "miss" → "mis", "business" → "buíness". Nếu chữ đang hiện cũng là từ thật và phổ biến hơn thì là cố ý bỏ dấu → false
      * ("off" → "of", "ass" → "as").
      */
-    fun isDoubledEnglish(word: String, raw: String): Boolean {
+    fun isDoubledEnglish(word: String, raw: String, prev: String? = null): Boolean {
         val r = raw.lowercase()
+        // "off" hay dùng một mình khi nhắn tin ("nay off", "shop off") → giữ "off"; sau "one", "some"… thì là cố ý gõ "of"
+        if (r == "off") return prev?.lowercase() !in BEFORE_OF
         if (r == word.lowercase() || r.zipWithNext().none { (a, b) -> a == b && a in "sfrxj" }) return false
         if (r in DOUBLED_NAMES) return true
         if (!looksEnglish(r) || Lexicon.isReal(word)) return false
         val shown = Lexicon.englishRank(word)
         return shown < 0 || Lexicon.englishRank(r) < shown
     }
+
+    /** Từ Anh chắc chắn đi với "of" chứ không phải "off". */
+    private val BEFORE_OF = setOf(
+        "one", "some", "most", "many", "each", "none", "any", "part", "kind", "sort", "type", "lot", "lots", "out", "because",
+        "instead", "piece", "made", "think", "end",
+    )
+
+    /**
+     * Viết tắt, thương hiệu, tên riêng hay gặp khi nhắn tin mà không có trong từ điển Việt lẫn en_words.txt, nên dễ bị "sửa" thành
+     * chữ Việt (kpi → "kịp", sony → "sống") hoặc bị Telex nuốt phím (asus → "aus"). So không phân biệt hoa thường.
+     */
+    private val KNOWN_NAMES = (
+        // viết tắt, từ mới
+        "abc api cpu gpu kpi vat vlog vlogger hashtag usb ssd hdd ram rom led lcd oled gps nfc sms atm ceo cfo cto pr seo url html css pdf ios " +
+        "livestream podcast voucher freeship unbox combo topup ielts toeic toefl gmail outlook icloud " +
+        // công nghệ, bán lẻ
+        "sony dell nike adidas asus acer lenovo xiaomi redmi huawei vivo realme nokia oppo lg hp canon nikon logitech anker baseus ugreen " +
+        "toshiba panasonic sharp daikin philips electrolux casio seiko rolex gucci prada chanel dior zara uniqlo puma vans asics fila crocs " +
+        "ikea lego coca pepsi fanta sprite redbull heineken nestle milo omo knorr maggi vinamilk vinfast vinhomes winmart coopmart " +
+        "netflix spotify youtube instagram telegram viber whatsapp messenger discord zoom canva figma notion github chatgpt gemini shopee " +
+        "honda yamaha suzuki isuzu toyota mazda hyundai kia lexus audi bmw porsche tesla ferrari visa mastercard paypal " +
+        // mỹ phẩm, nghệ sĩ, cầu thủ, nơi chốn
+        "cosrx merzy nars innisfree laneige maybelline loreal jisoo jennie lisa rose moon sana noor rust mars laos " +
+        "messi ronaldo neymar haaland suarez mbappe"
+    ).split(' ').filter { it.isNotEmpty() }.toSet()
+
+    /**
+     * [raw] là tên trong [KNOWN_NAMES] và phải giữ nguyên. Trùng đúng cách gõ của một chữ Việt có thật ("visa" = vía, "laos" = láo) thì chỉ
+     * giữ khi viết hoa giữa câu (Visa, LAOS), còn viết thường vẫn là chữ Việt.
+     */
+    fun isKnownName(word: String, raw: String, prev: String?): Boolean {
+        if (raw.lowercase() !in KNOWN_NAMES) return false
+        val lower = word.lowercase()
+        if (!Lexicon.isReal(lower) || raw.length != toTelexKeys(lower).length) return true
+        if (prev == null || !raw[0].isUpperCase()) return false
+        if (isAllCaps(raw) && isAllCaps(prev)) return false
+        // gõ mũ / dấu đúng kiểu thường dùng ra một chữ Việt phổ biến ("Moon" = Môn, "Rust" = Rút trong "Cách Rút Tiền") → là chữ Việt;
+        // "Sana", "Omo", "Mars" (mũ gõ rời, hai phím dấu) thì không phải cách gõ thường dùng → là tên
+        return !typedPlainly(raw.lowercase()) || Lexicon.count(lower) < COMMON_VIETNAMESE
+    }
+
+    /** Mũ gõ liền nhau và không quá một phím dấu thanh: cách gõ Telex thường dùng. */
+    private fun typedPlainly(r: String): Boolean =
+        r.count { it in "sfrxj" } <= 1 + (if (r[0] in "sxr") 1 else 0) &&
+            "aeo".none { c -> r.count { it == c } == 2 && "$c$c" !in r }
+
+    private const val COMMON_VIETNAMESE = 300
+
+    fun isAllCaps(w: String) = w.length > 1 && w.all { it.isUpperCase() }
+
+    /** Phím đã gõ chắc chắn đúng ý hơn chữ đã học: lỗi cũ từng làm bàn phím học nhầm "mis", "Aus", "í". */
+    fun overridesLearned(word: String, raw: String, prev: String?): Boolean =
+        isEnglishIs(raw, prev) || isDoubledEnglish(word, raw, prev) || (raw != word && isKnownName(word, raw, prev))
 
     /** Từ Anh chắc chắn đi với "is"; không gồm từ mượn hay dùng trong câu Việt ("shop í", "team í"). */
     private val BEFORE_IS = setOf(
@@ -369,6 +437,8 @@ object SpellChecker {
         // viết tắt / teencode: giữ đúng như đã gõ (kể cả khi Telex đã biến "hehe" → "hêh")
         if (rawLower in KEEP && raw != word && raw.all { it.isLetter() }) return raw
         if (lower in KEEP || rawLower in KEEP || lower in ENGLISH) return null
+        // viết tắt, thương hiệu, tên quen thuộc (kpi, sony, asus): giữ đúng phím đã gõ
+        if (isKnownName(word, raw, prev)) return raw.takeIf { it != word }
         // không có nguyên âm → thường là viết tắt (ntn, cmt, sdt, hcm...), trừ khi chỉ trượt 1 phím
         // nguyên âm sang phím bên cạnh ("mjnhf" → "mình": j nằm sát i)
         if (Dictionary.removeDiacritics(lower).none { it in "aeiouy" }) {
@@ -379,7 +449,7 @@ object SpellChecker {
         if (restoreEnglish && raw.isNotEmpty() && raw != word && rawLower in ENGLISH && !vietnamesePhrase) return raw
         if (restoreEnglish && isEnglishIs(raw, prev)) return raw
         // từ Anh có chữ đôi (miss, message, traffic): Telex coi phím lặp là bỏ dấu và nuốt mất một chữ → trả lại phím đã gõ
-        if (restoreEnglish && isDoubledEnglish(word, raw)) return raw
+        if (restoreEnglish && isDoubledEnglish(word, raw, prev)) return raw
         // gõ lặp phím dấu để bỏ dấu (maxx → max, như Laban Key) là cố ý → giữ nguyên, không tự sửa
         if (rawLower.zipWithNext().any { (a, b) -> a == b && a in "sfrxjz" } && raw.length == word.length + 1) return null
 
@@ -462,7 +532,7 @@ object SpellChecker {
     private fun compute(word: String, raw: String): String? {
         if (word.length < 2 || !word.all { it.isLetter() }) return null
         val lower = word.lowercase()
-        if (lower in KEEP || lower in ENGLISH || raw.lowercase() in KEEP) return null
+        if (lower in KEEP || lower in ENGLISH || raw.lowercase() in KEEP || isKnownName(word, raw, null)) return null
         // tên có chữ hoa ở giữa (iOS, eBay, GoPro, TikTok) → không gợi ý "sửa" thành chữ Việt (đồng bộ với [correct])
         if (Lexicon.loaded && isMixedCaseName(raw) && !Lexicon.isReal(lower)) return null
         // gõ lặp phím dấu để bỏ dấu (maxx → max) là cố ý → không gợi ý sửa

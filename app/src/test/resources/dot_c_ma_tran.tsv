@@ -1,0 +1,11 @@
+nhom	ten	rong_dp	cao_dp	dpi	android	giao_dien	cach_kiem	trang_thai
+man_nho	Dien thoai nho 320dp	320	569	240	8-9	AOSP	giả lập + máy thật	chưa thử máy thật
+man_nho	Dien thoai nho 360dp	360	640	320	10-12	Samsung One UI	giả lập + máy thật	chưa thử máy thật
+man_thuong	Dien thoai pho thong	393	851	440	13-15	Xiaomi HyperOS	giả lập + máy thật	chưa thử máy thật
+man_thuong	Dien thoai pho thong	412	915	420	14-16	Google Pixel	giả lập + máy thật	chưa thử máy thật
+man_lon	Dien thoai lon	432	960	480	13-16	Oppo ColorOS	giả lập + máy thật	chưa thử máy thật
+gap_ngoai	vivo X Fold3 man ngoai (kich thuoc uoc luong)	376	876	480	17	vivo OriginOS	máy thật	đã dùng thử gõ chữ, chưa đo cảm ứng
+gap_trong	vivo X Fold3 man trong (kich thuoc uoc luong)	733	806	480	17	vivo OriginOS	máy thật	chưa thử
+gap_trong	Samsung Galaxy Z Fold man trong (kich thuoc uoc luong)	674	842	420	14-16	Samsung One UI	giả lập + máy thật	chưa thử máy thật
+may_tinh_bang	May tinh bang	800	1280	240	12-15	AOSP	giả lập + máy thật	chưa thử máy thật
+ngang	Dien thoai xoay ngang	851	393	440	13-15	AOSP	giả lập + máy thật	chưa thử máy thật
