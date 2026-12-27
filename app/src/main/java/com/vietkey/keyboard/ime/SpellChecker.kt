@@ -235,6 +235,35 @@ object SpellChecker {
         return (2..3).any { k -> r.length >= 2 * k && r.length % k == 0 && r == r.take(k).repeat(r.length / k) }
     }
 
+    /** Chữ bị ghép mũ "từ xa" chỉ được sửa thành từ Việt có tần suất từ mức này; thấp hơn thì trả lại phím đã gõ. */
+    private const val LOOSE_HAT_MIN = 1500
+
+    /**
+     * Mũ do hai nguyên âm giống nhau KHÔNG liền nhau (oppo → "ôpp", meme → "mêm") và ra chữ không có trong từ điển:
+     * nhiều khả năng người dùng không định gõ mũ. "khoogn" có "oo" liền nhau là cố ý → false.
+     * Chữ đúng cấu tạo mà có dấu thanh gõ rõ thì vẫn coi là tiếng Việt → false.
+     */
+    fun isLooseHat(word: String, raw: String): Boolean {
+        val r = raw.lowercase()
+        val w = word.lowercase()
+        if (r.isEmpty() || r.any { it !in 'a'..'z' } || r == w) return false
+        val bare = java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD).filter { it !in TONE_MARKS }
+        val hat = java.text.Normalizer.normalize(bare, java.text.Normalizer.Form.NFC)
+        val loose = listOf('â' to 'a', 'ê' to 'e', 'ô' to 'o').any { (c, k) -> c in hat && "$k$k" !in r }
+        if (!loose || Lexicon.isReal(w)) return false
+        return !VietnameseTelexEngine.isValidSyllable(w) || toneOf(w) == null
+    }
+
+    /** Tên viết thường chữ đầu, hoa chữ sau: Shift tự bật làm "iPhone" thành "IPhone". */
+    private val LOWER_FIRST = listOf("iPhone", "iPad", "iPod", "iOS", "iPadOS", "iMac", "iCloud", "iMessage", "iTunes", "eBay")
+        .associateBy { it.lowercase() }
+
+    /** "IPhone" → "iPhone" khi tên có trong [LOWER_FIRST] hoặc đúng kiểu người dùng đã gõ trước đó ([learned]); còn lại null. */
+    fun lowerFirstForm(raw: String, learned: String?): String? =
+        listOfNotNull(learned, LOWER_FIRST[raw.lowercase()]).firstOrNull {
+            it[0].isLowerCase() && it != raw && it.replaceFirstChar(Char::uppercaseChar) == raw
+        }
+
     /** Chữ → chuỗi phím Telex ("người" → "nguwowif"), để so độ gần với phím đã gõ. */
     private fun toTelexKeys(w: String): String {
         val nfd = java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD)
@@ -284,6 +313,8 @@ object SpellChecker {
                 (!Lexicon.isReal(lower) || (Lexicon.count(lower) < 300 && Lexicon.englishRank(rawLower) < 5000) ||
                     (Lexicon.count(lower) < 60 && Lexicon.englishRank(rawLower) < 12000))) return raw
             if (Lexicon.isReal(lower)) return null
+            // mũ ghép từ xa ra chữ đúng cấu tạo nhưng không có trong từ điển (meme → "mêm") → trả lại phím đã gõ
+            if (restoreEnglish && isLooseHat(word, raw) && VietnameseTelexEngine.isValidSyllable(lower)) return raw
             // âm tiết tiếng Việt đúng cấu tạo nhưng hiếm, không có trong từ điển ("lườn", "nhoẻn") → giữ nguyên,
             // trừ khi chỉ lệch 1 chút so với một từ rất phổ biến ("nhữnh" → "những")
             if (rareButValid(word, raw, lower)) {
@@ -313,7 +344,10 @@ object SpellChecker {
             }
             // trượt 1 phím ở chuỗi phím gốc ("ohair" → "phải": o nằm sát p) — bắt được cả khi
             // phím trượt làm Telex không bỏ dấu được nữa
-            if (autoCorrect) bestFix(lower, raw, prev)?.let { return matchCase(word, it) }
+            if (autoCorrect) bestFix(lower, raw, prev)?.let {
+                if (restoreEnglish && isLooseHat(word, raw) && Lexicon.count(it) < LOOSE_HAT_MIN) return raw
+                return matchCase(word, it)
+            }
             if (restoreEnglish && raw.isNotEmpty() && raw != word && restorableRaw(word, raw)) return raw
             return null
         }
