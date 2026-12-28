@@ -48,4 +48,11 @@ jobs:
                   print('KQ', 'TRUOT' if bad else 'DAT', c.get('name'), c.get('time'))
                   for x in bad: print('    ' + '\n    '.join((x.text or '').splitlines()[:14])[:2500])
           P
-          cat thietbi/build/dot_c/co_phim.tsv 2>/dev/null || true
+          cat thietbi/build/dot_c/co_phim.tsv thietbi/build/dot_c/chieu_cao.tsv 2>/dev/null || true
+      - name: Luu anh va so lieu (khong co APK)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dot-c-anh-ban-phim
+          path: thietbi/build/dot_c/
+          retention-days: 14

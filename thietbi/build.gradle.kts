@@ -26,7 +26,6 @@ android {
         t.maxHeapSize = "3g"
         // thư mục chứa android-all-instrumented-*.jar khi máy không tải trực tiếp được
         (project.findProperty("thietBiSdk") as String?)?.let { t.systemProperty("robolectric.dependency.dir", it); t.systemProperty("robolectric.offline", "true") }
-        t.systemProperty("robolectric.graphicsMode", "LEGACY")
     }
 }
 
@@ -38,5 +37,8 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.16") { exclude(module = "nativeruntime-dist-compat") }
+    testImplementation("org.robolectric:robolectric:4.16") {
+        // thư viện vẽ ảnh (rất nặng), chỉ DrawTest trên GitHub cần
+        if (System.getenv("CI") == null) exclude(module = "nativeruntime-dist-compat")
+    }
 }

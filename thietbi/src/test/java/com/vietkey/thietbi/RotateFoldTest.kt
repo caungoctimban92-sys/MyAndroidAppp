@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit
  * Hệ điều hành chỉ được mô phỏng: hiệu ứng gập, đổi màn hình vật lý phải kiểm trên máy thật.
  */
 @RunWith(RobolectricTestRunner::class)
-// CHƯA CHẠY LẦN NÀO (28/12/2026): mới biên dịch được, còn thiếu gói Android giả lập của Robolectric.
 class RotateFoldTest {
     private val outer = Device("ngoài", 376, 876, 480)
     private val inner = Device("trong", 733, 806, 480)

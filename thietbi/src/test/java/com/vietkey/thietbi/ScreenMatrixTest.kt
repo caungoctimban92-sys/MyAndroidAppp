@@ -12,7 +12,6 @@ import org.robolectric.RuntimeEnvironment
 
 /** Mục III.1, III.5: cỡ phím và vùng chạm trên từng màn hình. Android mô phỏng, không phải máy thật. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-// CHƯA CHẠY LẦN NÀO (28/12/2026): mới biên dịch được, còn thiếu gói Android giả lập của Robolectric.
 class ScreenMatrixTest(private val d: Device) {
     @Before fun screen() = RuntimeEnvironment.setQualifiers(d.qualifiers)
 
@@ -38,9 +37,29 @@ class ScreenMatrixTest(private val d: Device) {
             }
             assertTrue("Phím chữ hẹp $wDp dp", wDp >= 28f)
             assertTrue("Phím chữ thấp $hDp dp", hDp >= 34f)
-            assertTrue("Hàng a lệch", a.width() == q.width())
-            assertTrue("Bàn phím chiếm ${(panel * 100).toInt()}% màn hình", panel <= if (d.landscape) 0.80f else 0.55f)
+            assertEquals("Phím hàng a khác bề ngang phím hàng q (px)", q.width(), a.width(), 0.5f)
         }
+    }
+
+    private fun heightShare(name: String, number: Boolean, search: Boolean): Float {
+        val r = Rig(number, search = search)
+        val total = (r.root.measuredHeight - r.root.keyboardTop) / r.density
+        File("build/dot_c").apply { mkdirs() }.resolve("chieu_cao.tsv").appendText("CAO\t%s\t%s\t%dx%d\t%.0f dp\t%.0f%%\triêng phím %.0f dp\n".format(name, d.name, d.w, d.h, total, total / d.h * 100, r.kv.height / r.density))
+        return total / d.h
+    }
+    /** Ngưỡng do Claude đặt, không phải chuẩn của Android: dọc tối đa 55%, ngang tối đa 80% chiều cao màn. */
+    private val limit get() = if (d.landscape) 0.80f else 0.55f
+
+    @Test fun chieuCaoMacDinh() { // không hàng số, có thanh tìm kiếm
+        val p = heightShare("mac dinh", number = false, search = true)
+        heightShare("mac dinh, tat tim kiem", number = false, search = false)
+        assertTrue("Bàn phím chiếm ${(p * 100).toInt()}% chiều cao màn", p <= limit)
+    }
+
+    @Test fun chieuCaoCoHangSo() { // bật hàng số, hoặc dùng VNI (hàng số tự bật)
+        val p = heightShare("co hang so", number = true, search = true)
+        heightShare("co hang so, tat tim kiem", number = true, search = false)
+        assertTrue("Bàn phím chiếm ${(p * 100).toInt()}% chiều cao màn", p <= limit)
     }
 
     @Test fun chamDungTamPhim() {

@@ -29,7 +29,7 @@ class Device(val name: String, val w: Int, val h: Int, val dpi: Int) {
 }
 
 /** Bàn phím THẬT (keyboard_root.xml, KeyboardView) dựng trên màn hình đang giả lập, chạm bằng MotionEvent. */
-class Rig(val numberRow: Boolean = true, theme: String? = null) {
+class Rig(val numberRow: Boolean = true, theme: String? = null, search: Boolean = true) {
     val ctx = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_VietKey)
     val density = ctx.resources.displayMetrics.density
     val screenW = ctx.resources.displayMetrics.widthPixels
@@ -41,6 +41,7 @@ class Rig(val numberRow: Boolean = true, theme: String? = null) {
     init {
         val prefs = KeyboardPrefs(ctx)
         prefs.putBool(KeyboardPrefs.KEY_NUMBER_ROW, numberRow)
+        prefs.putBool(KeyboardPrefs.KEY_SEARCH_BAR, search)
         if (theme != null) prefs.setTheme(theme)
         val st = prefs.load()
         kv.listener = object : KeyboardView.Listener {
