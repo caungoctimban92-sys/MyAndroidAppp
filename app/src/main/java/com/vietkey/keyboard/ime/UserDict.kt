@@ -1,6 +1,7 @@
 package com.vietkey.keyboard.ime
 
 import java.io.BufferedReader
+import java.io.File
 import java.io.Reader
 import java.io.Writer
 
@@ -18,6 +19,7 @@ import java.io.Writer
 object UserDict {
 
     private val lock = Any()
+    private val fileLock = Any()
     private val words = HashMap<String, Int>()
     private val rejected = HashSet<String>()
     /** Số lần đã hoàn tác (chưa đủ 2 lần để ghi nhớ). */
@@ -28,6 +30,9 @@ object UserDict {
     @Volatile var dirty = false
         private set
 
+    private const val BACKUP_HEAD = "VIE-KEYBOARD\tTU-DA-HOC\t1"
+    private const val BACKUP_END = "HET"
+    private const val MAX_COUNT = 1_000_000
     private const val MAX_WORDS = 6000
     private const val MAX_PREV = 4000
     private const val MAX_NEXT = 8
@@ -172,17 +177,75 @@ object UserDict {
 
     /** Định dạng dòng: W\tword\tcount · R\tword · B\tprev\tnext\tcount · C\tword\tKiểuViếtHoa */
     fun save(out: Writer) {
+        val text = synchronized(lock) { dump().also { dirty = false } }
+        out.write(text)
+        out.flush()
+    }
+
+    /** Ghi vào [file] qua tệp tạm; bàn phím và màn hình cài đặt gọi cùng lúc không ghi đè lẫn nhau. */
+    fun saveFile(file: File): Boolean = synchronized(fileLock) {
+        runCatching {
+            val tmp = File(file.parentFile, "user_dict.tmp")
+            tmp.writer(Charsets.UTF_8).use { save(it) }
+            tmp.renameTo(file)
+        }.getOrDefault(false)
+    }
+
+    private fun dump(): String {
         val sb = StringBuilder()
-        synchronized(lock) {
+        run {
             for ((w, c) in words) sb.append("W\t").append(w).append('\t').append(c).append('\n')
             for (w in rejected) sb.append("R\t").append(w).append('\n')
             for ((w, c) in pending) sb.append("P\t").append(w).append('\t').append(c).append('\n')
             for ((w, f) in forms) sb.append("C\t").append(w).append('\t').append(f).append('\n')
             for ((p, m) in bigrams) for ((n, c) in m) sb.append("B\t").append(p).append('\t').append(n).append('\t').append(c).append('\n')
-            dirty = false
         }
-        out.write(sb.toString())
-        out.flush()
+        return sb.toString()
+    }
+
+    // ------------------------------------------------------------------ sao lưu
+
+    /** Nội dung tệp sao lưu: dòng đầu nhận dạng, dữ liệu, dòng cuối ghi số dòng (thiếu / sai → tệp bị cắt cụt). */
+    fun exportBackup(): String {
+        val data = synchronized(lock) { dump() }
+        return "$BACKUP_HEAD\n$data$BACKUP_END\t${data.count { it == '\n' }}\n"
+    }
+
+    /**
+     * Gộp tệp sao lưu vào từ đang có (không xoá gì, không cộng dồn: từ có ở cả hai bên lấy số lần lớn hơn).
+     * Trả về số từ mới thêm; null nếu không phải tệp sao lưu hoặc tệp hỏng – khi đó không đổi gì.
+     */
+    fun importBackup(text: String): Int? {
+        val lines = text.removePrefix("\uFEFF").replace("\r\n", "\n").trimEnd('\n').split('\n')
+        if (lines.size < 2 || lines.first() != BACKUP_HEAD || lines.last() != "$BACKUP_END\t${lines.size - 2}") return null
+        fun word(s: String) = isWord(s) && s == key(s)
+        fun count(s: String) = s.toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(MAX_COUNT)
+        val rows = lines.subList(1, lines.size - 1).map { it.split('\t') }
+        val ok = rows.all { f ->
+            when (f[0]) {
+                "W", "P" -> f.size == 3 && word(f[1]) && count(f[2]) != null
+                "R" -> f.size == 2 && word(f[1])
+                "C" -> f.size == 3 && word(f[1]) && f[2].lowercase() == f[1]
+                "B" -> f.size == 4 && word(f[1]) && word(f[2]) && count(f[3]) != null
+                else -> false
+            }
+        }
+        if (!ok) return null
+        synchronized(lock) {
+            var added = 0
+            for (f in rows) when (f[0]) {
+                "W" -> { if (f[1] !in words) added++; words[f[1]] = maxOf(words[f[1]] ?: 0, count(f[2])!!) }
+                "R" -> { rejected += f[1]; pending.remove(f[1]) }
+                "P" -> if (f[1] !in rejected) pending[f[1]] = maxOf(pending[f[1]] ?: 0, count(f[2])!!).coerceAtMost(REJECT_AT - 1)
+                "C" -> forms.getOrPut(f[1]) { f[2] }
+                "B" -> bigrams.getOrPut(f[1]) { HashMap(4) }.let { m -> m[f[2]] = maxOf(m[f[2]] ?: 0, count(f[3])!!) }
+            }
+            for (m in bigrams.values) while (m.size > MAX_NEXT) m.remove(m.minByOrNull { it.value }!!.key)
+            while (words.size > MAX_WORDS) { val n = words.size; trimWords(); if (words.size == n) break }
+            while (bigrams.size > MAX_PREV) trimBigrams()
+            dirty = true
+            return added
+        }
     }
 
     fun load(input: Reader) {
