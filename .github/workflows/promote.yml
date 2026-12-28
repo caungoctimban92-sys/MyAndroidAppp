@@ -1,12 +1,19 @@
 name: Phát hành chính thức
 
-# Bấm "Run workflow" trên GitHub (tab Actions → Phát hành chính thức) khi bản thử đã ổn.
-# Bản thử (test-build) hiện tại được đăng lại thành bản chính thức → app trên máy mọi người
-# tự báo "Có bản cập nhật mới" (kiểm tra 6 tiếng/lần) và cập nhật đè được.
+# Bấm "Run workflow" trên GitHub (tab Actions → Phát hành chính thức) khi bản đã ký khoá mới đã thử ổn.
+# Tệp phát hành lấy từ lần chạy "Ky bang khoa moi" (ky-khoa-moi.yml), KHÔNG lấy từ test-build nữa: test-build chỉ ký khoá cũ,
+# phát hành nhầm thì mọi máy Android 13+ đã nhận khoá mới sẽ từ chối cập nhật.
+# khoa/kiem-tra-chu-ky.sh chặn mọi APK không đủ hai chứng thư hoặc sai giấy uỷ quyền.
 
 on:
   workflow_dispatch:
     inputs:
+      ky_run_id:
+        description: "Số của lần chạy 'Ky bang khoa moi' (run id)"
+        required: true
+      sha256:
+        description: "SHA-256 của APK đã thử trên máy thật"
+        required: true
       notes:
         description: "Có gì mới (để trống = tự lấy theo các lần sửa)"
         required: false
@@ -19,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  actions: read   # tải APK từ lần chạy ký
 
 jobs:
   promote:
@@ -26,25 +34,52 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
+      CHUNG_THU_CU: 18dfda18697f74427e7e7156db981b1900435c90ea053afa1beee96a1af48991
+      # Điền khi đã có khoá thật (chữ thường, bỏ dấu hai chấm). Chưa điền thì không phát hành được gì.
+      CHUNG_THU_MOI: CHUA_CO_KHOA_MOI
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Lấy bản thử hiện tại
+      - name: Lấy APK đã ký khoá mới
+        env:
+          RUN_ID: ${{ inputs.ky_run_id }}
+          WANT: ${{ inputs.sha256 }}
         run: |
-          NAME=$(gh release view test-build -R "$REPO" --json name -q .name)
-          VER=$(echo "$NAME" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-          if [ -z "$VER" ]; then echo "::error::Không đọc được số phiên bản từ '$NAME'"; exit 1; fi
-          if gh release view "v$VER" -R "$REPO" > /dev/null 2>&1; then
-            echo "::error::Bản $VER đã được phát hành chính thức rồi. Hãy build bản thử mới trước."; exit 1
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Số lần chạy ký không hợp lệ."; exit 1; }
+          [[ "$WANT" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::SHA-256 không hợp lệ (64 ký tự, chữ thường)."; exit 1; }
+          INFO=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '[.path,.head_branch,.event,.conclusion]|join(" ")')
+          if [ "$INFO" != ".github/workflows/ky-khoa-moi.yml main workflow_dispatch success" ]; then
+            echo "::error::CHẶN PHÁT HÀNH: lần chạy $RUN_ID không phải lần ký khoá mới thành công trên main ($INFO)."; exit 1
           fi
-          mkdir -p dist
-          gh release download test-build -R "$REPO" -p Vie-KeyBoard-release.apk -D dist
+          gh run download "$RUN_ID" -R "$REPO" -n apk-khoa-moi -D dist
+          GOT=$(sha256sum dist/Vie-KeyBoard-release.apk | cut -d' ' -f1)
+          if [ "$GOT" != "$WANT" ]; then echo "::error::CHẶN PHÁT HÀNH: SHA-256 là $GOT, không phải bản đã thử."; exit 1; fi
+
+      - name: Cài công cụ ký đúng phiên bản
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "build-tools;36.0.0" > /dev/null
+
+      - name: Kiểm tra hai chứng thư và giấy uỷ quyền
+        run: bash khoa/kiem-tra-chu-ky.sh dist/Vie-KeyBoard-release.apk khoa/lineage.bin
+
+      - name: Đọc số phiên bản trong APK
+        run: |
+          AAPT=$ANDROID_HOME/build-tools/36.0.0/aapt2
+          LINE=$("$AAPT" dump badging dist/Vie-KeyBoard-release.apk | head -1)
+          PKG=$(sed -n "s/.*package: name='\([^']*\)'.*/\1/p" <<< "$LINE"); VER=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$LINE")
+          if [ "$PKG" != com.vietkey.keyboard ] || ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Không đúng ứng dụng hoặc số phiên bản: $LINE"; exit 1; fi
+          LAST=$(gh release view -R "$REPO" --json tagName -q .tagName); LAST=${LAST#v}
+          if [ "$VER" = "$LAST" ] || [ "$(printf '%s\n' "$VER" "$LAST" | sort -V | tail -1)" != "$VER" ]; then
+            echo "::error::Bản $VER không mới hơn bản chính thức $LAST."; exit 1
+          fi
+          if gh release view "v$VER" -R "$REPO" > /dev/null 2>&1; then echo "::error::Bản $VER đã được phát hành rồi."; exit 1; fi
           echo "VER=$VER" >> "$GITHUB_ENV"
 
-      # Tag test-build không tự dời theo bản build mới (nằm mãi ở 8e5e5aa) nên không dùng để biết mã nguồn.
       # Gradle ghi sẵn commit đã build vào trong APK → lấy từ đó, luôn khớp với đúng file sẽ phát hành.
       - name: Tìm commit của bản build
         run: |
