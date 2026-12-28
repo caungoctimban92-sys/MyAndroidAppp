@@ -266,15 +266,7 @@ class VietKeyIME : InputMethodService(),
     /** Lưu thói quen gõ xuống máy (luồng nền) nếu có thay đổi. */
     private fun saveUserDict() {
         if (!UserDict.dirty) return
-        Thread({
-            synchronized(SAVE_LOCK) { // hai lần lưu liền nhau không ghi đè lẫn nhau
-                runCatching {
-                    val tmp = java.io.File(filesDir, "user_dict.tmp")
-                    tmp.writer(Charsets.UTF_8).use { UserDict.save(it) }
-                    tmp.renameTo(userDictFile())
-                }
-            }
-        }, "vietkey-learn").apply { priority = Thread.MIN_PRIORITY }.start()
+        Thread({ UserDict.saveFile(userDictFile()) }, "vietkey-learn").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     /** Được học ở ô hiện tại? (tắt trong ô mật khẩu, ô email / web / không gợi ý, tab ẩn danh, thanh tìm kiếm, hoặc khi người dùng tắt) */
@@ -1764,7 +1756,6 @@ class VietKeyIME : InputMethodService(),
     }
 
     companion object {
-        private val SAVE_LOCK = Any()
         /** Chữ / lỗi / lý do từ hộp thoại nói (VoiceInputActivity), giữ riêng theo mã phiên, chờ chèn vào ô nhập. */
         @JvmField val voicePending = VoicePending()
         const val VOICE_TAG = "VieKeyVoice"

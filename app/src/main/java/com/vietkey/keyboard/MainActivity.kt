@@ -148,6 +148,71 @@ class MainActivity : AppCompatActivity() {
         notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    private val exportWords = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) runBackup {
+            loadWords()
+            val text = UserDict.exportBackup()
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            // đọc lại để chắc chắn tệp ghi đủ
+            if (readBackup(uri) == text) "Đã xuất ${UserDict.size} từ" else "Tệp ghi chưa đủ, hãy xuất lại"
+        }
+    }
+    private val importWords = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runBackup {
+            loadWords()
+            val added = readBackup(uri)?.let { UserDict.importBackup(it) }
+            when {
+                added == null -> "Tệp này không phải bản sao lưu, hoặc đã hỏng. Từ đã học giữ nguyên"
+                !UserDict.saveFile(File(filesDir, "user_dict.txt")) -> "Không lưu được, hãy thử lại"
+                else -> "Đã nhập xong: thêm $added từ, tổng ${UserDict.size} từ"
+            }
+        }
+    }
+
+    /** Nạp từ đã học nếu bàn phím chưa chạy trong lần mở này (gộp, không mất từ vừa gõ). */
+    private fun loadWords() {
+        if (UserDict.size == 0) File(filesDir, "user_dict.txt").takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { UserDict.load(it) }
+    }
+
+    /** Đọc tệp sao lưu, tối đa 5 MB (bản đầy nhất chỉ khoảng 1 MB); null nếu quá lớn. */
+    private fun readBackup(uri: android.net.Uri): String? = contentResolver.openInputStream(uri)!!.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > 5 * 1024 * 1024) return null
+        }
+        out.toString("UTF-8")
+    }
+
+    private fun runBackup(work: () -> String) {
+        Thread {
+            val msg = runCatching(work).getOrElse { "Không đọc hoặc ghi được tệp này" }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                refreshCurrent()
+            }
+        }.start()
+    }
+
+    private fun backupDialog() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Sao lưu từ đã học")
+            .setMessage("Tệp sao lưu chứa các từ bạn hay gõ, kể cả tên riêng. Hãy cất ở nơi riêng tư, đừng gửi cho người khác.\n\n" +
+                "Nhập lại thì từ trong tệp được gộp thêm, từ đang có không bị xoá.")
+            .setNeutralButton("Huỷ", null)
+            .setNegativeButton("Nhập") { _, _ -> openPicker { importWords.launch(arrayOf("*/*")) } }
+            .setPositiveButton("Xuất") { _, _ -> openPicker { exportWords.launch("Vie-KeyBoard-tu-da-hoc.txt") } }
+            .show()
+    }
+
+    private fun openPicker(launch: () -> Unit) {
+        runCatching(launch).onFailure { Toast.makeText(this, "Máy này không có trình chọn tệp", Toast.LENGTH_LONG).show() }
+    }
+
     private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) importBackground(uri)
     }
@@ -781,6 +846,7 @@ class MainActivity : AppCompatActivity() {
         navRow(card, R.drawable.ic_refresh, "Kiểm tra cập nhật", "Hiện tại ${UpdateChecker.currentVersionName(this)}", updText) {
             checkUpdate(manual = true)
         }
+        navRow(card, R.drawable.ic_text_format, "Sao lưu từ đã học", "Xuất ra tệp hoặc nhập lại từ tệp") { backupDialog() }
         navRow(card, R.drawable.ic_spellcheck, "Xoá dữ liệu đã học", "Quên các từ & thói quen gõ đã ghi nhớ") {
             android.app.AlertDialog.Builder(this)
                 .setTitle("Xoá dữ liệu đã học?")
