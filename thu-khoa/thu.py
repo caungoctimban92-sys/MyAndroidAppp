@@ -51,10 +51,19 @@ def find(rx, scroll=0):
         for n in nodes():
             if re.search(rx, n.get('text', '')) or re.search(rx, n.get('content-desc', '')): return n
         if i < scroll: shell(f'input swipe {W//2} {int(H*.62)} {W//2} {int(H*.3)} 500'); time.sleep(1.5)
+def box(n): return list(map(int, re.findall(r'\d+', n['bounds'])))
 def tap(rx, scroll=0):
     n = find(rx, scroll)
-    if not n: raise RuntimeError(f'không thấy "{rx}"; đang có: ' + ' / '.join(x.get('text', '') for x in nodes() if x.get('text'))[:400])
-    a = list(map(int, re.findall(r'\d+', n['bounds']))); shell(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(2.5)
+    for _ in range(4):  # dòng nằm sát mép (dưới ô gõ thử dính đáy) → cuộn vào giữa màn rồi mới bấm
+        if not n or not scroll: break
+        y = (box(n)[1] + box(n)[3]) // 2
+        if H * .2 < y < H * .6: break
+        d = int(H * .2) * (1 if y > H * .4 else -1); shell(f'input swipe {W//2} {H//2} {W//2} {H//2 - d} 700'); time.sleep(2)
+        m = find(rx)
+        if m and m['bounds'] == n['bounds']: break  # đã cuộn hết
+        n = m or n
+    if not n: raise RuntimeError(f'không thấy "{rx}"; đang có: ' + ' / '.join(x.get('text', '') for x in nodes() if x.get('text'))[:700])
+    a = box(n); print('bam', rx, a, flush=True); shell(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(2.5)
 
 adb('root'); time.sleep(3); adb('wait-for-device'); rec('Máy ảo cho quyền đọc dữ liệu thử', 'uid=0' in shell('id'), shell('getprop ro.build.fingerprint'))
 W, H = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
