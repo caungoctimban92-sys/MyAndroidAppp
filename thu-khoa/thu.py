@@ -95,7 +95,10 @@ try:
     gone = 'tèobin' not in data(); launch(); tap('^Cài đặt$'); tap('Sao lưu từ đã học', 10); tap('(?i)^Nhập$'); time.sleep(3); shot('7_chon_tep')
     if not find('Vie-KeyBoard-tu-da-hoc'):
         tap('(?i)show roots|hiển thị'); tap('(?i)^downloads?$')
-    tap('Vie-KeyBoard-tu-da-hoc'); time.sleep(4); shot('8_da_nhap')
+    # bấm đúng TÊN tệp, không bấm biểu tượng xem trước (mô tả của nó cũng chứa tên tệp)
+    n = next(x for x in nodes() if x.get('text', '').startswith('Vie-KeyBoard-tu-da-hoc')); a = box(n); print('bam ten tep', a, flush=True)
+    shell(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(1.5); shot('8_da_nhap'); time.sleep(3)
+    print('man hinh sau khi chon:', ' / '.join(x.get('text', '') for x in nodes() if x.get('text'))[:500], flush=True)
     rec('15. Gỡ ứng dụng, cài lại, nhập tệp: từ trở lại đủ', gone and lines(DICT) <= lines(data()), f'sau khi gỡ mất từ: {gone}')
 except Exception as e: shot('loi_giao_dien'); rec('13-15. Sao lưu qua giao diện', False, f'{type(e).__name__}: {e}')
 # --- khoá thật
