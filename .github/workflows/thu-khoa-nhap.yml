@@ -1,0 +1,74 @@
+# Thử đổi khoá ký bằng KHOÁ NHÁP trên máy ảo. Khoá nháp tạo tại chỗ, bỏ đi khi chạy xong.
+# Không dùng khoá thật để ký, không đọc Secrets, chỉ có quyền đọc mã, không phát hành.
+name: Thu doi khoa bang khoa nhap (khong phat hanh)
+on:
+  push:
+    branches: [ "khoa-ky-buoc-0-1" ]
+permissions:
+  contents: read
+concurrency:
+  group: thu-khoa-nhap
+  cancel-in-progress: true
+jobs:
+  apk-nhap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - name: Dong goi 3 ban
+        run: |
+          mkdir -p ~/w; O=app/build/outputs/apk/release/app-release.apk
+          for v in 60 61; do VERSION_CODE=$v gradle assembleRelease --no-daemon -q; cp $O ~/w/$v.apk; done
+          git worktree add ~/cu v1.0.59; cd ~/cu; VERSION_CODE=62 gradle assembleRelease --no-daemon -q; cp $O ~/w/62.apk
+          curl -fsSL -o ~/w/59.apk https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.59/Vie-KeyBoard-release.apk
+          echo "c02f01e6636c7a3840055a6c52e984e9fa5f85c4574a285eea93622609de6394  $HOME/w/59.apk" | sha256sum -c
+      - name: Tao khoa nhap, giay uy quyen va ky
+        run: |
+          cd ~/w; mkdir -p out; S=$ANDROID_HOME/build-tools/36.0.0/apksigner; export PW=$(openssl rand -hex 16); echo "::add-mask::$PW"
+          for k in cu moi; do keytool -genkeypair -keystore $k.p12 -storetype PKCS12 -storepass "$PW" -alias k -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=NHAP $k, O=KHONG DUNG THAT" 2>/dev/null; done
+          $S rotate --out uy-quyen.bin --old-signer --ks cu.p12 --ks-pass env:PW --new-signer --ks moi.p12 --ks-pass env:PW
+          xoay() { $S sign --ks cu.p12 --ks-pass env:PW --next-signer --ks moi.p12 --ks-pass env:PW --lineage uy-quyen.bin --v4-signing-enabled false --out out/$2.apk $1.apk; }
+          mot() { $S sign --ks $3.p12 --ks-pass env:PW --v4-signing-enabled false --out out/$2.apk $1.apk; }
+          cp 59.apk out/v59-that.apk; mot 59 v59-cu cu; xoay 60 v60-xoay; mot 60 v60-thieu-uy-quyen moi; mot 61 v61-cu cu; xoay 61 v61-xoay; xoay 62 v62-xoay-ma59
+          $S lineage --in uy-quyen.bin --print-certs -v
+          for f in out/*.apk; do echo "=== $f $(sha256sum < $f)"; for r in "26 27" "28 32" "33 36"; do set -- $r; echo "KY $(basename $f) Android API $1-$2: $($S verify --min-sdk-version $1 --max-sdk-version $2 --print-certs $f 2>&1 | grep -E 'certificate DN|DOES NOT|ERROR' | tr '\n' ' ')"; done; done
+          rm -f *.p12
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-nhap-KHONG-CAI-MAY-THAT, path: ~/w/out, retention-days: 7 }
+  may-ao:
+    needs: apk-nhap
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { api: [26, 28, 31, 33, 36, 37] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: apk-nhap-KHONG-CAI-MAY-THAT, path: apk }
+      - name: Khoi dong may ao
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          B=$(dirname $(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)); yes | $B/sdkmanager --licenses > /dev/null || true
+          L=$($B/sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-${{ matrix.api }}(\.0)?;(default|google_apis|google_apis_ps16k);x86_64' | sort -u); echo "$L"
+          I=$(echo "$L" | grep ';google_apis;' | head -1); [ -z "$I" ] && I=$(echo "$L" | head -1); [ -z "$I" ] && { echo "KQ ${{ matrix.api }} KHONG-CO-MAY-AO"; exit 1; }
+          echo "Dung $I"; $B/sdkmanager emulator platform-tools "$I" > /dev/null
+          echo no | $B/avdmanager create avd -n t -k "$I" -d pixel_4 --force
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH; export PATH=$ANDROID_HOME/platform-tools:$PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 > ~/emu.log 2>&1 &
+          timeout 600 adb wait-for-device; for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done
+          sleep 25; adb shell input keyevent 82; adb shell svc power stayon true; adb shell getprop ro.build.version.sdk
+      - run: python3 thu-khoa/thu.py ${{ matrix.api }} apk ket-qua
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ket-qua-${{ matrix.api }}", path: ket-qua, retention-days: 14 }
