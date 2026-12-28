@@ -300,6 +300,13 @@ class KeyboardView @JvmOverloads constructor(
         return if (i == 0 && kb != null && kb.shortFirstRow) (rowHeight - keyGapY) * NUMBER_ROW_SCALE + keyGapY else rowHeight
     }
 
+    /** Chiều cao (px) phần phím của bảng chữ cái khi rộng [widthPx], không phụ thuộc bảng đang mở (ký hiệu, emoji). */
+    fun alphaHeight(widthPx: Float, numberRow: Boolean): Float {
+        val row = fitRowHeight(widthPx)
+        val numbers = if (numberRow) (row - keyGapY) * NUMBER_ROW_SCALE + keyGapY else 0f
+        return row * 4 + numbers + padTop + padBottom
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         if (width > 0) rowHeight = fitRowHeight(width.toFloat())

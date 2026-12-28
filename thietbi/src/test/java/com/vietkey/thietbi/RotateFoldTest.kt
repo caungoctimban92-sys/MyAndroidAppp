@@ -99,6 +99,16 @@ class RotateFoldTest {
         assertEquals("Tôi đi làm việc ngay ", s.type("ngay ").text)
     }
 
+    /** Xoay ngang màn nhỏ thì ẩn thanh tìm kiếm, xoay dọc lại thì hiện lại, chữ đang gõ không mất. */
+    @Test fun thanhTimKiemAnRoiHienLai() {
+        val small = Device("ngang nhỏ", 640, 360, 320)
+        fun Session.search() = root.findViewById<View>(com.vietkey.keyboard.R.id.search_bar).visibility == View.VISIBLE
+        val s = Session(port).type("tooi khoo"); assertEquals(true, s.search())
+        s.change(small); assertEquals(false, s.search())
+        s.type("ng "); s.change(port); assertEquals(true, s.search())
+        assertEquals("Tôi không biết ", s.type("bieets ").text)
+    }
+
     @Test fun moVaGapMay() {
         val s = Session(outer).type("hoom nay trow"); val w = s.keyW
         s.change(inner); assertTrue("phím không giãn khi mở máy", s.keyW > w * 1.5f)

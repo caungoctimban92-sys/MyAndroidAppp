@@ -50,6 +50,18 @@ class ScreenMatrixTest(private val d: Device) {
     /** Ngưỡng do Claude đặt, không phải chuẩn của Android: dọc tối đa 55%, ngang tối đa 80% chiều cao màn. */
     private val limit get() = if (d.landscape) 0.80f else 0.55f
 
+    /** Thanh tìm kiếm chỉ ẩn ở 7 cấu hình đã đo vượt ngưỡng (lần chạy 52213881531); mọi cấu hình khác phải giữ nguyên. */
+    @Test fun thanhTimKiemChiAnKhiCan() {
+        val hide = mapOf(false to setOf("Nho 320dp", "Xoay ngang nho"),
+            true to setOf("Nho 320dp", "Nho 360dp 320dpi", "X Fold3 man trong", "Xoay ngang nho", "Xoay ngang 851dp"))
+        for ((number, names) in hide) {
+            val r = Rig(number)
+            val shown = r.root.findViewById<android.view.View>(com.vietkey.keyboard.R.id.search_bar).visibility == android.view.View.VISIBLE
+            assertEquals("thanh tìm kiếm, hàng số = $number", d.name !in names, shown)
+            assertEquals("cài đặt không được tự đổi", true, com.vietkey.keyboard.prefs.KeyboardPrefs(r.ctx).load().searchBar)
+        }
+    }
+
     @Test fun chieuCaoMacDinh() { // không hàng số, có thanh tìm kiếm
         val p = heightShare("mac dinh", number = false, search = true)
         heightShare("mac dinh, tat tim kiem", number = false, search = false)
