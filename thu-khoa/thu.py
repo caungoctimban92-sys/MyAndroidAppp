@@ -101,6 +101,16 @@ try:
     print('man hinh sau khi chon:', ' / '.join(x.get('text', '') for x in nodes() if x.get('text'))[:500], flush=True)
     rec('15. Gỡ ứng dụng, cài lại, nhập tệp: từ trở lại đủ', gone and lines(DICT) <= lines(data()), f'sau khi gỡ mất từ: {gone}')
 except Exception as e: shot('loi_giao_dien'); rec('13-15. Sao lưu qua giao diện', False, f'{type(e).__name__}: {e}')
+# --- lượt 4: bản giả có giấy uỷ quyền từ khoá cũ (đã lộ) sang KHOÁ LẠ của kẻ xấu
+fresh('v59-cu'); seed(); install('v60-xoay'); ready = ver() == 60 and keeps()
+r = install('v61-gia'); accepted = 'Success' in r
+if API >= 33:
+    rec('17. Bản giả: uỷ quyền khoá cũ sang khoá lạ BỊ TỪ CHỐI', ready and not accepted and ver() == 60 and keeps(), why(r))
+    r = install('v61-gia-28'); rec('18. Bản giả kiểu 2 (uỷ quyền áp dụng từ Android 9) BỊ TỪ CHỐI', 'Success' not in r and ver() == 60 and keeps(), why(r))
+    r = install('v61-xoay'); l, c = launch(); rec('19. Sau hai lần bị tấn công, bản thật vẫn cập nhật được', 'Success' in r and ver() == 61 and l and keeps(), why(r) + c)
+else: rec('17. (Android 12 trở xuống) bản giả này vẫn cài được, đúng dự kiến: chưa bảo vệ', ready and accepted, why(r))
+fresh('v59-cu'); seed(); r = install('v61-gia')
+rec('20. Máy CHƯA nhận khoá mới: bản giả vẫn cài được, đúng dự kiến: chưa bảo vệ', 'Success' in r and ver() == 61, why(r))
 # --- khoá thật
 adb('uninstall', P); r = install('v59-that'); a = ver() == 59; r2 = install('v60-xoay')
 rec('16. Bản nháp KHÔNG đè được lên 1.0.59 thật', a and 'Success' not in r2 and ver() == 59, why(r2))
