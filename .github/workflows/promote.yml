@@ -58,12 +58,18 @@ jobs:
           GOT=$(sha256sum dist/Vie-KeyBoard-release.apk | cut -d' ' -f1)
           if [ "$GOT" != "$WANT" ]; then echo "::error::CHẶN PHÁT HÀNH: SHA-256 là $GOT, không phải bản đã thử."; exit 1; fi
 
+      - name: Cài công cụ ký đúng phiên bản
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "build-tools;36.0.0" > /dev/null
+
       - name: Kiểm tra hai chứng thư và giấy uỷ quyền
         run: bash khoa/kiem-tra-chu-ky.sh dist/Vie-KeyBoard-release.apk khoa/lineage.bin
 
       - name: Đọc số phiên bản trong APK
         run: |
-          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          AAPT=$ANDROID_HOME/build-tools/36.0.0/aapt2
           LINE=$("$AAPT" dump badging dist/Vie-KeyBoard-release.apk | head -1)
           PKG=$(sed -n "s/.*package: name='\([^']*\)'.*/\1/p" <<< "$LINE"); VER=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$LINE")
           if [ "$PKG" != com.vietkey.keyboard ] || ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Không đúng ứng dụng hoặc số phiên bản: $LINE"; exit 1; fi

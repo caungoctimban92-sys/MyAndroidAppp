@@ -8,8 +8,9 @@ loi() { echo "::error::CHẶN PHÁT HÀNH: $*"; exit 1; }
 for v in "${CHUNG_THU_CU:-}" "${CHUNG_THU_MOI:-}"; do [[ "$v" =~ ^[0-9a-f]{64}$ ]] || loi "chưa khai báo đủ chứng thư khoá cũ và khoá mới"; done
 [ "$CHUNG_THU_CU" != "$CHUNG_THU_MOI" ] || loi "hai chứng thư giống nhau"
 [ -s "$APK" ] || loi "không có tệp APK"
-S=${APKSIGNER:-$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)}
-[ -x "$S" ] || loi "không tìm thấy apksigner"
+# Cố định 36.0.0: bản mới hơn in kết quả theo kiểu khác, đọc không ra thì chặn cả APK đúng.
+S=${APKSIGNER:-$ANDROID_HOME/build-tools/36.0.0/apksigner}
+[ -x "$S" ] || loi "không có apksigner 36.0.0"
 
 # Khoá có hiệu lực trên từng đời Android. Xét riêng từng đời để không bỏ sót khoảng nào.
 khoa() { # <api>
