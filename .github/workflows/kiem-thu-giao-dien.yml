@@ -1,0 +1,58 @@
+# Đợt C: chạy bài thử giao diện (vẽ phím, chạm, lăn ngón, xoay / gập) trên Android mô phỏng, 15 cỡ màn.
+# Chỉ chạy trên nhánh dot-c-thiet-bi. Không dùng Secrets, không đóng gói hay đăng APK, chỉ có quyền đọc mã.
+name: Kiem thu giao dien (khong APK)
+
+on:
+  push:
+    branches: [ "dot-c-thiet-bi" ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiem-thu-giao-dien
+  cancel-in-progress: true
+
+jobs:
+  giao-dien:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install SDK platform 36
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Chay bai thu giao dien
+        run: gradle -PthietBi :thietbi:testDebugUnitTest --no-daemon --continue
+      - name: In ket qua
+        if: always()
+        run: |
+          python3 - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for f in sorted(glob.glob('thietbi/build/test-results/testDebugUnitTest/*.xml')):
+              r = E.parse(f).getroot()
+              print('KQ', r.get('name'), 'tests', r.get('tests'), 'fail', r.get('failures'), 'err', r.get('errors'), 'skip', r.get('skipped'))
+              for c in r.iter('testcase'):
+                  bad = [x for x in c if x.tag in ('failure', 'error')]
+                  print('KQ', 'TRUOT' if bad else 'DAT', c.get('name'), c.get('time'))
+                  for x in bad: print('    ' + '\n    '.join((x.text or '').splitlines()[:14])[:2500])
+          P
+          cat thietbi/build/dot_c/co_phim.tsv thietbi/build/dot_c/chieu_cao.tsv 2>/dev/null || true
+      - name: Luu anh va so lieu (khong co APK)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dot-c-anh-ban-phim
+          path: thietbi/build/dot_c/
+          retention-days: 14

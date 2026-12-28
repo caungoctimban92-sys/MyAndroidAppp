@@ -111,11 +111,26 @@ class KeyboardRootView @JvmOverloads constructor(
         private set
 
     private val searchVisible: Boolean
-        get() = settings?.searchBar == true && mode == LayoutMode.NORMAL && !previewMode
+        get() = settings?.searchBar == true && mode == LayoutMode.NORMAL && !previewMode && !searchTooTall
+    /**
+     * Có thanh tìm kiếm thì bàn phím che quá nhiều màn hình (màn nhỏ, xoay ngang, có hàng số / VNI) → tự ẩn thanh đó.
+     * Cài đặt của người dùng giữ nguyên: màn đủ chỗ thì thanh hiện lại. Tính lại mỗi lần [applySettings] (xoay / gập máy cũng gọi).
+     */
+    private var searchTooTall = false
     /** Hàng nổi phía trên tấm phím: thanh tìm kiếm và/hoặc gợi ý từ. */
     private val rowVisible: Boolean
         get() = !previewMode && (searchVisible || settings?.suggestions == true)
     private var hasSuggestions = false
+
+    private fun searchMakesTooTall(settings: KeyboardSettings): Boolean {
+        val screen = resources.configuration.screenHeightDp * density
+        if (screen <= 0f) return false
+        val bottom = if (settings.iosBottomRow) dp(38f + maxOf(0, settings.bottomPadDp)) else 0f
+        val total = keyboardView.alphaHeight(resources.displayMetrics.widthPixels.toFloat(), settings.numberRow) + bottom +
+            (if (settings.suggestions) suggestRowH else noRowGap) + searchHeight + searchGap
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        return total > screen * (if (landscape) MAX_SHARE_LANDSCAPE else MAX_SHARE_PORTRAIT)
+    }
     /** Kiểu iPhone: hàng gợi ý nằm BÊN TRONG tấm bàn phím (chế độ thường). */
     private val suggestInPanel: Boolean
         get() = !previewMode && settings?.suggestions == true
@@ -394,6 +409,7 @@ class KeyboardRootView @JvmOverloads constructor(
         floatXDp = settings.floatOffsetXDp.toFloat()
         floatBottomDp = settings.floatBottomDp.toFloat()
         keyboardView.applySettings(theme, settings)
+        searchTooTall = searchMakesTooTall(settings)
         overlay.setTheme(theme, keyboardView.currentRowHeight)
         loadBackground(settings)
 
@@ -1105,6 +1121,10 @@ class KeyboardRootView @JvmOverloads constructor(
 
 
     companion object {
+        /** Phần chiều cao màn hình tối đa bàn phím được che khi còn thanh tìm kiếm. */
+        private const val MAX_SHARE_PORTRAIT = 0.55f
+        private const val MAX_SHARE_LANDSCAPE = 0.80f
+
         /** Hình nền đã giải nén (3 nền gần nhất) → đổi bộ giao diện qua lại hiện nền ngay. */
         private val BG_CACHE = object : android.util.LruCache<String, Bitmap>(3) {}
         /** Hệ thống thiếu RAM → bỏ hình nền & ảnh phím đã nhớ. */
