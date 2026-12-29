@@ -89,6 +89,8 @@ class VietKeyIME : InputMethodService(),
     private var paused: Paused? = null
     /** Phần còn lại của từ nằm SAU con trỏ khi sửa ở giữa từ ("toa|n" → "n"); rỗng khi gõ bình thường. */
     private var tail = ""
+    /** Từ đang gõ bắt đầu ngay TRƯỚC chữ có sẵn, sau dấu cách hoặc đầu ô ("này |nhé"): thường là chèn một từ mới, không phải sửa giữa từ. */
+    private var ownStart = false
     private var telex = true
     private var vni = false
 
@@ -488,7 +490,11 @@ class VietKeyIME : InputMethodService(),
             if (telex && !isPasswordField() && !isAddressField()) {
                 if (composing.isEmpty()) {
                     tail = lettersAfterCursor(conn)
-                    if (tail.isNotEmpty() && !vni && editInsideWord(conn, lettersBeforeCursor(conn), ch)) { afterLetter(); return }
+                    if (tail.isNotEmpty()) {
+                        val head = lettersBeforeCursor(conn)
+                        ownStart = head.isEmpty()
+                        if (!vni && editInsideWord(conn, head, ch)) { afterLetter(); return }
+                    }
                     reattachWordBeforeCursor(conn)
                 } else if (tail.isNotEmpty() && !vni && editInsideWord(conn, composing.toString(), ch)) { afterLetter(); return }
                 rawKeys.append(ch)
@@ -612,6 +618,8 @@ class VietKeyIME : InputMethodService(),
         val full = head + tail
         val res = compose(full, key)
         val marked = res.length == full.length && res != full
+        // chữ phía sau là một từ khác đứng sát con trỏ ("đinh|nhé" + f → "đình|nhé") → chỉ xét chữ trước con trỏ, gõ như bình thường
+        if (separateTail(marked && VietnameseTelexEngine.isValidSyllable(res))) return false
         val cancelled = res.length == full.length + 1 && res.dropLast(1) != full && k !in "aeod"
         // chữ cái chỉ để chèn ("ca|d" + r → "card"); số thì để nơi gọi gõ thẳng ra
         if (!marked && !cancelled && (digit || k == 'd')) return false
@@ -628,6 +636,12 @@ class VietKeyIME : InputMethodService(),
         return true
     }
 
+    /** [tail] là từ khác, không phải phần cuối của từ đang gõ. [joins]: ghép cả hai phần rồi bỏ dấu vẫn thành một âm tiết ("h|oang" → "hoàng"). */
+    private fun separateTail(joins: Boolean): Boolean {
+        val ownWord = Lexicon.isReal(tail.lowercase())
+        return if (ownStart) ownWord || !joins else ownWord && !joins
+    }
+
     /** Chữ số khi gõ VNI. false = số này không phải dấu ("covid" + 1, "nhà " + 5) → gõ ra chữ số như thường. */
     private fun vniDigit(conn: android.view.inputmethod.InputConnection, digit: Char): Boolean {
         if (composing.isEmpty()) {
@@ -635,11 +649,18 @@ class VietKeyIME : InputMethodService(),
             val head = lettersBeforeCursor(conn)
             if (head.isEmpty() || head.length > 7) return false
             tail = lettersAfterCursor(conn)
-            if (tail.isNotEmpty()) return editInsideWord(conn, head, digit).also { if (!it) tail = "" }
+            if (tail.isNotEmpty()) {
+                ownStart = false
+                if (editInsideWord(conn, head, digit)) return true
+                if (!separateTail(false)) { tail = ""; return false }
+            }
             if (compose(head, digit) == head + digit) return false
             conn.deleteSurroundingText(head.length, 0)
             composing.append(head)
-        } else if (tail.isNotEmpty()) return editInsideWord(conn, composing.toString(), digit)
+        } else if (tail.isNotEmpty()) {
+            if (editInsideWord(conn, composing.toString(), digit)) return true
+            if (!separateTail(false)) return false
+        }
         val old = composing.toString()
         val res = compose(old, digit)
         if (res == old + digit) return false
@@ -1043,6 +1064,7 @@ class VietKeyIME : InputMethodService(),
         literal = null
         steps.clear()
         tail = ""
+        ownStart = false
         ambiguous.clear()
     }
 
@@ -1063,7 +1085,8 @@ class VietKeyIME : InputMethodService(),
         val conn = ic
         var finalWord = composing.toString()
         var applied: AutoFix? = null // lần tự sửa của chính lần chốt này
-        val partial = tail.isNotEmpty() // mới là phần đầu của một từ: không sửa, không học
+        // mới là phần đầu của một từ: không sửa, không học. Chèn từ mới sát trước một từ có sẵn rồi bấm cách / dấu câu thì đã là từ trọn vẹn.
+        val partial = tail.isNotEmpty() && !(correct && separateTail(false))
         if (correct && !partial && conn != null && !isPasswordField()) {
             val word = composing.toString()
             val raw = rawKeys.toString()
