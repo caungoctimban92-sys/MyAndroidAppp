@@ -52,7 +52,7 @@ def start(where='app'):
     diag('ban_phim_khong_hien'); raise RuntimeError('Vie-KeyBoard không hiện')
 def calibrate():
     """Bố cục phím mặc định trên pixel_4 (đo từ ảnh chụp); gõ thử một chữ ở mỗi hàng để chắc toạ độ đúng."""
-    global R; R = {'t': H * .678, 'g': H * .739, 'v': H * .800, ' ': H * .861}
+    global R; d = .0434 if API >= 35 else 0; R = {'t': H * (.678 + d), 'g': H * (.739 + d), 'v': H * (.800 + d), ' ': H * (.861 + d)}  # Android 15+: bàn phím nằm sát đáy hơn
     clear(); typ('t'); typ('g'); typ('v'); got = text().lower()
     if got != 'tgv': diag('sai_toa_do'); raise RuntimeError('toạ độ phím sai: ' + got)
     clear(); return R
