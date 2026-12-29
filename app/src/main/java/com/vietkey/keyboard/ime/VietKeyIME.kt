@@ -273,7 +273,7 @@ class VietKeyIME : InputMethodService(),
 
     /** Được học ở ô hiện tại? (tắt trong ô mật khẩu, ô email / web / không gợi ý, tab ẩn danh, thanh tìm kiếm, hoặc khi người dùng tắt) */
     private fun canLearn(): Boolean {
-        if (!settings.learnHabits || searchActive || isPasswordField() || isNoCorrectField()) return false
+        if (!settings.learnHabits || searchActive || isPasswordField() || isNoCorrectField() || asksNoSuggestions()) return false
         val opts = currentInputEditorInfo?.imeOptions ?: 0
         return opts and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
     }
@@ -1250,11 +1250,21 @@ class VietKeyIME : InputMethodService(),
             variation == InputType.TYPE_TEXT_VARIATION_URI
     }
 
-    /** Ô không được tự sửa, không được học: email, địa chỉ web, hoặc ứng dụng yêu cầu không gợi ý. */
+    /** Ứng dụng yêu cầu "không gợi ý" ở ô này. */
+    private fun asksNoSuggestions(): Boolean {
+        val type = currentInputEditorInfo?.inputType ?: return false
+        return type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
+    }
+
+    /**
+     * Ô không được tự sửa: email, địa chỉ web, hoặc ứng dụng yêu cầu không gợi ý (tên đăng nhập, mã, dòng lệnh).
+     * Khung chat như Gemini cũng gắn cờ "không gợi ý", nhưng đồng thời xin viết hoa đầu câu, tức là ô để viết câu văn → vẫn tự sửa
+     * (chỉ không học từ, xem [canLearn]).
+     */
     private fun isNoCorrectField(): Boolean {
         if (isAddressField()) return true
         val type = currentInputEditorInfo?.inputType ?: return false
-        return type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
+        return asksNoSuggestions() && type and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES == 0
     }
 
     /**
