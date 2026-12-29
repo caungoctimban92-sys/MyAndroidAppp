@@ -18,7 +18,7 @@ def field():
         except E.ParseError: pass
         time.sleep(1.5)
     ns = re.findall(r'text="([^"]+)"', x); print('man hinh dang co:', ' / '.join(ns)[:500], '| lop:', sorted(set(re.findall(r'class="([^"]+)"', x)))[:12], '|', x[:200] if not ns else '', flush=True)
-    raise RuntimeError('không thấy ô gõ thử')
+    diag('khong_thay_o'); raise RuntimeError('không thấy ô gõ thử')
 def text():
     t = field()['text']; return '' if t == HINT else t
 def clear():
@@ -26,9 +26,17 @@ def clear():
         if not text(): return
         shell('input keyevent 123'); shell('input keyevent ' + '67 ' * 45)
     raise RuntimeError('không xoá được ô: ' + text())
+def diag(tag):
+    import base64
+    p = shell(f'cat {DATA}/shared_prefs/*.xml'); print('CHAN', API, tag, 'prefs:', re.findall(r'name="(?:telex|vni|number_row|autocorrect|search_bar)"[^>]*', p), '| ime:', shell('settings get secure default_input_method'), '| kieu o:', re.findall(r'inputType=\S+', shell('dumpsys input_method'))[:2], flush=True)
+    c = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if l.strip()][-14:]; print('CHAN', API, tag, 'crash:', c, flush=True)
+    b = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout; open('/tmp/s.png', 'wb').write(b)
+    subprocess.run(['python3', '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'], capture_output=True)
+    subprocess.run(['python3', '-c', "from PIL import Image; i=Image.open('/tmp/s.png').convert('RGB'); i.resize((360,int(i.height*360/i.width))).save('/tmp/s.jpg',quality=45)"])
+    print('ANH', API, tag, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
 def tap(x, y): shell(f'input tap {int(x)} {int(y)}')
 def start():
-    shell(f'am force-stop {P}'); shell(f'ime enable {IME}'); shell(f'ime set {IME}'); shell(f'am start -W -n {P}/.MainActivity'); time.sleep(5)
+    shell(f'am force-stop {P}'); shell(f'ime enable {IME}'); shell(f'ime set {IME}'); print('MO', shell(f'am start -W -n {P}/.MainActivity').replace('\n', ' ')); time.sleep(5)
     global HINT; HINT = None; f = field(); HINT = f['text']
     a = list(map(int, re.findall(r'\d+', f['bounds']))); tap((a[0]+a[2])/2, (a[1]+a[3])/2); time.sleep(3)
 def calibrate():
@@ -66,7 +74,12 @@ CASES = [("Chèn 'ddinhf' sát trước 'nhé'", ('nhes', 'ddinhf'), 'đìnhnhé
 def probe(ver):
     # lỗi (a): tự sửa ở cuối câu, không có chữ nào phía sau; làm trước mọi ca chèn, rồi lặp lại sau đó
     for i, k in enumerate(['khogn ', 'tooi khogn ', 'khogn ', 'tooi khogn bieets ', 'cunhx ', 'nguoiwf ta khogn ']):
-        clear(); typ(k); print('DO', API, ver, i, repr(k), '→', repr(text()), flush=True)
+        clear()
+        if i == 1:
+            for c in k: typ(c); print('TUNG', API, repr(c), '→', repr(text()), flush=True)
+            diag(ver.replace(' ', '_') + '_sau_go')
+        else: typ(k)
+        print('DO', API, ver, i, repr(k), '→', repr(text()), flush=True)
     shell('input keyevent 4'); time.sleep(3); d = shell(f'cat {DATA}/files/user_dict.txt').replace('\r', '')
     print('DO', API, ver, 'tu dien:', [l for l in d.split('\n') if re.search('kho|cu[nũ]h|cũn', l)][:12], flush=True); start()
 def run(ver, fixed):
@@ -83,11 +96,11 @@ syl = [w for w in (l.split()[0] for l in open(SYL, encoding='utf-8') if l.strip(
 seed = list(dict.fromkeys(syl))[:1462]; open('/tmp/d.txt', 'w', encoding='utf-8').write(''.join(f'W\t{w}\t{5 + i % 7}\n' for i, w in enumerate(seed)))
 shell(f'mkdir -p {DATA}/files'); adb('push', '/tmp/d.txt', '/data/local/tmp/d.txt'); u = shell(f'stat -c %u {DATA}')
 shell(f'cp /data/local/tmp/d.txt {DATA}/files/user_dict.txt; chown -R {u}:{u} {DATA}/files; restorecon -R {DATA}'); rec('Có sẵn 1.462 từ đã học', len(words()) == 1462, len(words()))
-start(); R = calibrate(); probe('1.0.60'); run('1.0.60', False); probe('1.0.60 lan 2')
+start(); diag('truoc_do'); R = calibrate(); diag('sau_do'); probe('1.0.60'); run('1.0.60', False); probe('1.0.60 lan 2')
 shell('input keyevent 4'); time.sleep(2); before = words()
 r = adb('install', '-r', NEW); v = re.search(r'versionCode=(\d+)', shell(f'dumpsys package {P}'))[1]
 rec('Cài đè 1.0.61 lên 1.0.60', 'Success' in r and v == '61', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
-start(); R = calibrate(); probe('1.0.61'); run('1.0.61', True); probe('1.0.61 lan 2')
+start(); diag('truoc_do'); R = calibrate(); diag('sau_do'); probe('1.0.61'); run('1.0.61', True); probe('1.0.61 lan 2')
 shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
 crash = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if P in l]; rec('Không lần nào bị văng', not crash, crash[:1])
 sys.exit(1 if bad else 0)
