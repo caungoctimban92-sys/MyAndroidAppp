@@ -17,6 +17,7 @@ def field():
                 if n.get('class') == 'android.widget.EditText': return n.attrib
         except E.ParseError: pass
         time.sleep(1.5)
+    ns = re.findall(r'text="([^"]+)"', x); print('man hinh dang co:', ' / '.join(ns)[:500], '| lop:', sorted(set(re.findall(r'class="([^"]+)"', x)))[:12], '|', x[:200] if not ns else '', flush=True)
     raise RuntimeError('không thấy ô gõ thử')
 def text():
     t = field()['text']; return '' if t == HINT else t
@@ -47,6 +48,7 @@ def calibrate():
     return m
 def typ(s):
     for c in s:
+        time.sleep(.12)
         if c == ' ': tap(W * .5, R[' '])
         elif c in 'qwertyuiop': tap(W * ('qwertyuiop'.index(c) + .5) / 10, R['t'])
         elif c in 'asdfghjkl': tap(W * ('asdfghjkl'.index(c) + 1) / 10, R['g'])
@@ -61,6 +63,12 @@ def case(right, left_keys, home=True, back=0):
 CASES = [("Chèn 'ddinhf' sát trước 'nhé'", ('nhes', 'ddinhf'), 'đìnhnhé', True), ("Chèn 'conf' sát trước 'từ'", ('tuwf', 'conf'), 'còntừ', True),
          ("Chèn 'cunhx' + cách trước 'đi' (tự sửa)", ('ddi', 'cunhx '), 'cũng đi', True), ("Chèn 'khogn' + cách trước 'về' (tự sửa)", ('veef', 'khogn '), 'không về', True),
          ("Gõ cuối câu 'khogn' + cách (tự sửa)", ('khogn ', '', False), 'không ', False), ("Sửa giữa từ 'ho|ang' + f", ('hoang', 'f', False, 3), 'hoàng', False)]
+def probe(ver):
+    # lỗi (a): tự sửa ở cuối câu, không có chữ nào phía sau; làm trước mọi ca chèn, rồi lặp lại sau đó
+    for i, k in enumerate(['khogn ', 'tooi khogn ', 'khogn ', 'tooi khogn bieets ', 'cunhx ', 'nguoiwf ta khogn ']):
+        clear(); typ(k); print('DO', API, ver, i, repr(k), '→', repr(text()), flush=True)
+    shell('input keyevent 4'); time.sleep(3); d = shell(f'cat {DATA}/files/user_dict.txt').replace('\r', '')
+    print('DO', API, ver, 'tu dien:', [l for l in d.split('\n') if re.search('kho|cu[nũ]h|cũn', l)][:12], flush=True); start()
 def run(ver, fixed):
     for name, a, want, broken in CASES:
         got = case(*a)
@@ -75,11 +83,11 @@ syl = [w for w in (l.split()[0] for l in open(SYL, encoding='utf-8') if l.strip(
 seed = list(dict.fromkeys(syl))[:1462]; open('/tmp/d.txt', 'w', encoding='utf-8').write(''.join(f'W\t{w}\t{5 + i % 7}\n' for i, w in enumerate(seed)))
 shell(f'mkdir -p {DATA}/files'); adb('push', '/tmp/d.txt', '/data/local/tmp/d.txt'); u = shell(f'stat -c %u {DATA}')
 shell(f'cp /data/local/tmp/d.txt {DATA}/files/user_dict.txt; chown -R {u}:{u} {DATA}/files; restorecon -R {DATA}'); rec('Có sẵn 1.462 từ đã học', len(words()) == 1462, len(words()))
-start(); R = calibrate(); run('1.0.60', False)
+start(); R = calibrate(); probe('1.0.60'); run('1.0.60', False); probe('1.0.60 lan 2')
 shell('input keyevent 4'); time.sleep(2); before = words()
 r = adb('install', '-r', NEW); v = re.search(r'versionCode=(\d+)', shell(f'dumpsys package {P}'))[1]
 rec('Cài đè 1.0.61 lên 1.0.60', 'Success' in r and v == '61', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
-start(); R = calibrate(); run('1.0.61', True)
+start(); R = calibrate(); probe('1.0.61'); run('1.0.61', True); probe('1.0.61 lan 2')
 shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
 crash = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if P in l]; rec('Không lần nào bị văng', not crash, crash[:1])
 sys.exit(1 if bad else 0)
