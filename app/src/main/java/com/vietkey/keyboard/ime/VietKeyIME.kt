@@ -304,6 +304,29 @@ class VietKeyIME : InputMethodService(),
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart
         selEnd = newSelEnd
+        if (ownEdit) { lateReport = intArrayOf(newSelStart, newSelEnd, candidatesStart, candidatesEnd); return }
+        cursorReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+    }
+
+    /** Bàn phím đang tự chèn / xoá chữ cho phím vừa bấm. */
+    private var ownEdit = false
+    private var lateReport: IntArray? = null
+
+    /**
+     * Ô nhập nằm trong chính ứng dụng này ("Gõ thử tại đây…") báo vị trí con trỏ NGAY GIỮA lúc bàn phím đang chèn chữ (ứng dụng khác thì báo sau).
+     * Xử lý ngay lúc đó sẽ tưởng người dùng dời con trỏ và bỏ từ đang gõ → bấm cách không còn gì để tự sửa.
+     * Vì vậy chèn xong mới xét, và chỉ xét báo cáo cuối cùng.
+     */
+    private inline fun editing(block: () -> Unit) {
+        if (ownEdit) { block(); return }
+        ownEdit = true
+        try { block() } finally {
+            ownEdit = false
+            lateReport?.let { r -> lateReport = null; cursorReported(r[0], r[1], r[2], r[3]) }
+        }
+    }
+
+    private fun cursorReported(newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         if (searchActive) return
         // App không báo vùng soạn (-1) dù chữ vẫn nằm ngay trước con trỏ (Messenger, Claude…):
         // chuyển sang "sửa trực tiếp" thay vì chốt chữ giữa chừng (gây "Cùngx", "Rêst")
@@ -413,7 +436,9 @@ class VietKeyIME : InputMethodService(),
         return if (!Lexicon.isPrefix(next(primary)) && Lexicon.isPrefix(next(alt))) alt else primary
     }
 
-    override fun onKey(key: Key) {
+    override fun onKey(key: Key) = editing { pressKey(key) }
+
+    private fun pressKey(key: Key) {
         if (key.type != KeyType.SHIFT) manualShift = false
         when (key.type) {
             KeyType.CHAR -> {
@@ -446,7 +471,7 @@ class VietKeyIME : InputMethodService(),
         }
     }
 
-    override fun onLongPressText(text: String) = handleChar(text)
+    override fun onLongPressText(text: String) = editing { handleChar(text) }
 
     override fun onSpaceLongPress() {
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
@@ -830,7 +855,9 @@ class VietKeyIME : InputMethodService(),
     }
 
     /** Vuốt trên Space: di chuyển con trỏ theo từng ký tự (không làm vỡ emoji). */
-    override fun onCursorMove(steps: Int) {
+    override fun onCursorMove(steps: Int) = editing { moveCursor(steps) }
+
+    private fun moveCursor(steps: Int) {
         val conn = ic ?: return
         commitComposing()
         lastSpaceTime = 0L
@@ -1347,7 +1374,9 @@ class VietKeyIME : InputMethodService(),
         updateSuggestions()
     }
 
-    override fun onSuggestionClicked(text: String) {
+    override fun onSuggestionClicked(text: String) = editing { pickSuggestion(text) }
+
+    private fun pickSuggestion(text: String) {
         if (searchActive) {
             searchBuffer.append(text).append(' ')
             resetComposing()

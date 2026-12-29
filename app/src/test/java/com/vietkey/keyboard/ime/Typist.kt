@@ -36,7 +36,12 @@ class FakeEditor(
     val tellsPosition: Boolean = true,
     /** khác null: app luôn trả lời một vị trí SAI cố định. */
     val wrongPosition: Int? = null,
+    /** true: ô nằm trong chính ứng dụng bàn phím → báo vị trí con trỏ ngay trong từng lệnh chèn / xoá, không đợi bàn phím làm xong. */
+    val sameApp: Boolean = false,
 ) {
+    /** Nơi nhận báo cáo tức thì khi [sameApp]. */
+    var reportNow: () -> Unit = {}
+    private var batch = 0
     val info = EditorInfo().also { it.inputType = inputType; it.imeOptions = imeOptions }
     private val sb = StringBuilder()
     /** App trả lời vị trí chậm mất bấy nhiêu ký tự so với con trỏ thật. */
@@ -74,7 +79,20 @@ class FakeEditor(
     val connection: InputConnection = Proxy.newProxyInstance(
         javaClass.classLoader, arrayOf(InputConnection::class.java),
     ) { _, m, args ->
-        when (m.name) {
+        val before = Triple(cursor, regionStart, regionEnd)
+        val result = call(m, args)
+        if (m.name == "beginBatchEdit") batch++
+        if (m.name == "endBatchEdit") batch--
+        val changed = before != Triple(cursor, regionStart, regionEnd)
+        if (changed) pendingReport = true
+        if (sameApp && batch == 0 && pendingReport) { pendingReport = false; reportNow() }
+        result
+    } as InputConnection
+    private var pendingReport = false
+
+    private fun call(m: java.lang.reflect.Method, args: Array<Any?>?): Any? {
+        @Suppress("NAME_SHADOWING") val args = args ?: arrayOf()
+        return when (m.name) {
             "setComposingText" -> {
                 val s = args[0].toString()
                 val start = if (regionStart >= 0) regionStart else cursor
@@ -126,7 +144,7 @@ class FakeEditor(
             }
             else -> if (m.returnType == java.lang.Boolean.TYPE) true else null
         }
-    } as InputConnection
+    }
 }
 
 /** SharedPreferences trong RAM. */
@@ -174,6 +192,7 @@ class Typist(val editor: FakeEditor = FakeEditor(), telexOn: Boolean = true, kee
         set("telex", telexOn)
         set("vni", vni)
         ime.onStartInputView(editor.info, false)
+        editor.reportNow = { appReportsSelection(0) }
     }
 
     private fun field(name: String) = VietKeyIME::class.java.getDeclaredField(name).apply { isAccessible = true }

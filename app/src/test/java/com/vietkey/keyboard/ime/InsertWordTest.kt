@@ -73,4 +73,16 @@ class InsertWordTest {
         val e = FakeEditor(); UserDict.clear(); e.connection.commitText("tôi nhé", 1); val t = Typist(e); t.moveCursorTo(4); t.type("cung"); t.moveCursorTo(0); t.type("a")
         assertEquals(0, UserDict.count("cung"))
     }
+
+    /** Ô "Gõ thử" trong app báo con trỏ ngay giữa lúc chèn chữ: vẫn phải tự sửa, bỏ dấu, học và hoàn tác y như ô của ứng dụng khác. */
+    @Test fun oTrongChinhUngDung() {
+        val keys = listOf("khogn ", "tooi khogn ", "tooi khogn bieets ", "cunhx ", "nguoiwf ta khogn dduwowcj, vaf cunhx ", "khogn <", "mua iphone message ", "hoang<<af ", "Oppo tieesgn. khogn ")
+        for (region in listOf(true, false)) for (k in keys) {
+            val other = Typist(FakeEditor(reportsRegion = region)).type(k); val learned = listOf("không", "tôi", "cũng", "người").map { UserDict.count(it) }
+            val own = Typist(FakeEditor(reportsRegion = region, sameApp = true)).type(k)
+            assertEquals("'$k' region=$region", other.text, own.text)
+            assertEquals("từ đã học sau '$k'", learned, listOf("không", "tôi", "cũng", "người").map { UserDict.count(it) })
+        }
+        val e = FakeEditor(sameApp = true); assertEquals("Không ", Typist(e).type("khogn").tapSuggestion("Không").text)
+    }
 }
