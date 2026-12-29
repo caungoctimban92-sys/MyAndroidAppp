@@ -43,7 +43,7 @@ def start(where='app'):
     for _ in range(20):
         shell(f'ime enable {IME}'); shell(f'ime set {IME}'); time.sleep(1.5)
         if shell('settings get secure default_input_method') == IME: break
-    shell(f'am start -W -n {P}/.MainActivity' if where == 'app' else f'am start -W -n thu.onhap/.Man --ez web {str(where == "web").lower()}'); time.sleep(6)
+    shell(f'am start -W -n {P}/.MainActivity' if where == 'app' else f'am start -W -n thu.onhap/.Man --ez web {str(where == "web").lower()} --ez chat {str(where == "chat").lower()} --ez ma {str(where == "ma").lower()}'); time.sleep(6)
     global HINT; HINT = 'Gõ thử tại đây…'
     a = list(map(int, re.findall(r'\d+', field()['bounds'])))
     for _ in range(8):
@@ -74,7 +74,7 @@ CASES = [("Chèn 'ddinhf' sát trước 'nhé'", ('nhes', 'ddinhf'), 'đìnhnhé
          ("Chèn 'cunhx' + cách trước 'đi' (tự sửa)", ('ddi', 'cunhx '), 'cũng đi', True), ("Chèn 'khogn' + cách trước 'về' (tự sửa)", ('veef', 'khogn '), 'không về', True),
          ("Gõ cuối câu 'khogn' + cách (tự sửa)", ('khogn ', '', False), 'không ', False), ("Sửa giữa từ 'ho|ang' + f", ('hoang', 'f', False, 3), 'hoàng', False)]
 PROBE = {'khogn ': 'không', 'tooi khogn ': 'tôi không', 'tooi khogn bieets ': 'tôi không biết', 'cunhx ': 'cũng', 'nguoiwf ta khogn ': 'người ta không'}
-TEN = {'app': 'ô trong app', 'khac': 'ứng dụng khác', 'web': 'trang web'}
+TEN = {'app': 'ô trong app', 'khac': 'ứng dụng khác', 'web': 'trang web', 'chat': 'khung chat không gợi ý', 'ma': 'ô mã'}
 def probe(ver, where, must):
     for k in ['khogn ', 'tooi khogn ', 'khogn ', 'tooi khogn bieets ', 'cunhx ', 'nguoiwf ta khogn ']:
         clear(); typ(k); got = text(); ok = got.lower().strip() == PROBE[k]
@@ -97,15 +97,16 @@ def words(): return {l.split('\t')[1] for l in shell(f'cat {DATA}/files/user_dic
 adb('root'); time.sleep(3); adb('wait-for-device'); W, H = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
 for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): shell(f'settings put global {k} 0')
 shell('settings put secure show_ime_with_hard_keyboard 1'); adb('install', ONHAP)
-r = adb('install', V53); shell(f'pm grant {P} android.permission.POST_NOTIFICATIONS'); rec('Cài 1.0.53 chính thức', 'Success' in r, r[-60:])
+r = adb('install', OLD); shell(f'pm grant {P} android.permission.POST_NOTIFICATIONS'); rec('Cài 1.0.62 chính thức', 'Success' in r, r[-60:])
 syl = [w for w in (l.split()[0] for l in open(SYL, encoding='utf-8') if l.strip()) if w.isalpha() and w == w.lower()]
 seed = list(dict.fromkeys(syl))[:1462]; open('/tmp/d.txt', 'w', encoding='utf-8').write(''.join(f'W\t{w}\t{5 + i % 7}\n' for i, w in enumerate(seed)))
 shell(f'mkdir -p {DATA}/files'); adb('push', '/tmp/d.txt', '/data/local/tmp/d.txt'); u = shell(f'stat -c %u {DATA}')
 shell(f'cp /data/local/tmp/d.txt {DATA}/files/user_dict.txt; chown -R {u}:{u} {DATA}/files; restorecon -R {DATA}'); rec('Có sẵn 1.462 từ đã học', len(words()) == 1462, len(words()))
-every('1.0.53', False); shell('input keyevent 4'); time.sleep(2)
-r = adb('install', '-r', OLD); rec('Cài đè 1.0.60', 'Success' in r, r[-60:]); every('1.0.60', False); shell('input keyevent 4'); time.sleep(2); before = words()
+start('chat'); calibrate(); probe('1.0.62', 'chat', False); shell('input keyevent 4'); time.sleep(2); before = words()
 r = adb('install', '-r', NEW); v = re.search(r'versionCode=(\d+)', shell(f'dumpsys package {P}'))[1]
-rec('Cài đè 1.0.62 lên 1.0.60', 'Success' in r and v == '62', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
-every('1.0.62', True); shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
+rec('Cài đè 1.0.63 lên 1.0.62', 'Success' in r and v == '63', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
+for w in ('chat', 'khac', 'app'): start(w); calibrate(); probe('1.0.63', w, True); run('1.0.63', w, True)
+start('ma'); calibrate(); typ('khogn '); rec('1.0.63, ô mã / tên đăng nhập: giữ nguyên chữ đã gõ', text().lower().strip() == 'khogn', text())
+shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
 crash = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if P in l]; rec('Không lần nào bị văng', not crash, crash[:1])
 sys.exit(1 if bad else 0)

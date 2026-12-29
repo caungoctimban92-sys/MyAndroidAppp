@@ -1,5 +1,5 @@
 # Thử bản vá nóng trên máy ảo bằng đúng tệp APK sẽ phát hành. Không đóng gói, không phát hành, không đọc Secrets.
-name: Thu va nong 1.0.62 tren may ao
+name: Thu va nong 1.0.63 tren may ao
 on:
   push:
     branches: [ "thu-va-nong-2" ]
@@ -12,16 +12,16 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { api: [36, 37] }
+      matrix: { api: [28, 33, 37] }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - name: Tai dung hai tep APK
         run: |
           U=https://github.com/$GITHUB_REPOSITORY/releases/download
-          curl -fsSL -o cu.apk $U/v1.0.60/Vie-KeyBoard-release.apk; curl -fsSL -o moi.apk $U/test-build/Vie-KeyBoard-release.apk
-          echo "ccbb0e925310b9ee40dc46adc042467bdb78d32d53f1dced44f7134600c1e0c1  cu.apk" | sha256sum -c
-          echo "de84e5563dcb2e27318a351d5ba745a0e6d488988fdb342d673260a71835b914  moi.apk" | sha256sum -c
+          curl -fsSL -o cu.apk $U/v1.0.62/Vie-KeyBoard-release.apk; curl -fsSL -o moi.apk $U/test-build/Vie-KeyBoard-release.apk
+          echo "de84e5563dcb2e27318a351d5ba745a0e6d488988fdb342d673260a71835b914  cu.apk" | sha256sum -c
+          echo "e79e52bda04982992315e778ef7c774305327556bccfc774ea04879c8cd47a17  moi.apk" | sha256sum -c
       - run: curl -fsSL -o v53.apk https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.53/Vie-KeyBoard-release.apk
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
