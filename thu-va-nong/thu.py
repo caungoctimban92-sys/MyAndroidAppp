@@ -35,25 +35,26 @@ def diag(tag):
     subprocess.run(['python3', '-c', "from PIL import Image; i=Image.open('/tmp/s.png').convert('RGB'); i.resize((360,int(i.height*360/i.width))).save('/tmp/s.jpg',quality=45)"])
     print('ANH', API, tag, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
 def tap(x, y): shell(f'input tap {int(x)} {int(y)}')
+def shown():
+    d = shell('dumpsys input_method'); return ('mInputShown=true' in d or 'inputShown=true' in d or 'mIsInputViewShown=true' in d) and shell('settings get secure default_input_method') == IME
 def start():
-    shell(f'am force-stop {P}'); shell(f'ime enable {IME}'); shell(f'ime set {IME}'); print('MO', shell(f'am start -W -n {P}/.MainActivity').replace('\n', ' ')); time.sleep(5)
-    global HINT; HINT = None; f = field(); HINT = f['text']
-    a = list(map(int, re.findall(r'\d+', f['bounds']))); tap((a[0]+a[2])/2, (a[1]+a[3])/2); time.sleep(3)
+    shell(f'am force-stop {P}')
+    for _ in range(20):
+        shell(f'ime enable {IME}'); shell(f'ime set {IME}'); time.sleep(1.5)
+        if shell('settings get secure default_input_method') == IME: break
+    shell(f'am start -W -n {P}/.MainActivity'); time.sleep(5)
+    global HINT; HINT = None; f = field(); HINT = 'Gõ thử tại đây…'
+    a = list(map(int, re.findall(r'\d+', f['bounds'])))
+    for _ in range(8):
+        if shown(): break
+        tap((a[0]+a[2])/2, (a[1]+a[3])/2); time.sleep(3)
+    if not shown(): diag('ban_phim_khong_hien'); raise RuntimeError('Vie-KeyBoard không hiện')
 def calibrate():
-    """Chạm dần từ đáy lên ở cột x = 0,47 (dấu cách, v, g, t) để biết từng hàng phím nằm ở đâu."""
-    rows = {}; old = text(); y = H * .985
-    while y > H * .5:
-        tap(W * .47, y); time.sleep(.4); now = text()
-        c = now[len(old):].lower() if now.lower().startswith(old.lower()) else '?'
-        if c and c in ' vgt': rows.setdefault(c, []).append(y)
-        elif c: break
-        if len(rows.get('t', [])) >= 2: break
-        old = now; y -= H * .011
-    print('hang phim', {k: [round(v / H, 3) for v in ys] for k, ys in rows.items()}, flush=True)
-    if not all(k in rows for k in ' vgt'): raise RuntimeError(f'không dò đủ hàng phím: {rows}, chữ: {old}')
-    m = {k: sum(v) / len(v) for k, v in rows.items()}
-    step = (m[' '] - m['g']) / 2; m['t'] = m['g'] - step  # hàng trên cùng có thể mới dò được mép dưới
-    return m
+    """Bố cục phím mặc định trên pixel_4 (đo từ ảnh chụp); gõ thử một chữ ở mỗi hàng để chắc toạ độ đúng."""
+    global R; R = {'t': H * .678, 'g': H * .739, 'v': H * .800, ' ': H * .861}
+    clear(); typ('t'); typ('g'); typ('v'); got = text().lower()
+    if got != 'tgv': diag('sai_toa_do'); raise RuntimeError('toạ độ phím sai: ' + got)
+    clear(); return R
 def typ(s):
     for c in s:
         time.sleep(.12)
@@ -77,11 +78,11 @@ def probe(ver):
         clear()
         if i == 1:
             for c in k: typ(c); print('TUNG', API, repr(c), '→', repr(text()), flush=True)
-            diag(ver.replace(' ', '_') + '_sau_go')
         else: typ(k)
-        print('DO', API, ver, i, repr(k), '→', repr(text()), flush=True)
+        print('DO', API, ver, i, repr(k), '→', repr(text()), flush=True); rec(f'{ver}: tự sửa ở cuối câu {k!r}', text().lower().strip() == PROBE[k], text())
     shell('input keyevent 4'); time.sleep(3); d = shell(f'cat {DATA}/files/user_dict.txt').replace('\r', '')
     print('DO', API, ver, 'tu dien:', [l for l in d.split('\n') if re.search('kho|cu[nũ]h|cũn', l)][:12], flush=True); start()
+PROBE = {'khogn ': 'không', 'tooi khogn ': 'tôi không', 'tooi khogn bieets ': 'tôi không biết', 'cunhx ': 'cũng', 'nguoiwf ta khogn ': 'người ta không'}
 def run(ver, fixed):
     for name, a, want, broken in CASES:
         got = case(*a)
@@ -96,11 +97,11 @@ syl = [w for w in (l.split()[0] for l in open(SYL, encoding='utf-8') if l.strip(
 seed = list(dict.fromkeys(syl))[:1462]; open('/tmp/d.txt', 'w', encoding='utf-8').write(''.join(f'W\t{w}\t{5 + i % 7}\n' for i, w in enumerate(seed)))
 shell(f'mkdir -p {DATA}/files'); adb('push', '/tmp/d.txt', '/data/local/tmp/d.txt'); u = shell(f'stat -c %u {DATA}')
 shell(f'cp /data/local/tmp/d.txt {DATA}/files/user_dict.txt; chown -R {u}:{u} {DATA}/files; restorecon -R {DATA}'); rec('Có sẵn 1.462 từ đã học', len(words()) == 1462, len(words()))
-start(); diag('truoc_do'); R = calibrate(); diag('sau_do'); probe('1.0.60'); run('1.0.60', False); probe('1.0.60 lan 2')
+start(); R = calibrate(); probe('1.0.60'); run('1.0.60', False); probe('1.0.60 lan 2')
 shell('input keyevent 4'); time.sleep(2); before = words()
 r = adb('install', '-r', NEW); v = re.search(r'versionCode=(\d+)', shell(f'dumpsys package {P}'))[1]
 rec('Cài đè 1.0.61 lên 1.0.60', 'Success' in r and v == '61', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
-start(); diag('truoc_do'); R = calibrate(); diag('sau_do'); probe('1.0.61'); run('1.0.61', True); probe('1.0.61 lan 2')
+start(); R = calibrate(); probe('1.0.61'); run('1.0.61', True); probe('1.0.61 lan 2')
 shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
 crash = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if P in l]; rec('Không lần nào bị văng', not crash, crash[:1])
 sys.exit(1 if bad else 0)
