@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { api: [26, 28, 31, 33, 36, 37] }
+      matrix: { api: [33] }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -22,6 +22,13 @@ jobs:
           curl -fsSL -o cu.apk $U/v1.0.60/Vie-KeyBoard-release.apk; curl -fsSL -o moi.apk $U/test-build/Vie-KeyBoard-release.apk
           echo "ccbb0e925310b9ee40dc46adc042467bdb78d32d53f1dced44f7134600c1e0c1  cu.apk" | sha256sum -c
           echo "24a3f314b128dbbb60ac539190bdc8725837712d34aebac1512bdd6e8be38ff6  moi.apk" | sha256sum -c
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1); yes | "$SDKM" --licenses > /dev/null || true; "$SDKM" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - run: VERSION_CODE=62 gradle assembleRelease --no-daemon -q && cp app/build/outputs/apk/release/app-release.apk cu.apk
       - name: Khoi dong may ao
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm

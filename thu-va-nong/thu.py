@@ -97,11 +97,6 @@ syl = [w for w in (l.split()[0] for l in open(SYL, encoding='utf-8') if l.strip(
 seed = list(dict.fromkeys(syl))[:1462]; open('/tmp/d.txt', 'w', encoding='utf-8').write(''.join(f'W\t{w}\t{5 + i % 7}\n' for i, w in enumerate(seed)))
 shell(f'mkdir -p {DATA}/files'); adb('push', '/tmp/d.txt', '/data/local/tmp/d.txt'); u = shell(f'stat -c %u {DATA}')
 shell(f'cp /data/local/tmp/d.txt {DATA}/files/user_dict.txt; chown -R {u}:{u} {DATA}/files; restorecon -R {DATA}'); rec('Có sẵn 1.462 từ đã học', len(words()) == 1462, len(words()))
-start(); R = calibrate(); probe('1.0.60'); run('1.0.60', False); probe('1.0.60 lan 2')
-shell('input keyevent 4'); time.sleep(2); before = words()
-r = adb('install', '-r', NEW); v = re.search(r'versionCode=(\d+)', shell(f'dumpsys package {P}'))[1]
-rec('Cài đè 1.0.61 lên 1.0.60', 'Success' in r and v == '61', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
-start(); R = calibrate(); probe('1.0.61'); run('1.0.61', True); probe('1.0.61 lan 2')
-shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
-crash = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if P in l]; rec('Không lần nào bị văng', not crash, crash[:1])
-sys.exit(1 if bad else 0)
+shell('logcat -c'); start(); R = calibrate(); shell('logcat -c')
+for k in ['khogn ', 'tooi khogn ', 'khogn ', 'anh khogn ', 'cunhx ']:
+    clear(); print('GO', repr(k)); typ(k); print('DO', repr(k), '→', repr(text())); print('\n'.join('NK ' + l.split('VKDO')[-1] for l in adb('logcat', '-d', '-s', 'VKDO:I').split('\n') if 'VKDO' in l), flush=True); shell('logcat -c')

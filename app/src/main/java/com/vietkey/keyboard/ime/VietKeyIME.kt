@@ -304,6 +304,7 @@ class VietKeyIME : InputMethodService(),
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart
         selEnd = newSelEnd
+        android.util.Log.i("VKDO", "SEL $oldSelStart,$oldSelEnd>$newSelStart,$newSelEnd cand=$candidatesStart,$candidatesEnd comp=[$composing] direct=$directMode shown=[$shown]")
         if (searchActive) return
         // App không báo vùng soạn (-1) dù chữ vẫn nằm ngay trước con trỏ (Messenger, Claude…):
         // chuyển sang "sửa trực tiếp" thay vì chốt chữ giữa chừng (gây "Cùngx", "Rêst")
@@ -726,6 +727,7 @@ class VietKeyIME : InputMethodService(),
             refreshSearch(); updateSuggestions()
             return
         }
+        android.util.Log.i("VKDO", "SPACE comp=[$composing] raw=[$rawKeys] direct=$directMode ctx=[$ctxPrev]")
         ic?.let { resumeWord(it) }
         if (statsCommand()) { updateSuggestions(); return }
         if (expandShortcut()) { updateSuggestions(); return }
@@ -1083,6 +1085,7 @@ class VietKeyIME : InputMethodService(),
             return
         }
         val conn = ic
+        android.util.Log.i("VKDO", "COMMIT correct=$correct word=[$composing] raw=[$rawKeys] ctx=[$ctxPrev] prev=[$prevWord] tail=[$tail] own=$ownStart direct=$directMode auto=${settings.autoCorrect} known=${UserDict.isKnown(composing.toString())} rej=${UserDict.isRejected(composing.toString())} n=${UserDict.count(composing.toString())} plain=${isNoCorrectField()} lit=${isLiteral()} lex=${Lexicon.loaded} pairs=${WordPairs.loaded} -> [${SpellChecker.correct(composing.toString(), rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, ctxPrev)}] null->[${SpellChecker.correct(composing.toString(), rawKeys.toString(), settings.autoCorrect, settings.restoreEnglish, null)}]")
         var finalWord = composing.toString()
         var applied: AutoFix? = null // lần tự sửa của chính lần chốt này
         // mới là phần đầu của một từ: không sửa, không học. Chèn từ mới sát trước một từ có sẵn rồi bấm cách / dấu câu thì đã là từ trọn vẹn.
