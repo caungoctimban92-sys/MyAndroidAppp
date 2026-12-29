@@ -1,0 +1,85 @@
+"""Gõ bằng cách CHẠM phím trên bàn phím thật trong máy ảo: 1.0.60 rồi cài đè 1.0.61. Dùng: thu.py <api> <1.0.60.apk> <1.0.61.apk> <vi_syllables.txt>"""
+import re, subprocess, sys, time, xml.etree.ElementTree as E
+API, OLD, NEW, SYL = int(sys.argv[1]), *sys.argv[2:5]
+P = 'com.vietkey.keyboard'; DATA = f'/data/data/{P}'; IME = f'{P}/.ime.VietKeyIME'
+bad = 0
+def adb(*a, t=180):
+    r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t, errors='replace'); return (r.stdout + r.stderr).strip()
+def shell(c): return adb('shell', c)
+def rec(name, ok, note=''):
+    global bad; bad += not ok; print('KQ', API, 'DAT' if ok else 'TRUOT', name, '|', str(note)[:300], flush=True)
+def field():
+    for _ in range(6):
+        shell('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml')
+        x = subprocess.run(['adb', 'exec-out', 'cat', '/sdcard/u.xml'], capture_output=True).stdout.decode('utf-8', 'replace')
+        try:
+            for n in E.fromstring(x).iter('node'):
+                if n.get('class') == 'android.widget.EditText': return n.attrib
+        except E.ParseError: pass
+        time.sleep(1.5)
+    raise RuntimeError('không thấy ô gõ thử')
+def text():
+    t = field()['text']; return '' if t == HINT else t
+def clear():
+    for _ in range(4):
+        if not text(): return
+        shell('input keyevent 123'); shell('input keyevent ' + '67 ' * 45)
+    raise RuntimeError('không xoá được ô: ' + text())
+def tap(x, y): shell(f'input tap {int(x)} {int(y)}')
+def start():
+    shell(f'am force-stop {P}'); shell(f'ime enable {IME}'); shell(f'ime set {IME}'); shell(f'am start -W -n {P}/.MainActivity'); time.sleep(5)
+    global HINT; HINT = None; f = field(); HINT = f['text']
+    a = list(map(int, re.findall(r'\d+', f['bounds']))); tap((a[0]+a[2])/2, (a[1]+a[3])/2); time.sleep(3)
+def calibrate():
+    """Chạm dần từ đáy lên ở cột x = 0,47 (dấu cách, v, g, t) để biết từng hàng phím nằm ở đâu."""
+    rows = {}; old = text(); y = H * .985
+    while y > H * .5:
+        tap(W * .47, y); time.sleep(.4); now = text()
+        c = now[len(old):].lower() if now.lower().startswith(old.lower()) else '?'
+        if c and c in ' vgt': rows.setdefault(c, []).append(y)
+        elif c: break
+        if len(rows.get('t', [])) >= 2: break
+        old = now; y -= H * .011
+    print('hang phim', {k: [round(v / H, 3) for v in ys] for k, ys in rows.items()}, flush=True)
+    if not all(k in rows for k in ' vgt'): raise RuntimeError(f'không dò đủ hàng phím: {rows}, chữ: {old}')
+    m = {k: sum(v) / len(v) for k, v in rows.items()}
+    step = (m[' '] - m['g']) / 2; m['t'] = m['g'] - step  # hàng trên cùng có thể mới dò được mép dưới
+    return m
+def typ(s):
+    for c in s:
+        if c == ' ': tap(W * .5, R[' '])
+        elif c in 'qwertyuiop': tap(W * ('qwertyuiop'.index(c) + .5) / 10, R['t'])
+        elif c in 'asdfghjkl': tap(W * ('asdfghjkl'.index(c) + 1) / 10, R['g'])
+        else: tap(W * ('zxcvbnm'.index(c) + 2) / 10, R['v'])
+    time.sleep(1)
+def case(right, left_keys, home=True, back=0):
+    """Gõ [right], đưa con trỏ về đầu (hoặc lùi [back] chữ), rồi gõ tiếp [left_keys]."""
+    clear(); typ(right); time.sleep(.5)
+    if home: shell('input keyevent 122')
+    for _ in range(back): shell('input keyevent 21')
+    time.sleep(1); typ(left_keys); return text().lower()
+CASES = [("Chèn 'ddinhf' sát trước 'nhé'", ('nhes', 'ddinhf'), 'đìnhnhé', True), ("Chèn 'conf' sát trước 'từ'", ('tuwf', 'conf'), 'còntừ', True),
+         ("Chèn 'cunhx' + cách trước 'đi' (tự sửa)", ('ddi', 'cunhx '), 'cũng đi', True), ("Chèn 'khogn' + cách trước 'về' (tự sửa)", ('veef', 'khogn '), 'không về', True),
+         ("Gõ cuối câu 'khogn' + cách (tự sửa)", ('khogn ', '', False), 'không ', False), ("Sửa giữa từ 'ho|ang' + f", ('hoang', 'f', False, 3), 'hoàng', False)]
+def run(ver, fixed):
+    for name, a, want, broken in CASES:
+        got = case(*a)
+        if fixed or not broken: rec(f'{ver}: {name}', got.rstrip() == want.rstrip(), got)
+        else: rec(f'{ver}: {name} → còn lỗi như người dùng báo', got.rstrip() != want.rstrip(), got)
+def words(): return {l.split('\t')[1] for l in shell(f'cat {DATA}/files/user_dict.txt').replace('\r', '').split('\n') if l.startswith('W\t')}
+
+adb('root'); time.sleep(3); adb('wait-for-device'); W, H = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
+for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): shell(f'settings put global {k} 0')
+r = adb('install', OLD); shell(f'pm grant {P} android.permission.POST_NOTIFICATIONS'); rec('Cài 1.0.60 chính thức', 'Success' in r, r[-80:])
+syl = [w for w in (l.split()[0] for l in open(SYL, encoding='utf-8') if l.strip()) if w.isalpha() and w == w.lower()]
+seed = list(dict.fromkeys(syl))[:1462]; open('/tmp/d.txt', 'w', encoding='utf-8').write(''.join(f'W\t{w}\t{5 + i % 7}\n' for i, w in enumerate(seed)))
+shell(f'mkdir -p {DATA}/files'); adb('push', '/tmp/d.txt', '/data/local/tmp/d.txt'); u = shell(f'stat -c %u {DATA}')
+shell(f'cp /data/local/tmp/d.txt {DATA}/files/user_dict.txt; chown -R {u}:{u} {DATA}/files; restorecon -R {DATA}'); rec('Có sẵn 1.462 từ đã học', len(words()) == 1462, len(words()))
+start(); R = calibrate(); run('1.0.60', False)
+shell('input keyevent 4'); time.sleep(2); before = words()
+r = adb('install', '-r', NEW); v = re.search(r'versionCode=(\d+)', shell(f'dumpsys package {P}'))[1]
+rec('Cài đè 1.0.61 lên 1.0.60', 'Success' in r and v == '61', f'{v} {r[-60:]}'); rec('Còn đủ 1.462 từ ngay sau khi cài đè', set(seed) <= words() and before <= words(), len(words()))
+start(); R = calibrate(); run('1.0.61', True)
+shell('input keyevent 4'); time.sleep(3); rec('Dùng xong vẫn còn đủ 1.462 từ', set(seed) <= words(), len(words()))
+crash = [l for l in adb('logcat', '-d', '-b', 'crash').split('\n') if P in l]; rec('Không lần nào bị văng', not crash, crash[:1])
+sys.exit(1 if bad else 0)
